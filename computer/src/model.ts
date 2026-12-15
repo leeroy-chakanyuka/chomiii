@@ -2,8 +2,7 @@
 // which is nearly all of them, hosted or local.
 import { env, type ModelSettings } from './config.ts'
 import { fetch, type Response } from './net.ts'
-
-interface Hit { title: string; address: string; about: string }
+import type { Hit } from './search.ts'
 
 export interface ToolCall { id: string; type: 'function'; function: { name: string; arguments: string } }
 export interface Message {
