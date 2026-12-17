@@ -7,6 +7,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 public class ChomiiiApplication {
 
     public static void main(String[] args) {
+        DatabaseAddress.settings(System.getenv("CHOMIII_DB_URL")).forEach(System::setProperty);
         SpringApplication.run(ChomiiiApplication.class, args);
     }
 }
