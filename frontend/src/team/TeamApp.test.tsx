@@ -1,0 +1,163 @@
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { Ask, TeamState, Thread, ThreadDetail } from './api'
+import TeamApp from './TeamApp'
+
+/** Just enough of the server: it answers requests and pushes a new view after each change. */
+const at = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
+const chat = (id: string, title: string, minutes: number): Thread => ({ id, title, botId: 'front', last: { author: 'bot', text: 'Done.', at: at(minutes) }, activity: null })
+let state: TeamState
+let details: Map<string, ThreadDetail>
+let calls: string[]
+let broken: boolean
+let lines: Line[]
+
+class Line extends EventTarget {
+  open = true
+  constructor(readonly url: string) { super(); lines.push(this); setTimeout(() => this.view()) }
+  close() { this.open = false }
+  view() {
+    const id = new URL(this.url, 'http://x').searchParams.get('thread')
+    if (this.open) this.dispatchEvent(new MessageEvent('view', { data: JSON.stringify({ state, thread: id ? details.get(id) ?? null : null }) }))
+  }
+}
+const push = () => act(() => { state = { ...state, revision: state.revision + 1 }; lines.forEach(line => line.view()) })
+const add = (thread: Thread, text: string) => {
+  state.threads = [thread, ...state.threads]
+  details.set(thread.id, { thread, more: false, runs: [], asks: [], messages: [{ id: `${thread.id}-1`, seq: 1, author: 'user', botId: null, runId: null, text, at: thread.last!.at }] })
+}
+const box = () => screen.getByLabelText('Message')
+const send = (text: string) => { fireEvent.change(box(), { target: { value: text } }); fireEvent.click(screen.getByRole('button', { name: 'Send' })) }
+const go = (hash: string) => act(async () => { location.hash = hash; await new Promise(resolve => setTimeout(resolve)) })
+
+beforeEach(() => {
+  localStorage.clear()
+  location.hash = ''
+  calls = []; lines = []; broken = false; details = new Map()
+  state = { revision: 1, threads: [], more: false, asks: [], bots: [{ id: 'front', name: 'chomiii', job: '', colour: 'green', model: null, front: true }],
+    computer: { paired: true, name: 'Laptop', online: true, version: '1', details: { model: 'gemini', google: true } } }
+  vi.stubGlobal('EventSource', Line)
+  vi.stubGlobal('fetch', vi.fn(async (input: string, init: RequestInit = {}) => {
+    const path = String(input).replace(/^.*\/api/, ''), method = init.method ?? 'GET'
+    const body = init.body ? JSON.parse(String(init.body)) as Record<string, string> : {}
+    calls.push(`${method} ${path}`)
+    const reply = (value: unknown, status = 200) => new Response(value === undefined ? null : JSON.stringify(value), { status })
+    if (path === '/account') return reply({ required: false, signups: 'open', email: null })
+    if (path === '/team/begin' || path === '/team/state') return reply(state)
+    if (broken) throw new TypeError('offline')
+    if (method === 'POST' && path === '/team/threads') { if (!details.has(body.id)) add(chat(body.id, body.text, 0), body.text); setTimeout(() => lines.forEach(line => line.view())); return reply({ id: body.id }, 201) }
+    if (method === 'DELETE' && path.startsWith('/team/threads/')) { const id = path.split('/')[3]; details.delete(id); state.threads = state.threads.filter(item => item.id !== id); return reply(undefined, 204) }
+    if (path === '/team/rules') return reply([{ id: 'r1', label: 'Write to Priya' }])
+    if (path === '/memories') return reply([])
+    if (path === '/team/computer/ask') return reply({ google: 'you@example.com', presets: [{ id: 'gemini', name: 'Google Gemini', baseUrl: '', keyUrl: 'https://example.com/key' }], model: { provider: 'gemini', baseUrl: '', model: 'gemini', hasKey: true } })
+    return reply({}, 201)
+  }))
+})
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
+
+it('opens on an empty chat, and the first message makes a real one', async () => {
+  render(<TeamApp />)
+  expect(await screen.findByRole('heading', { name: 'What can I do for you?' })).toBeVisible()
+  send('Plan my week')
+  await waitFor(() => expect(location.hash).toMatch(/^#\/t\//))
+  expect(await screen.findByRole('link', { name: 'Plan my week' })).toHaveAttribute('aria-current', 'page')
+  expect(calls.filter(call => call === 'POST /team/threads')).toHaveLength(1)
+})
+
+it('keeps a first message that was not sent, and sends it again', async () => {
+  render(<TeamApp />)
+  await screen.findByRole('heading', { name: 'What can I do for you?' })
+  broken = true
+  send('Plan my week')
+  expect(await screen.findByText('Not sent.')).toBeVisible()
+  expect(screen.getByText('Plan my week')).toBeVisible()
+  broken = false
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  await waitFor(() => expect(location.hash).toMatch(/^#\/t\//))
+  await waitFor(() => expect(screen.queryByText('Not sent.')).not.toBeInTheDocument())
+})
+
+it('keeps what was typed with the chat it was typed in, on one live line', async () => {
+  add(chat('a', 'Car', 90), 'Book the car'); add(chat('b', 'Kettle', 5), 'Find a kettle')
+  render(<TeamApp />)
+  await screen.findByText('Find a kettle')
+  fireEvent.change(box(), { target: { value: 'half a thought' } })
+  await go('#/t/a')
+  await screen.findByText('Book the car')
+  expect(box()).toHaveValue('')
+  expect(lines.filter(line => line.open)).toHaveLength(1)
+  await go('#/t/b')
+  expect(box()).toHaveValue('half a thought')
+  expect(lines.filter(line => line.open)).toHaveLength(1)
+})
+
+it('deletes a chat after one more click, and puts the focus on its neighbour', async () => {
+  add(chat('a', 'Car', 6), 'Book the car'); add(chat('b', 'Kettle', 5), 'Find a kettle')
+  render(<TeamApp />)
+  await screen.findByText('Find a kettle')
+  fireEvent.click(screen.getByRole('button', { name: 'Rename or delete “Car”' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+  expect(screen.getByRole('button', { name: 'Keep it' })).toHaveFocus()
+  expect(calls.some(call => call.startsWith('DELETE'))).toBe(false)
+  fireEvent.click(within(screen.getByRole('group', { name: 'Delete “Car”?' })).getByRole('button', { name: 'Delete' }))
+  await waitFor(() => expect(screen.queryByRole('link', { name: 'Car' })).not.toBeInTheDocument())
+  expect(calls).toContain('DELETE /team/threads/a')
+  expect(screen.getByRole('link', { name: 'Kettle' })).toHaveFocus()
+})
+
+it('says so when the open chat was deleted somewhere else', async () => {
+  add(chat('b', 'Kettle', 5), 'Find a kettle')
+  render(<TeamApp />)
+  await screen.findByText('Find a kettle')
+  details.clear(); state.threads = []
+  push()
+  expect(screen.getByRole('heading', { name: 'This chat is gone' })).toBeVisible()
+})
+
+it('settles a round of questions with one button, and never buys with it', async () => {
+  add(chat('b', 'Bad day', 5), 'Feeling bad')
+  const ask = (id: string, kind: Ask['kind']): Ask => ({ id, runId: 'run', botId: 'front', threadId: 'b', batchId: 'one', kind, title: `Thing ${id}`, detail: '', choices: [], canAlways: false, status: 'pending', answer: null, createdAt: at(1) })
+  const asks = [ask('1', 'approval'), ask('2', 'approval'), ask('3', 'spend')]
+  state.asks = asks; details.get('b')!.asks = asks
+  render(<TeamApp />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Yes to all 2' }))
+  await waitFor(() => expect(calls).toContain('POST /team/asks'))
+  const sent = vi.mocked(fetch).mock.calls.find(([path]) => String(path).endsWith('/team/asks'))![1]
+  expect(JSON.parse(String(sent!.body))).toMatchObject({ askIds: ['1', '2'], decision: 'once' })
+  expect(screen.getByRole('link', { name: 'Bad day , Needs you' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Yes, buy it' })).toBeVisible()
+})
+
+it('shows one next step until the computer and the model are ready, and Google can wait', async () => {
+  state.computer = { paired: false, name: null, online: false, version: null, details: null }
+  render(<TeamApp />)
+  expect(await screen.findByRole('link', { name: 'Connect it' })).toHaveAttribute('href', '#/settings/connections/computer')
+  await go('#/settings/connections/computer')
+  // chomiii already runs on this machine, so there is nothing to install.
+  expect(screen.getByText(/Start chomiii again/)).toBeVisible()
+  expect(screen.queryByText('npm install')).not.toBeInTheDocument()
+  await go('#/new')
+  state.computer = { paired: true, name: 'Laptop', online: true, version: '1', details: { model: '', google: false } }
+  push()
+  expect(screen.queryByRole('link', { name: 'Connect it' })).not.toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Pick one' })).toBeVisible()
+  state.computer.details = { model: 'gemini', google: false }
+  push()
+  fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }))
+  expect(screen.queryByText('Connect Google')).not.toBeInTheDocument()
+})
+
+it('has five settings in words anyone knows', async () => {
+  render(<TeamApp />)
+  await screen.findByRole('heading', { name: 'What can I do for you?' })
+  await go('#/settings/model')
+  const tabs = within(screen.getByRole('navigation', { name: 'Settings' })).getAllByRole('link')
+  expect(tabs.map(tab => tab.textContent)).toEqual(['Model', 'Connections', 'Teammates', 'Memories', 'Account'])
+  for (const tab of tabs) {
+    await go(tab.getAttribute('href')!)
+    await waitFor(() => expect(screen.queryByText(/^(Loading|Asking|Checking)/)).not.toBeInTheDocument())
+    expect(document.querySelector('.panel')!.textContent).not.toMatch(/token|cookie|session|endpoint|base url|provider|routine|skill|group|—/i)
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Close settings' }))
+  await waitFor(() => expect(screen.queryByRole('heading', { name: 'Settings' })).not.toBeInTheDocument())
+})

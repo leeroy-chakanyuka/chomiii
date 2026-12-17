@@ -1,0 +1,135 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { team, type Me } from './api'
+import { ChatList } from './ChatList'
+import { setupSteps } from './chats'
+import { Conversation } from './Conversation'
+import { Files } from './Files'
+import { Gate } from './Gate'
+import { keep, recall } from './keep'
+import { NewChat } from './NewChat'
+import { Screen } from './Screen'
+import { Settings } from './Settings'
+import { useOutbox } from './useOutbox'
+import { useSeen } from './useSeen'
+import { useTeam } from './useTeam'
+import { useVoice } from './useVoice'
+import './team.css'
+
+/** A panel that belongs to the page it was opened on (`at`). Going anywhere else closes it. */
+type Side = ({ kind: 'screen'; threadId: string } | { kind: 'files' }) & { at: string }
+
+/** The browser tab for signing in to things from Settings. It belongs to no chat, so it never gets in the way of one. */
+const SETTINGS_TAB = '00000000-0000-4000-8000-000000000001'
+
+/** `#/new` is an empty chat, `#/t/<id>` a chat, `#/chats` the list on a phone, `#/settings/<section>` a setting, `#/pair/<code>` a computer waiting to connect. */
+function useRoute(): string[] {
+  const read = () => location.hash.replace(/^#\/?/, '').split('/').filter(Boolean)
+  const [route, setRoute] = useState(read)
+  useEffect(() => {
+    const change = () => setRoute(read())
+    window.addEventListener('hashchange', change)
+    return () => window.removeEventListener('hashchange', change)
+  }, [])
+  return route
+}
+
+export default function TeamApp() {
+  const [me, setMe] = useState<Me | null>(null)
+  const [error, setError] = useState('')
+  const [tries, setTries] = useState(0)
+  const account = useRef<Promise<Me> | null>(null)
+  useEffect(() => {
+    // The first request sets the session cookie. Concurrent requests can create different teams.
+    account.current ??= team.me().finally(() => { account.current = null })
+    let active = true
+    let timer: ReturnType<typeof setTimeout>
+    account.current.then(found => {
+      if (!active) return
+      setMe(found)
+      setError('')
+    }, (failed: Error) => {
+      if (!active) return
+      setError(failed.message)
+      timer = setTimeout(() => setTries(count => count + 1), 4_000)
+    })
+    return () => { active = false; clearTimeout(timer) }
+  }, [tries])
+  if (!me) return <main className="gate"><h1 className="wordmark">chom<span className="threes">iii</span></h1><p role="status">{error || 'Opening…'}</p></main>
+  if (me.required && !me.email) return <Gate me={me} onIn={() => setTries(count => count + 1)} />
+  return <Team me={me} onSignedOut={() => { setMe(null); setTries(count => count + 1) }} />
+}
+
+function Team({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
+  const route = useRoute()
+  const [opened, setOpened] = useState<Side | null>(null)
+  const [skipped, setSkipped] = useState(() => recall('google.skipped', false))
+  /** What the middle shows while a setting is open: a chat, a new one (null), or nothing picked yet. */
+  const [last, setLast] = useState<string | null | undefined>(undefined)
+  const place = route[0] ?? '', at = route.join('/')
+  /** Where to go when a setting is closed. */
+  const from = useRef('')
+  const chat = place === 't' ? route[1] : place === 'new' ? null : last
+  const { state, threads, more, detail, words, error, signedOut, refresh, loadOlder, rename, remove } = useTeam(chat ?? null)
+  const outbox = useOutbox()
+  const voice = useVoice()
+  const aloud = useRef<string | null>(null)
+  const waiting = state?.asks.length ?? 0
+
+  useEffect(() => { if (signedOut) onSignedOut() }, [signedOut, onSignedOut])
+  useEffect(() => {
+    if (place === 't') setLast(route[1])
+    else if (place === 'new') setLast(null)
+    // On a wide screen something is always open. A phone shows the list first, unless it would be empty.
+    else if (last === undefined && state) setLast(threads[0]?.id ?? null)
+  }, [place, route, last, state, threads])
+  useEffect(() => { if (place !== 'settings' && place !== 'pair') from.current = at }, [place, at])
+  useEffect(() => { if (place === 'chats') document.querySelector<HTMLElement>('.chat-list [aria-current]')?.focus() }, [place])
+  useNudge(waiting)
+
+  const reads = place === 't' || (typeof matchMedia !== 'undefined' && matchMedia('(min-width: 761px)').matches)
+  const thread = useMemo(() => threads.find(item => item.id === chat), [threads, chat])
+  const isUnseen = useSeen(state && threads, reads ? thread : undefined)
+  const steps = useMemo(() => state ? setupSteps(state.computer, skipped) : [], [state, skipped])
+  const started = useCallback((id: string, spoken: boolean) => { aloud.current = spoken ? id : null; location.hash = `#/t/${id}` }, [])
+
+  if (!state) return <main className="gate"><h1 className="wordmark">chom<span className="threes">iii</span></h1><p role="status">{error || 'Opening…'}</p></main>
+  const section = place === 'settings' ? route[1] ?? 'model' : place === 'pair' ? 'connections' : null
+  const home = () => { location.hash = `#/${from.current}` }
+  const side = opened?.at === at ? opened : null
+  const close = () => setOpened(null)
+  /** Opens a panel for the chat in the middle, also from behind an open setting. */
+  const open = (next: { kind: 'screen'; threadId: string } | { kind: 'files' }) => {
+    if (section) home()
+    setOpened({ ...next, at: section ? from.current : at })
+  }
+  const skip = () => { keep('google.skipped', true); setSkipped(true) }
+  const fresh = chat === null
+  const view = section || side ? 'side' : place === 't' || place === 'new' || (fresh && place !== 'chats') ? 'chat' : 'list'
+
+  return <main className="team" data-view={view}>
+    <ChatList state={state} threads={threads} more={more} current={chat ?? null} fresh={fresh} isUnseen={isUnseen} onOlder={loadOlder} onRename={rename}
+      onRemove={async id => { await remove(id); if (id === chat) location.hash = view === 'list' ? '#/chats' : '#/new'; if (id === last) setLast(null) }} />
+    <div className="team-main">
+      {error && <p role="alert" className="offline-bar">{error}</p>}
+      {fresh ? <NewChat state={state} steps={steps} outbox={outbox} voice={voice} onSkip={skip} onStarted={started} />
+        : chat && <Conversation key={chat} id={chat} thread={thread} detail={detail} state={state} words={words} steps={steps} outbox={outbox} voice={voice} aloud={aloud} onSkip={skip}
+          onWatch={() => open({ kind: 'screen', threadId: chat })} onFiles={() => open({ kind: 'files' })} />}
+    </div>
+    {side?.kind === 'screen' ? <Screen key={side.threadId} threadId={side.threadId} onClose={close} />
+      : side?.kind === 'files' ? <Files computer={state.computer} onClose={close} />
+        : section && <Settings section={section} open={place === 'pair' ? 'computer' : route[2]} code={place === 'pair' ? route[1] : undefined} state={state} steps={steps} me={me} voice={voice} refresh={refresh} onClose={home}
+          onWhatsApp={async () => { await team.ask('open', { threadId: SETTINGS_TAB, url: 'https://web.whatsapp.com' }); setOpened({ kind: 'screen', threadId: SETTINGS_TAB, at }) }} />}
+  </main>
+}
+
+/** The tab title counts what is waiting, and a notification says so when the page is hidden. */
+function useNudge(waiting: number) {
+  const [before, setBefore] = useState(0)
+  useEffect(() => {
+    document.title = waiting ? `(${waiting}) chomiii` : 'chomiii'
+    if (waiting > before && document.hidden && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      try { new Notification('chomiii needs you', { body: waiting === 1 ? 'One thing is waiting for you.' : `${waiting} things are waiting for you.`, tag: 'chomiii' }) } catch { /* Some phones only allow this from a service worker. */ }
+    }
+    if (waiting !== before) setBefore(waiting)
+  }, [waiting, before])
+}
