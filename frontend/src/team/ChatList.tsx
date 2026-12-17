@@ -1,0 +1,111 @@
+import { useEffect, useRef, useState } from 'react'
+import type { TeamState, Thread } from './api'
+import { dayGroups } from './chats'
+import { Icon } from './parts'
+import { useAction } from './useAction'
+
+/** Every chat, newest first. `current` is the one on the screen, or null. */
+export function ChatList({ state, threads, more, current, fresh, isUnseen, onOlder, onRename, onRemove }: {
+  state: TeamState; threads: Thread[]; more: boolean; current: string | null; /** An empty new chat is open. */ fresh: boolean
+  isUnseen: (thread: Thread) => boolean; onOlder: () => Promise<void>; onRename: (id: string, title: string) => Promise<void>; onRemove: (id: string) => Promise<void>
+}) {
+  const { computer } = state
+  const list = useRef<HTMLElement>(null)
+  const start = useRef<HTMLAnchorElement>(null)
+  const { busy, notice, run } = useAction()
+  const links = () => [...list.current?.querySelectorAll<HTMLAnchorElement>('a[data-chat]') ?? []]
+  const remove = async (id: string) => {
+    const all = links(), at = all.findIndex(link => link.dataset.chat === id)
+    const next = all[at + 1] ?? all[at - 1] ?? start.current
+    await onRemove(id)
+    next?.focus()
+  }
+  return <aside className="chat-list" aria-label="Your chats">
+    <header><h1 className="wordmark">chom<span className="threes">iii</span></h1></header>
+    <a ref={start} className="new-chat" href="#/new" aria-current={fresh ? 'page' : undefined}><Icon name="plus" size={18} />New chat</a>
+    <nav ref={list} aria-label="Chats">
+      {dayGroups(threads).map(group => <section key={group.name} aria-labelledby={`chats-${group.name}`}>
+        <h2 id={`chats-${group.name}`}>{group.name}</h2>
+        <ul>{group.threads.map(thread => <Row key={thread.id} thread={thread} here={thread.id === current} unseen={isUnseen(thread)}
+          needsYou={thread.activity === 'waiting' || state.asks.some(ask => ask.threadId === thread.id)}
+          working={thread.activity === 'running' || (thread.activity === 'queued' && computer.online)}
+          onRename={title => onRename(thread.id, title)} onRemove={() => remove(thread.id)} />)}</ul>
+      </section>)}
+      {more && <button type="button" className="text-button older" disabled={busy} onClick={() => void run(async () => {
+        const last = links().at(-1)
+        await onOlder()
+        // The button may be gone now, so go on where the list was.
+        setTimeout(() => { const all = links(); (all[all.indexOf(last!) + 1] ?? last)?.focus() })
+      })}>{busy ? 'Loading…' : 'Show older chats'}</button>}
+      {notice}
+    </nav>
+    <footer>
+      <a href="#/settings/connections" className="computer-line" data-online={computer.online}><i aria-hidden="true" />
+        <span>{computer.paired ? `${computer.name} is ${computer.online ? 'on' : 'off'}` : 'No computer connected'}</span></a>
+      <a href="#/settings/model">Settings</a></footer>
+  </aside>
+}
+
+type Doing = 'nothing' | 'menu' | 'rename' | 'remove'
+
+function Row({ thread, here, unseen, needsYou, working, onRename, onRemove }: {
+  thread: Thread; here: boolean; unseen: boolean; needsYou: boolean; working: boolean; onRename: (title: string) => Promise<void>; onRemove: () => Promise<void>
+}) {
+  const [doing, setDoing] = useState<Doing>('nothing')
+  const [title, setTitle] = useState('')
+  const { busy, error, run } = useAction()
+  const row = useRef<HTMLLIElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  const back = useRef(false)
+  const close = () => { back.current = true; setDoing('nothing') }
+
+  useEffect(() => {
+    if (doing === 'nothing') {
+      if (back.current) button.current?.focus()
+      back.current = false
+      return
+    }
+    const target = row.current?.querySelector<HTMLElement>('[data-first]')
+    target?.focus()
+    if (target instanceof HTMLInputElement) target.select()
+    row.current?.querySelector('.chat-menu')?.scrollIntoView?.({ block: 'nearest' })
+    const outside = (event: PointerEvent) => { if (!row.current?.contains(event.target as Node)) setDoing('nothing') }
+    document.addEventListener('pointerdown', outside)
+    return () => document.removeEventListener('pointerdown', outside)
+  }, [doing])
+
+  const save = () => void run(async () => {
+    const next = title.trim()
+    if (next && next !== thread.title) await onRename(next)
+    close()
+  })
+  const problem = error && <p role="alert" className="error">{error}</p>
+  const state = needsYou ? 'Needs you' : working ? 'Working' : unseen ? 'New answer' : ''
+  return <li ref={row} data-here={here || undefined} data-open={doing !== 'nothing' || undefined}
+    onKeyDown={event => { if (event.key === 'Escape' && doing !== 'nothing') { event.preventDefault(); close() } }}
+    onBlur={event => { if (doing === 'menu' && event.relatedTarget && !row.current?.contains(event.relatedTarget)) setDoing('nothing') }}>
+    {doing === 'rename' ? <form className="chat-rename" onSubmit={event => { event.preventDefault(); save() }}>
+      <input data-first aria-label="New name for this chat" maxLength={80} value={title} onChange={event => setTitle(event.target.value)} />
+      <div className="row"><button type="button" className="text-button" onClick={close}>Cancel</button><button type="submit" className="text-button strong" disabled={busy || !title.trim()}>Save</button></div>
+      {problem}
+    </form> : <>
+      <a href={`#/t/${thread.id}`} data-chat={thread.id} data-unseen={unseen || undefined} aria-current={here ? 'page' : undefined} title={thread.title}>
+        <span className="chat-title">{thread.title}</span>
+        {state && <span className="visually-hidden">, {state}</span>}
+        {needsYou ? <i className="chat-dot" aria-hidden="true" /> : working && <i className="spinner" aria-hidden="true" />}
+      </a>
+      <button ref={button} type="button" className="chat-more" aria-label={`Rename or delete “${thread.title}”`} aria-expanded={doing !== 'nothing'}
+        onClick={() => setDoing(doing === 'nothing' ? 'menu' : 'nothing')}><Icon name="dots" /></button>
+    </>}
+    {doing === 'menu' && <div className="chat-menu">
+      <button type="button" data-first onClick={() => { setTitle(thread.title); setDoing('rename') }}>Rename</button>
+      <button type="button" className="danger" onClick={() => setDoing('remove')}>Delete</button>
+    </div>}
+    {doing === 'remove' && <div className="chat-menu asking" role="group" aria-label={`Delete “${thread.title}”?`}>
+      <p>Delete this chat and everything in it?</p>
+      <div className="row"><button type="button" data-first className="outline-button" onClick={close}>Keep it</button>
+        <button type="button" className="danger-button" disabled={busy} onClick={() => void run(onRemove)}>Delete</button></div>
+      {problem}
+    </div>}
+  </li>
+}
