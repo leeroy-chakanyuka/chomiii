@@ -3,6 +3,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY index.html tsconfig.json tsconfig.node.json vite.config.ts eslint.config.js playwright.config.ts playwright.integration.config.ts ./
+COPY public ./public
 COPY src ./src
 COPY e2e ./e2e
 RUN npm run build
