@@ -6,7 +6,6 @@ export interface PersonalMemory {
   source: 'user_explicit' | 'conversation_fact' | 'inferred'
   status: 'active' | 'suggested' | 'superseded'
   confidence: number
-  sourceConversationId: string | null
   createdAt: string
   updatedAt: string
 }
@@ -18,7 +17,7 @@ const statuses = ['active', 'suggested', 'superseded'] as const
 
 function parseMemory(value: unknown): PersonalMemory {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    throw new Error('Invalid memory response.')
+    throw new Error('chomiii did not answer properly. Try again.')
   }
   const v = value as Record<string, unknown>
   if (typeof v.id !== 'string' || typeof v.content !== 'string'
@@ -28,24 +27,23 @@ function parseMemory(value: unknown): PersonalMemory {
     || !Number.isFinite(v.confidence) || v.confidence < 0 || v.confidence > 1
     || typeof v.createdAt !== 'string'
     || typeof v.updatedAt !== 'string') {
-    throw new Error('Invalid memory response.')
+    throw new Error('chomiii did not answer properly. Try again.')
   }
   return { id: v.id as string, content: v.content as string,
     source: v.source as PersonalMemory['source'],
     status: v.status as PersonalMemory['status'],
     confidence: v.confidence,
-    sourceConversationId: typeof v.sourceConversationId === 'string' ? v.sourceConversationId : null,
     createdAt: v.createdAt as string, updatedAt: v.updatedAt as string }
 }
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
   const response = await fetch(root() + '/memories' + path, {
     credentials: 'same-origin', cache: 'no-store', ...init,
-  })
+  }).catch(() => { throw new Error('No connection to chomiii. Try again in a minute.') })
   if (!response.ok) {
     let title: unknown
     try { title = (await response.json() as { title?: unknown }).title } catch { /* empty response */ }
-    const fallback = init?.method ? 'Could not update memories.' : 'Could not load memories.'
+    const fallback = init?.method ? 'That was not saved. Try again.' : 'Could not load what chomiii remembers.'
     throw new Error(typeof title === 'string' ? title : fallback)
   }
   return response
@@ -53,7 +51,7 @@ async function request(path: string, init?: RequestInit): Promise<Response> {
 
 export async function listMemories(): Promise<PersonalMemory[]> {
   const body: unknown = await (await request('')).json()
-  if (!Array.isArray(body)) throw new Error('Invalid memory list.')
+  if (!Array.isArray(body)) throw new Error('chomiii did not answer properly. Try again.')
   return body.map(parseMemory)
 }
 

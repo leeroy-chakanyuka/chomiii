@@ -10,7 +10,7 @@ afterEach(() => {
 
 const updated = (content: string) => ({
   id: 'memory-1', content, source: 'user_explicit', status: 'active',
-  confidence: 1, sourceConversationId: null,
+  confidence: 1,
   createdAt: '2026-11-04T09:00:00Z', updatedAt: '2026-11-04T10:00:00Z',
 })
 
@@ -45,26 +45,26 @@ it('explicitly saves, corrects and deletes a personal memory', async () => {
     throw new Error('Unexpected endpoint: ' + url)
   }))
 
-  render(<MemoryPanel onClose={() => undefined} />)
-  await screen.findByText('Nothing saved yet.')
+  render(<MemoryPanel />)
+  await screen.findByText('Nothing yet.')
 
-  fireEvent.change(screen.getByLabelText('What should Chomi remember?'), {
+  fireEvent.change(screen.getByLabelText('What should chomiii remember?'), {
     target: { value: 'My usual groceries are milk and oats' },
   })
-  fireEvent.click(screen.getByRole('button', { name: 'Save memory' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Remember this' }))
   await screen.findByText('My usual groceries are milk and oats')
   expect(requests.some(entry => entry.method === 'POST'
     && entry.body.includes('My usual groceries are milk and oats'))).toBe(true)
 
-  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
-  fireEvent.change(screen.getByLabelText('Edit saved memory'), {
+  fireEvent.click(screen.getByRole('button', { name: /^Change/ }))
+  fireEvent.change(screen.getByLabelText('Change this memory'), {
     target: { value: 'My usual groceries are fruit' },
   })
-  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await screen.findByText('My usual groceries are fruit')
 
-  fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
-  await screen.findByText('Nothing saved yet.')
+  fireEvent.click(screen.getByRole('button', { name: /^Forget “/ }))
+  await screen.findByText('Nothing yet.')
   expect(requests.map(entry => entry.method)).toEqual(['GET', 'POST', 'PUT', 'DELETE'])
 })
 
@@ -79,12 +79,12 @@ it('lets the user explicitly replace an older fact while keeping it as history',
   })
   vi.stubGlobal('fetch', fetchMock)
 
-  render(<MemoryPanel onClose={() => undefined} />)
+  render(<MemoryPanel />)
   await screen.findByText('I now commute by bicycle')
-  fireEvent.click(screen.getByRole('button', { name: 'Replace an older memory' }))
-  fireEvent.change(screen.getByLabelText('Memory to replace'), { target: { value: 'memory-1' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm replacement' }))
-  await screen.findByText(/Past memory — replaced/)
+  fireEvent.click(screen.getByRole('button', { name: 'It replaces an older one' }))
+  fireEvent.change(screen.getByLabelText('Which one does it replace?'), { target: { value: 'memory-1' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Replace it' }))
+  await screen.findByText(/Something newer took its place/)
   expect(screen.getByText('I commute by bus')).toBeVisible()
   expect(fetchMock).toHaveBeenCalledTimes(2)
 })
@@ -95,33 +95,31 @@ it('shows a provider error without pretending a memory was saved', async () => {
     return jsonResponse({ status: 409, title: 'Memory is full. Delete an old memory.' }, 409)
   }))
 
-  render(<MemoryPanel onClose={() => undefined} />)
-  await screen.findByText('Nothing saved yet.')
-  fireEvent.change(screen.getByLabelText('What should Chomi remember?'), {
+  render(<MemoryPanel />)
+  await screen.findByText('Nothing yet.')
+  fireEvent.change(screen.getByLabelText('What should chomiii remember?'), {
     target: { value: 'I like tea' },
   })
-  fireEvent.click(screen.getByRole('button', { name: 'Save memory' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Remember this' }))
   await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Memory is full'))
   expect(screen.queryByText('I like tea', { selector: 'p' })).not.toBeInTheDocument()
 })
 
-it('requires explicit confirmation before clearing all saved memories', async () => {
-  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
-  const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
-    if (init?.method === 'DELETE') return new Response(null, { status: 204 })
-    return jsonResponse([updated('I prefer Saturdays')])
-  })
-  vi.stubGlobal('fetch', fetchMock)
-  try {
-    render(<MemoryPanel onClose={() => undefined} />)
-    await screen.findByText('I prefer Saturdays')
-    fireEvent.click(screen.getByRole('button', { name: 'Delete all' }))
-    expect(confirm).toHaveBeenCalledOnce()
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-    expect(screen.getByText('I prefer Saturdays')).toBeInTheDocument()
-  } finally {
-    confirm.mockRestore()
-  }
+it('asks once, in its own place, before forgetting everything', async () => {
+  const methods: string[] = []
+  vi.stubGlobal('fetch', vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+    methods.push(init?.method ?? 'GET')
+    return init?.method === 'DELETE' ? new Response(null, { status: 204 }) : jsonResponse([updated('I prefer Saturdays')])
+  }))
+  render(<MemoryPanel />)
+  await screen.findByText('I prefer Saturdays')
+  fireEvent.click(screen.getByRole('button', { name: 'Forget everything' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Keep it' }))
+  expect(methods).toEqual(['GET'])
+  fireEvent.click(screen.getByRole('button', { name: 'Forget everything' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Forget everything' }))
+  await screen.findByText('Nothing yet.')
+  expect(methods).toEqual(['GET', 'DELETE'])
 })
 
 it('keeps Save unavailable until the initial list has loaded, so a stale list cannot overwrite a new save', async () => {
@@ -137,22 +135,22 @@ it('keeps Save unavailable until the initial list has loaded, so a stale list ca
     return jsonResponse({ ...updated(payload.content), id: 'memory-2' }, 201)
   }))
 
-  render(<MemoryPanel onClose={() => undefined} />)
-  expect(await screen.findByText('Loading memories…')).toBeVisible()
-  const save = screen.getByRole('button', { name: 'Save memory' })
+  render(<MemoryPanel />)
+  expect(await screen.findByText('Loading…')).toBeVisible()
+  const save = screen.getByRole('button', { name: 'Remember this' })
   expect(save).toBeDisabled()
-  fireEvent.change(screen.getByLabelText('What should Chomi remember?'), { target: { value: 'I like tea' } })
+  fireEvent.change(screen.getByLabelText('What should chomiii remember?'), { target: { value: 'I like tea' } })
   fireEvent.click(save) // must be a no-op while the list is still loading
   expect(requests).toEqual(['GET'])
 
   releaseList(jsonResponse([updated('I prefer Saturdays')]))
   await screen.findByText('I prefer Saturdays')
   await waitFor(() => expect(save).toBeEnabled())
-  fireEvent.change(screen.getByLabelText('What should Chomi remember?'), { target: { value: '' } })
+  fireEvent.change(screen.getByLabelText('What should chomiii remember?'), { target: { value: '' } })
   fireEvent.click(save) // empty content; still must not POST
   expect(requests).toEqual(['GET'])
 
-  fireEvent.change(screen.getByLabelText('What should Chomi remember?'), { target: { value: 'I like tea once more' } })
+  fireEvent.change(screen.getByLabelText('What should chomiii remember?'), { target: { value: 'I like tea once more' } })
   fireEvent.click(save)
   await screen.findByText('I like tea once more')
   expect(requests).toEqual(['GET', 'POST'])
@@ -165,11 +163,11 @@ it('ignores an older load that finishes after a new memory was saved', async () 
     return jsonResponse(updated('I enjoy tea'), 201)
   }))
 
-  render(<StrictMode><MemoryPanel onClose={() => undefined} /></StrictMode>)
+  render(<StrictMode><MemoryPanel /></StrictMode>)
   await waitFor(() => expect(pending).toHaveLength(2))
   await act(async () => { pending[1](jsonResponse([])) })
-  fireEvent.change(screen.getByLabelText('What should Chomi remember?'), { target: { value: 'I enjoy tea' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Save memory' }))
+  fireEvent.change(screen.getByLabelText('What should chomiii remember?'), { target: { value: 'I enjoy tea' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Remember this' }))
   await screen.findByText('I enjoy tea')
   await act(async () => { pending[0](jsonResponse([])) })
   expect(screen.getByText('I enjoy tea')).toBeVisible()
@@ -181,12 +179,11 @@ it('reports a failed initial load instead of presenting it as an empty memory li
     requests.push(init?.method ?? 'GET')
     return new Response(null, { status: 500 })
   }))
-  render(<MemoryPanel onClose={() => undefined} />)
+  render(<MemoryPanel />)
   await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not load'))
-  expect(screen.queryByText('Nothing saved yet.')).not.toBeInTheDocument()
-  expect(screen.queryByText(/memories \(including suggestions\)/)).not.toBeInTheDocument()
-  const save = screen.getByRole('button', { name: 'Save memory' })
-  fireEvent.change(screen.getByLabelText('What should Chomi remember?'), {
+  expect(screen.queryByText('Nothing yet.')).not.toBeInTheDocument()
+  const save = screen.getByRole('button', { name: 'Remember this' })
+  fireEvent.change(screen.getByLabelText('What should chomiii remember?'), {
     target: { value: 'I like tea' },
   })
   expect(save).toBeDisabled()
@@ -207,42 +204,53 @@ it('retries a failed load and then shows and extends the real saved memories', a
     return jsonResponse([updated('I prefer Saturdays')])
   }))
 
-  render(<MemoryPanel onClose={() => undefined} />)
-  const retry = await screen.findByRole('button', { name: 'Retry' })
+  render(<MemoryPanel />)
+  const retry = await screen.findByRole('button', { name: 'Try again' })
   expect(screen.queryByText('I prefer Saturdays')).not.toBeInTheDocument()
 
   failing = false
   fireEvent.click(retry)
   await screen.findByText('I prefer Saturdays')
   expect(screen.queryByText(/Could not load/)).not.toBeInTheDocument()
-  expect(screen.getByText('1 memory (including suggestions)')).toBeVisible()
 
-  fireEvent.change(screen.getByLabelText('What should Chomi remember?'), {
+  fireEvent.change(screen.getByLabelText('What should chomiii remember?'), {
     target: { value: 'I like tea' },
   })
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Save memory' })).toBeEnabled())
-  fireEvent.click(screen.getByRole('button', { name: 'Save memory' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Remember this' })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Remember this' }))
   await screen.findByText('I like tea')
   expect(screen.getByText('I prefer Saturdays')).toBeVisible()
   expect(requests).toEqual(['GET', 'GET', 'POST'])
 })
 
-it('states deletion limits and does not promise Chomi is never wrong about preference facts', async () => {
+it('says what forgetting cannot undo, and that a memory can be wrong', async () => {
   vi.stubGlobal('fetch', vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
     if ((init?.method ?? 'GET') === 'GET') return jsonResponse([updated('I prefer Saturdays')])
     throw new Error('Unexpected memory request')
   }))
-  render(<MemoryPanel onClose={() => undefined} />)
+  render(<MemoryPanel />)
   await screen.findByText('I prefer Saturdays')
-  expect(screen.getByText(/Deleting a memory here does not erase copies already sent/)).toBeVisible()
-  expect(screen.queryByText(/will not invent/i)).not.toBeInTheDocument()
+  expect(screen.getByText(/does not take back what was already sent/)).toBeVisible()
+  expect(screen.getByText(/can also get things wrong/)).toBeVisible()
 })
 
-it('keeps memory recall control in Memories settings instead of the chat composer', async () => {
-  const onMemoryChange = vi.fn()
-  vi.stubGlobal('fetch', vi.fn(async () => jsonResponse([])))
-  render(<MemoryPanel onClose={() => undefined} useMemory={true} onMemoryChange={onMemoryChange} />)
-  const setting = await screen.findByLabelText('Use saved memories in chats')
-  fireEvent.click(setting)
-  expect(onMemoryChange).toHaveBeenCalledWith(false)
+it('asks about a guess, and only keeps it after a yes', async () => {
+  const guess = { ...updated('I may prefer weekend shopping'), source: 'inferred', status: 'suggested', confidence: 0.76 }
+  const calls: string[] = []
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    calls.push(`${init?.method ?? 'GET'} ${String(input)}`)
+    return jsonResponse(init?.method ? { ...guess, status: 'active' } : [guess])
+  }))
+  render(<MemoryPanel />)
+  expect(await screen.findByText(/Is it right\?/)).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Yes, keep it' }))
+  await waitFor(() => expect(screen.queryByText(/Is it right\?/)).not.toBeInTheDocument())
+  expect(calls).toEqual(['GET /api/memories', 'POST /api/memories/memory-1/approve'])
+})
+
+it('has no words that only a programmer would know', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => jsonResponse([updated('I prefer Saturdays')])))
+  const { container } = render(<MemoryPanel />)
+  await screen.findByText('I prefer Saturdays')
+  expect(container.textContent).not.toMatch(/token|cookie|session|API|provider|probabilistic|confidence|extract|—/i)
 })
