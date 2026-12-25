@@ -1,6 +1,5 @@
 package com.chomiii.error;
 
-import com.chomiii.chat.ConversationNotFoundException;
 import com.chomiii.chat.ChatApiException;
 import java.util.List;
 import org.slf4j.Logger;
@@ -45,13 +44,6 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     ProblemDetail handleChatError(ChatApiException exception) {
         ProblemDetail problem = ProblemDetail.forStatus(exception.status());
         problem.setTitle(exception.getMessage());
-        return problem;
-    }
-
-    @ExceptionHandler(ConversationNotFoundException.class)
-    ProblemDetail handleConversationNotFound() {
-        ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.NOT_FOUND);
-        problem.setTitle(NOT_FOUND);
         return problem;
     }
 
