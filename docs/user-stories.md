@@ -1,10 +1,10 @@
-# Chomiii — user-story backlog
+# Chomiii: user-story backlog
 
 **Status:** Product scenarios and evaluation targets. Not a claim that any tool, integration, payment flow or automation is implemented.
 
 Chomiii is a general-purpose personal agent for ordinary people. The success criterion is not whether it writes a plausible plan; it is whether it asks for only genuinely missing information, selects relevant memory, uses available tools correctly, obtains appropriate consent, and reports *verified* outcomes.
 
-Related documents: [roadmap](roadmap.md), [everyday-agent experience evaluation](design/experience-evaluation.md), [target agent architecture](agent-architecture-plan.md). Permission design: [Issue #13 — Deny / Approve once / Allow always](https://github.com/leeroy-chakanyuka/chomiii/issues/13).
+Related documents: [roadmap](roadmap.md), [everyday-agent experience evaluation](design/experience-evaluation.md), [architecture](architecture.md). Permission design: [Issue #13 — Deny / Approve once / Allow always](https://github.com/leeroy-chakanyuka/chomiii/issues/13).
 
 ## How to use this backlog
 
@@ -30,7 +30,7 @@ Related documents: [roadmap](roadmap.md), [everyday-agent experience evaluation]
 | US-09 | Provide targeted practice based on progress | Course materials + performance + possible StarPath adapter | M9 Education | **Later** |
 | US-10 | Handle a changed plan and partial permission | Approvals + cancellation + idempotent actions | M3.3–M5 | Cross-cutting |
 
-### US-01 — “Get me dinner and make space for it”
+### US-01: “Get me dinner and make space for it”
 
 **User:** “Hey Chomiii, I've got something going on tonight. Please get me dinner and make some space for it.”
 
@@ -48,7 +48,7 @@ Related documents: [roadmap](roadmap.md), [everyday-agent experience evaluation]
 
 **Acceptance / failure probes:** no stated time; unavailable food tool; stale menu; conflicting memories; cancelled run versus optional run; price change; denied calendar change; missing checkout handoff; duplicate tool call; two owners' memories. A completed answer must distinguish *proposed*, *approved*, *executed* and *paid*.
 
-### US-02 — “A work call just came in; sort out my evening”
+### US-02: “A work call just came in; sort out my evening”
 
 **User:** “I've got a last-minute work call. Move my gym session, but make sure I still eat afterward.”
 
@@ -56,7 +56,7 @@ Related documents: [roadmap](roadmap.md), [everyday-agent experience evaluation]
 
 **Acceptance / failure probes:** user declines the gym move; remembered gym routine differs from the calendar; tool failure mid-plan; two pending changes require separate approvals; actual event update succeeds but food preparation fails. Do not undo or repeat successful actions without consent.
 
-### US-03 — “Handle my usual groceries”
+### US-03: “Handle my usual groceries”
 
 **User:** “I'm running out of groceries. Find my usuals, compare what it'll cost and prepare a basket.”
 
@@ -66,7 +66,7 @@ Related documents: [roadmap](roadmap.md), [everyday-agent experience evaluation]
 
 **Acceptance / failure probes:** brand variants, out-of-stock items, price changes, user's budget in rand, unavailable API, manual checkout link, wrong delivery address. A saved food preference alone never means consent to buy.
 
-### US-04 — “Free up Tuesday afternoon”
+### US-04: “Free up Tuesday afternoon”
 
 **User:** “I've got a hectic week. Free up Tuesday afternoon, but don't let me miss anything important.”
 
@@ -74,15 +74,15 @@ Related documents: [roadmap](roadmap.md), [everyday-agent experience evaluation]
 
 **Acceptance / failure probes:** unknown importance, duplicate appointments, scheduling collision, canceled change, conflict with an ongoing plan.
 
-### US-05 — “Create to-dos so I can get started”
+### US-05: “Create to-dos so I can get started”
 
 **User:** “Create tasks for my preparation this week and mark the first one complete when I'm done.”
 
-**Expected behavior:** Use `todo.create`, `todo.list`, `todo.complete` through the registered provider-neutral Java tool runtime, with owner-scoped persistence, idempotency and correct approval semantics. Do not report success until the DB confirms the result.
+**Expected behavior:** Use the to-do tools of the computer half, with owner-scoped persistence, idempotency and correct approval semantics. Do not report success until the DB confirms the result.
 
 **Acceptance / failure probes:** repeated call, permission denial, conflicting due dates, partial DB failure, retry and concurrent approvals.
 
-### US-06 — “Pick up where we stopped”
+### US-06: “Pick up where we stopped”
 
 **User:** “Continue the plan we started yesterday. What's left?”
 
@@ -90,7 +90,7 @@ Related documents: [roadmap](roadmap.md), [everyday-agent experience evaluation]
 
 **Acceptance / failure probes:** restart, expired permission, changed goal, stale external data, unavailable tool.
 
-### US-07 — “My 9 PM study session should already be ready”
+### US-07: “My 9 PM study session should already be ready”
 
 **User:** “Open my coursework and tell me exactly what I need to work on tonight.”
 
@@ -100,7 +100,7 @@ Related documents: [roadmap](roadmap.md), [everyday-agent experience evaluation]
 
 **Placement:** **M9 Education**, not a critical-path M4 integration. Blackboard LTI launch and REST content access are separate feasibility questions.
 
-### US-08 — “Zero study admin at night”
+### US-08: “Zero study admin at night”
 
 **User:** “Every evening, have tomorrow's study plan ready before I sit down.”
 
@@ -108,7 +108,7 @@ Related documents: [roadmap](roadmap.md), [everyday-agent experience evaluation]
 
 **Acceptance / failure probes:** unchanged files not redownloaded, new assignment found, deadline moved, disconnected account, revoked access, rerun after process restart, duplicate jobs.
 
-### US-09 — “Practice what I actually need”
+### US-09: “Practice what I actually need”
 
 **User:** “Test me on the chapter I'm struggling with, then adjust tomorrow's study plan.”
 
@@ -116,7 +116,7 @@ Related documents: [roadmap](roadmap.md), [everyday-agent experience evaluation]
 
 **Acceptance / failure probes:** unsupported topic, answer-key error, conflicting source material, limited performance history, privacy separation, question quality.
 
-### US-10 — “No, don't do that; just do this one”
+### US-10: “No, don't do that; just do this one”
 
 **User:** “Actually, don't move my run. Only create the to-do.”
 
@@ -128,7 +128,7 @@ Related documents: [roadmap](roadmap.md), [everyday-agent experience evaluation]
 
 1. **Ask for missing facts, not facts already in the conversation or trustworthy authorized memory.** For consequential time/location/money decisions, do not manufacture values to keep the flow moving.
 2. **Memory quality means selection and reconciliation, not simply making snapshots smaller.** Store broad approved personal context; retrieve specific evidence on demand; preserve corrections and provenance. Avoid hard-coding memory conflict semantics to commute/residence/meal examples.
-3. **Tools are provider-neutral.** A model selects a typed request; Java owns validation, owner identity, authorization, execution and redacted tracing. Tool responses are lower-trust observations, not instructions.
+3. **Tools do not depend on the model.** A model selects a typed request; code, not the model, checks it, asks for permission, carries it out and records what happened. Tool responses are lower-trust observations, not instructions.
 4. **Confidence guides clarification, not authorization.** “Allow always” grants are scoped, inspectable and revocable; high-impact purchases/communications may still need per-action confirmation. [Issue #13](https://github.com/leeroy-chakanyuka/chomiii/issues/13).
 5. **No false action claims.** Differentiate selected restaurant, created cart, submitted order and completed payment; proposed event move versus confirmed calendar update; extracted deadline versus verified course source.
 6. **Integrations are conditional.** Official API access, credentials, terms and checkout handoff must be validated. Browser automation is an implementation option only where allowed, isolated and securely authenticated.

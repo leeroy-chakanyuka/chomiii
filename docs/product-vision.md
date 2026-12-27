@@ -18,7 +18,7 @@ The initial interface must work for someone with limited time, limited attention
 | --- | --- | --- |
 | "Help me understand this." | A clear, accurate explanation tailored to what I know | Grounded answer, clarification when needed |
 | "Help me make a decision." | Options, trade-offs, and a sensible recommendation I can revise | Text-only comparison |
-| "Help me get organized." | A plan that takes real constraints and dates into account | Editable plan in chat |
+| "Help me get organized." | A plan that takes real constraints and dates into account | Editable plan in the conversation |
 | "Remember what matters to me." | Relevant preferences and ongoing plans carried forward, with easy correction/deletion | M2 consented, owner-scoped memories |
 | "Take care of this." | The assistant performs the permitted steps and shows exactly what happened | M3 bounded tool action with review |
 
@@ -47,7 +47,8 @@ Doing this well depends on **context and memory** (who the people are and what
 "usual" means), **actual service integrations** (email, calendar and groceries),
 **permissions** (no unapproved sending or spending), and **durable task state**
 (no duplicated requests or mysterious unfinished actions). This is a north-star
-evaluation scenario across M2–M5, **not** something M1.5 already does.
+evaluation scenario across M2–M5. What works today is in
+[the computer](computer.md).
 
 A second ambition is "Free up Tuesday afternoon." With consented knowledge
 of the user's stated priorities, Chomiii can propose which commitments are
@@ -100,7 +101,4 @@ they would actually return for, which permissions they trust, what worries
 them about memory, and where technical setup prevents adoption. Reorder the
 backlog only using actual evidence rather than our enthusiasm for complex agents.
 
-**Success for M1.5:** a clear testable product definition, compact identity,
-explicit context contract, ranked backlog and honest acceptance report in
-[docs/m1.5-closure.md](m1.5-closure.md). M1.5 does **not** deliver external
-actions or personal cross-session memory.
+What works today is in [the computer](computer.md) and the [roadmap](roadmap.md).
