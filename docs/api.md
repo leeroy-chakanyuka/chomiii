@@ -1,206 +1,101 @@
-# Chat and M2 memory API reference
+# API reference
 
-The browser calls `/api` on its own origin. JSON endpoints return JSON; errors
-before streaming use RFC 7807 `application/problem+json`. The health endpoint
-remains `GET /api/health` and returns
-`{"status":"UP","service":"chomiii"}`.
+The browser calls `/api` on its own address. Answers are JSON. Errors are `application/problem+json` (RFC 7807).
+`GET /api/health` returns `{"status":"UP","service":"chomiii"}` and needs no session.
 
-## Sessions and keys
+## Sessions
 
-Call `GET /api/conversations` before modifying conversations. The backend
-issues a random `chomiii_session` cookie in local HTTP mode or a Secure,
-HttpOnly `__Host-chomiii_session` cookie in the HTTPS production profile.
-Both use `SameSite=Lax` and `Path=/`. Only a hash of the session token is
-stored. Browsers send the cookie on later same-origin requests. Every
-conversation read and write checks its owner; a foreign ID returns 404.
+The first call a browser makes, for example `GET /api/account`, gives it a random `chomiii_session` cookie. Hosted over
+HTTPS it is called `__Host-chomiii_session` and is Secure. Both are HttpOnly with `SameSite=Lax` and `Path=/`. Only a hash
+of the token is stored. Every read and write checks the owner, so somebody else's ID looks like one that does not exist.
 
-Mutations require an `Origin` matching `CHOMIII_PUBLIC_ORIGIN`. Local
-development also accepts `localhost` and `127.0.0.1` interchangeably on the
-same HTTP port. Production requires HTTPS and a trusted reverse proxy that
-replaces client-supplied forwarding headers. The backend adds
-`Cache-Control: no-store` to conversation responses.
+Calls that change something need an `Origin` header that matches `CHOMIII_PUBLIC_ORIGIN`. On your own machine
+`localhost` and `127.0.0.1` count as the same on the same port. The hosted version needs HTTPS and a proxy that replaces
+any forwarding headers the visitor sent. Answers carry `Cache-Control: no-store`.
 
-For message streaming, supply the Gemini API key in
-`X-Gemini-Api-Key: <your-key>`. Do not put the key in the JSON body or URL.
-The backend passes the key to a request-specific Gemini client and does not
-persist or log it. By default the frontend keeps it only in memory. When the
-user opts in, the browser stores an encrypted copy and non-extractable Web
-Crypto key in IndexedDB. The same origin can still decrypt it. Removing the
-key deletes that record. Google account limits and charges are determined by Google.
+| Status | When |
+| --- | --- |
+| `400` | Something in the call is missing or wrong, or a hosted call did not come over HTTPS |
+| `401` | A change without a session, or the call needs a signed-in account |
+| `403` | The wrong `Origin`, or none |
+| `404` | It does not exist, or it belongs to somebody else |
+| `410` | It was deleted while a job was still busy with it |
+| `409` | It clashes with what is there, such as a full list of memories |
+| `429` | Too many calls. Wait for the seconds in `Retry-After` |
 
-## Endpoints
+## Memories
 
-| Method and path | Response | Purpose |
+| Call | Body | What it does |
 | --- | --- | --- |
-| `GET /api/chat/providers` | `200` array | Configured provider, default model, and supported model IDs. |
-| `POST /api/conversations` | `201` detail | Create an empty owned conversation. Requires a session cookie and allowed Origin. |
-| `GET /api/conversations` | `200` array | List the owner's conversations by latest update. Creates a session if necessary. |
-| `GET /api/conversations/{id}` | `200` detail | Read messages in sequence order, including interrupted and failed turns. |
-| `GET /api/conversations/{id}/tool-traces` | `200` array | Read the owner's recorded tool activity for this conversation. A foreign ID returns `404`. |
-| `DELETE /api/conversations/{id}` | `204` | Delete the conversation and its messages. |
-| `POST /api/conversations/{id}/messages/stream` | `200 text/event-stream` | Persist a user message, then stream the assistant reply. |
-| `POST /api/conversations/{id}/messages/{requestId}/cancel` | `202` | Stop an active generation for the owner. |
+| `GET /api/memories` | | All of them, at most 100 |
+| `POST /api/memories` | `{ content }` | Saves one. `201` |
+| `PUT /api/memories/{id}` | `{ content }` | Corrects one |
+| `DELETE /api/memories/{id}` | | Deletes one. `204` |
+| `DELETE /api/memories` | | Deletes all of them. `204` |
+| `POST /api/memories/{id}/approve` | | Makes a suggested memory count |
+| `POST /api/memories/{id}/approve-replacement` | `{ supersededMemoryId }` | The same, and marks the one it replaces as `superseded` |
 
-A conversation detail is shaped like:
+A memory has `id`, `content`, `source`, `status` (`active`, `suggested` or `superseded`), `confidence`, `supersededBy`,
+`createdAt` and `updatedAt`. `content` is 1 to 500 characters after trimming. Nothing makes new suggestions; the two
+approve calls are for ones already in the database.
 
-```json
-{
-  "id": "f7cfe429-38b5-46d3-9065-4d88f68799fa",
-  "title": "A short title from the first user message",
-  "createdAt": "2026-11-04T10:00:00Z",
-  "updatedAt": "2026-11-04T10:01:00Z",
-  "messages": [
-    {
-      "id": "0b5b8a7f-76b2-4cce-bff4-5486320a21ba",
-      "role": "user",
-      "content": "Hello",
-      "status": "complete",
-      "createdAt": "2026-11-04T10:00:00Z"
-    }
-  ]
-}
-```
+## Accounts, teammates and the computer
 
-The list endpoint returns the same `id`, `title`, `createdAt`, and `updatedAt`
-fields without `messages`. The provider list contains entries such as
-`{"id":"gemini","name":"Gemini","defaultModel":"gemini-3.5-flash-lite","models":[{"id":"gemini-3.5-flash-lite","name":"gemini-3.5-flash-lite"}]}`.
-The configured list does not guarantee a model is available to every key.
-When Google rejects a selected model, the backend returns an error rather
-than switching models.
+The rules above about cookies, `Origin` and owners apply here too. In the `prod` profile
+every call below needs a signed-in account, except the account calls themselves and the two that pair a computer.
 
-## M2 review PR: explicit personal memory endpoints
+### Your account
 
-Chomiii automatically learns potentially useful memories from eligible
-completed conversations. It may send the latest user message to the selected
-model again in a separate post-response extraction request. This behavior is
-documented and shown in the Memories UI; it uses additional API quota.
-No opt-in is required. Inferences remain suggestions until approved,
-and the user may inspect, edit, reject, or delete them. The browser-session
-cookie identifies the owner. A foreign memory ID returns `404`.
-
-| Method and path | Response | Purpose |
+| Call | Body | What it does |
 | --- | --- | --- |
-| `GET /api/memories` | `200` array | List up to 100 memories saved by this browser-session owner. |
-| `POST /api/memories` | `201` memory | Save explicit `{"content":"My usual groceries are oats"}`. |
-| `PUT /api/memories/{id}` | `200` memory | Replace owned memory content. |
-| `POST /api/memories/{id}/approve` | `200` memory | Approve a tentative inferred memory for future recall. |
-| `POST /api/memories/{id}/approve-replacement` | `200` memory | Approve a suggestion and supersede the owned active memory identified by `{"supersededMemoryId":"..."}`. |
-| `DELETE /api/memories/{id}` | `204` | Hard-delete an owned memory record. |
-| `DELETE /api/memories` | `204` | Delete all memories for the current owner. |
+| `GET /api/account` | | Who is signed in, and whether accounts are needed here |
+| `POST /api/account` | `{ email, password, code }` | Makes an account and signs in. `code` is `CHOMIII_SETUP_CODE` |
+| `POST /api/account/login` | `{ email, password }` | Signs in |
+| `POST /api/account/logout` | | Signs out |
+| `DELETE /api/account` | | Deletes the account and everything in it |
 
-Entries have `id`, `content`, `source` (`user_explicit`, `conversation_fact`, or `inferred`),
-`status` (`active`, `suggested`, or `superseded`), `confidence` (0–1), optional
-`sourceConversationId`, optional `supersededBy`, `createdAt` and `updatedAt`.
-Superseded records remain visible until deleted, but are excluded from recall.
-The confidence is an uncalibrated model estimate; suggested memories are
-not used as chat context before approval. Content is trimmed and must contain
-**1–500 Java characters**; the owner is limited to **100 records**.
-The same Origin and cookie restrictions apply as for conversation mutations.
+### Chats, for the web app
 
-Chat adds a bounded profile and relevant saved memories as *user-role context*,
-not as instructions.
-Set `X-Chomiii-Use-Memory: false` on a chat-stream request to skip
-memory retrieval for that turn. This is controlled by a visible checkbox
-in the PR frontend. Automatic learning happens server-side after eligible completed responses,
-without a client learning flag or opt-in header. `X-Chomiii-Learn-Memory`
-is **not used**. If enabled by eligibility checks, a second bounded Gemini
-request may use additional API quota. The `X-Chomiii-Use-Memory` header only
-controls **recall** of previously saved memories, not learning.
-The backend performs lexical relevance checks;
-it does not promise semantic search or successful recall of every fact.
+In these addresses a chat is called a `thread`, a job is a `run`, and a teammate is a `bot`.
 
-**Privacy:** relevant saved memory content is sent to the configured Gemini
-provider as part of the chat request. Deleting a memory removes its primary
-database row and prevents future retrieval, but does not erase previously
-sent requests, chat history, backups or an in-flight request.
+| Call | Body | What it does |
+| --- | --- | --- |
+| `POST /api/team/begin` | | Makes chomiii itself, the first teammate, if it is not there. Safe to repeat |
+| `GET /api/team/state` | | Teammates, the 50 newest chats, open questions, and whether the computer is connected. Older chats that are busy or wait for you are in it too. `more` says that there are more |
+| `GET /api/team/live?thread=ID` | | A stream of events: `view` with everything on the page, sent again when it changes, and `words` with an answer as it is written |
+| `GET /api/team/threads?before=TIME` | | Older chats. `before` is `last.at` of the 50th chat in the state, and after that of the last one you got |
+| `POST /api/team/threads` | `{ id, botId, text }` | Starts a chat with its first message. The page makes up `id`, a UUID, so a repeat does not start it twice. Without `botId` it goes to chomiii |
+| `GET /api/team/threads/{id}?before=SEQ` | | One chat, newest messages first |
+| `PUT /api/team/threads/{id}` | `{ title }` | Gives it another name |
+| `DELETE /api/team/threads/{id}` | | Deletes it and stops its jobs. Routines that wrote in it start a new chat |
+| `POST /api/team/threads/{id}/messages` | `{ key, text }` | Says something. `key` is a UUID, so a repeat does not say it twice |
+| `POST /api/team/asks` | `{ askIds, decision, answer }` | Answers questions together. `decision` is `once`, `always`, `denied` or `answered`. Spending can never be `always` |
+| `POST /api/team/runs/{id}/cancel` | | Stops a job |
+| `POST`, `PUT`, `DELETE /api/team/bots[/{id}]` | `{ name, job, colour, model }` | Teammates. The chats of one you remove go to chomiii |
+| `GET /api/team/rules`, `DELETE /api/team/rules/{id}` | | What you said *always* to, and taking it back |
+| `POST /api/team/computer/pair` | `{ code }` | Accepts a computer by the code on its screen |
+| `DELETE /api/team/computer` | | Disconnects it. Its key stops working |
+| `POST /api/team/computer/ask` | `{ method, params }` | Passed straight to the computer and back: its screen, files, model settings, Google sign-in. Not stored or logged. Unknown methods are refused |
 
-## Send and stream a message
+People, routines and skills have no calls of their own. A chat looks after them, with the tools below.
 
-Send JSON with an unpredictable client-generated UUID for each new submission.
-Retain the same `requestId` only when retrying that submission.
+### The computer's side
 
-```http
-POST /api/conversations/f7cfe429-38b5-46d3-9065-4d88f68799fa/messages/stream
-Content-Type: application/json
-Origin: http://localhost:5173
-X-Gemini-Api-Key: <your-key>
+A call for a job whose chat was deleted gets `410`. While the server is closing, waiting calls get `503`, and the computer asks again.
 
-{"requestId":"76097449-604b-4f8a-bceb-667df0684597","provider":"gemini","model":"gemini-3.5-flash-lite","content":"Hello"}
-```
+The computer only calls out. Every call but the first two carries `Authorization: Bearer <its own key>`; only a hash of
+that key is stored. All of them can be repeated safely.
 
-`content` must contain non-whitespace text and be at most 8,000 Java string
-characters. `provider`, `model`, and `requestId` are required. The backend
-accepts only its configured model IDs. A duplicate `requestId` returns 409
-without creating another message. A second generation in the same
-conversation also returns 409 until the first ends. The server limits active
-generations to eight and response text to 16,000 characters.
-
-An optional boolean `plan` selects the planning path when `true` and forces
-ordinary chat when `false`. If omitted, the local router may select planning
-from the message. The browser also offers **Make a plan**. The same memory
-opt-out header applies. Planning makes a proposal and does not execute actions.
-
-Each event is an SSE frame with an `event` name and JSON `data`. The stream
-uses these event types:
-
-```text
-event:start
-data:{"requestId":"76097449-604b-4f8a-bceb-667df0684597","messageId":"5a681c07-027a-4af9-8bee-a4e0c0a87264"}
-
-event:delta
-data:{"text":"Hello"}
-
-event:complete
-data:{"messageId":"5a681c07-027a-4af9-8bee-a4e0c0a87264","status":"complete"}
-```
-
-Each `delta.text` adds text to the same response. On provider failure or
-cancellation, the terminal event is instead:
-
-```text
-event:error
-data:{"code":"RATE_LIMITED","message":"Gemini's rate limit was reached. Try again later.","status":"failed"}
-```
-
-Tool invocations also emit `tool` events with an invocation ID, request ID,
-tool name, and status. The trace endpoint returns the same lifecycle metadata.
-Argument and result summaries contain counts only; private values and API keys
-are not recorded. Unknown tool names are recorded as `unknown`.
-
-For a valid planning request, a `plan` event precedes the readable `delta`.
-Its JSON contains `id`, `goal`, `summary`, `memoryReferences`, `constraints`,
-`missingInformation`, `steps`, and `executed:false`. Step availability and
-approval hints come from the backend catalogue. The structured event is not
-persisted as a separate plan; conversation history contains the readable
-response. Invalid planning output produces an `INVALID_PLAN` error rather than
-a plan event. See [M3.1 design](m3.1-design.md) for the contract and limits.
-
-Cancellation uses `status:"interrupted"` and `code:"INTERRUPTED"`.
-The browser should display failed or interrupted partial content separately
-from a completed assistant answer. Closing the browser stream stops upstream
-work when a write detects the disconnect. The explicit cancel endpoint also
-stops a provider request blocked waiting for another chunk. On restart,
-pending generations become interrupted. M1 supports one backend instance.
-The frontend waits briefly for the terminal interruption event after the
-cancel request completes. If no event arrives within six seconds, it closes
-the browser stream.
-
-## Context and errors
-
-The backend passes the newest 20 complete conversation messages, including
-the current user message, to Gemini in chronological order, subject to a
-16,000-character total. It excludes failed and interrupted assistant messages
-and never includes another conversation. A separate fixed system instruction
-describes the assistant's capabilities. Relevant M2 memories, when enabled,
-are separate owner-scoped user-role context, not trusted system instructions.
-
-Validation failures return 400. An absent session on a mutation returns 401;
-a wrong Origin returns 403. A foreign or missing conversation returns 404.
-A duplicate request or busy conversation returns 409. The in-process request
-limit returns 429 with `Retry-After: 60`; it allows 60 requests per minute per
-established anonymous session and limits new sessions by IP. The eight-stream
-limit also returns 429. Provider errors after streaming begins use `error`
-events with `INVALID_KEY`, `INVALID_REQUEST`, `UNSUPPORTED_MODEL`,
-`RATE_LIMITED`, `TIMEOUT`, `UNAVAILABLE`, `EMPTY_RESPONSE`, or `INVALID_PLAN`. A storage failure
-can produce `STORAGE_UNAVAILABLE`. Raw upstream messages and keys are never
-included in these errors.
+| Call | Body | What it does |
+| --- | --- | --- |
+| `POST /api/computer/pair` | `{ name }` | Gives a code for the owner and a secret for the computer. Both last 10 minutes |
+| `POST /api/computer/pair/claim` | `{ secret }` | Returns the key once the owner has accepted |
+| `POST /api/computer/poll` | what it is busy with, what it waits for, room for more jobs | Stays open until there is something: new jobs, answers, notes, stops |
+| `POST /api/computer/calls/{id}` | `{ result }` or `{ error }` | Answers a `computer/ask` |
+| `POST /api/computer/runs/{id}/steps` | `{ steps: [{ seq, tool, label, state }] }` | How far each step is |
+| `POST /api/computer/runs/{id}/words` | `{ part, text }` | The answer so far. Goes to open pages only, and is not stored |
+| `POST /api/computer/runs/{id}/messages` | a key and the text | Says something in between |
+| `POST /api/computer/runs/{id}/asks` | `{ asks: [...] }` | Questions for the owner, all at once. The reply says which are settled already by an *always* |
+| `POST /api/computer/runs/{id}/children` | `{ callId, botId, task }` | Gives a teammate a job |
+| `POST /api/computer/runs/{id}/tools` | a call id, a tool and its arguments | Memories, people, to-dos, routines, skills and your other chats, which live in the database |
+| `POST /api/computer/runs/{id}/finish` | `{ status, text, seenSeq, steps }` | The end of a job. If the owner said something newer than `seenSeq`, a new job starts for it |
