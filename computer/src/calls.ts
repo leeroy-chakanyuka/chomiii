@@ -25,7 +25,8 @@ export async function answerCall(method: string, params: Params, office: Office)
         google: google.linked, timezone: env.timezone, shell: env.shell, folder: store.root,
         presets: Object.entries(PRESETS).map(([id, preset]) => ({ id, ...preset })) }
     }
-    case 'warm': if (office.model) await new Model(office.model).warm(); return {}
+    // The owner started typing. What the next job needs gets ready meanwhile.
+    case 'warm': await Promise.all([office.model && new Model(office.model).warm(), browsers.warm()]); return {}
     case 'screen': return browsers.screen(chat(params))
     case 'input': await browsers.input(chat(params), params.input as Input); return {}
     case 'open': await browsers.input(chat(params), { type: 'goto', url: text(params, 'url') }); return {}

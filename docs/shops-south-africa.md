@@ -7,10 +7,11 @@ sites, without logging in or buying anything. **No real order has been placed wi
 
 | Shop | Looked up by address | Card reader | Real order |
 | --- | --- | --- | --- |
-| Checkers Sixty60 | Built in | Built for this page layout, not run on the live site | Not tried |
+| Checkers Sixty60 | Built in | **Works on the live site:** names, prices, links and calories. The basket wants your login first | Not tried |
 | Pick n Pay asap! | Built in | Built for this page layout, not run on the live site | Not tried |
 | Takealot | Built in | **Works on the live site:** names, prices, links, and into the basket | Not tried. The till needs your login |
-| Uber Eats, Mr D, Woolies Dash | Learned the first time a chat uses the search box | General | Not tried |
+| Uber Eats | Learned | It opens without a login once it has an address. No calories on the menus | Not tried. Ordering needs your login |
+| Mr D, Woolies Dash | Learned the first time a chat uses the search box | General | Not tried |
 | Game, Incredible Connection | Learned | They ask if you are human, or turn the browser away. chomiii stops and says so | Not tried |
 
 ## Checkers Sixty60
@@ -20,6 +21,18 @@ sites, without logging in or buying anything. **No real order has been placed wi
 - Signing in is a mobile number and a one-time code. So the first time, the bot hands you its screen. After that the login stays in the bot's own browser.
 - The amount is taken at checkout. If weighed items or swaps cost more, the difference [is taken later](https://www.checkers.co.za/help-me/help-and-support/fees-and-payment-how-does-payment-work). So the total on the page is not always the last word, and a limit should leave some room.
 - Its [terms](https://www.shopriteholdings.co.za/docs/sh-ch-websites-apps-terms.pdf) (28 January 2026) ask for personal use, 18 and older, and no getting around security. They say nothing about assistants.
+
+### "Order me a meal under 1000 cals", on the live site
+
+Seen on 28 December 2026, from a computer in a data centre and without a login.
+
+- Restaurants on Uber Eats do not say. Six menus were opened (KAUAI and Nando's twice each, McDonald's, Yogurtland) and none showed calories.
+- Checkers does, on the page of most packed ready meals: *Energy: 532 kJ* per 100 g. chomiii turns that into calories for the
+  whole pack. Fresh food such as sushi and poke bowls often has no label. Those are listed as "without a label", with no number.
+- A badge such as *SAVE R15* used to be read as the price. It is not any more.
+- Putting the meal in the basket opens the login: a mobile number and a one-time code. chomiii says so at once and hands you
+  the screen. What comes after that login is not tried.
+- How long it takes is in [verification](verification.md).
 
 ## Pick n Pay
 

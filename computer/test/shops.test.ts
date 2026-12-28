@@ -7,7 +7,7 @@ import { market, type Goods, type Sale } from '../demo/market.ts'
 import type { Think } from '../demo/world.ts'
 import { inWords } from '../src/browser.ts'
 import { Store } from '../src/config.ts'
-import { shortest, Shops } from '../src/shops.ts'
+import { packCalories, shortest, Shops } from '../src/shops.ts'
 import { openOffice, type Office } from './office.ts'
 
 test('an element is found again by its words, not its number', () => {
@@ -40,6 +40,15 @@ test('how to search a shop is learned from its address', () => {
 test('pages that were only passed through are left out', () => {
   const open = (url: string) => ({ act: 'open' as const, url })
   assert.deepEqual(shortest([open('a'), open('b'), { act: 'back' }, open('c')]), [open('b'), { act: 'back' }, open('c')])
+})
+
+test('the calories in a whole pack come from its label and its size', () => {
+  assert.equal(packCalories('Cottage Pie 350g', 532), 445)
+  assert.equal(packCalories('Family Lasagne 1.2 kg', 600), 1721)
+  assert.equal(packCalories('Yoghurt Drink 6 x 100ml', 300), 430)
+  // Without a size nothing can be worked out, and a guess is worse than nothing.
+  assert.equal(packCalories('Broccoli Salad Per kg', 200), null)
+  assert.equal(packCalories('Sushi Combo 4 (11 Piece)', 700), null)
 })
 
 describe('ordering the same again', { timeout: 60_000 }, () => {
@@ -102,6 +111,77 @@ describe('a whole list at once', { timeout: 60_000 }, () => {
       assert.match(results[1]!, /2 x Okay Oat Milk 1L: added\n- 1 x Large Eggs 6 Pack: added/)
       assert.match(results[1]!, /2 x Okay Oat Milk 1L, R79\.98/)
       assert.match(results[1]!, /Subtotal R106\.97/)
+    } finally { await office.close() }
+  })
+
+  test('with something picked for the till, the basket goes straight on to the last button, and stops there', async () => {
+    const office = await openOffice(), sales: Sale[] = []
+    try {
+      const at = `http://pretend-market.localhost:${new URL(office.world.url).port}`
+      office.world.sites['pretend-market'] = market(sales, { page: 20, shelf: 40, add: 20, picture: 50 })
+      office.desk.shops.learnSearch('oat milk', `${at}/search?q=oat+milk`)
+      const results = (messages: Parameters<Think>[0]) => messages.filter(message => message.role === 'tool').map(message => message.content ?? '')
+      const turns: Think[] = [
+        () => ({ do: [['shop_find', { shops: [at], items: ['oat milk'] }]] }),
+        messages => ({ do: [['ask_to_buy', { question: 'Oat milk?', site: at, max_total: 100, currency: 'ZAR' }],
+          ['basket_add', { items: [{ id: idOf(results(messages).at(-1)!, 'Okay Oat Milk 1L'), quantity: 1 }], till: ['home address'] }]] })]
+      office.world.think = (messages, tools) => turns[messages.filter(message => message.role === 'assistant').length]?.(messages, tools) ?? { say: 'Ready.' }
+      await office.run(office.job()).work()
+      const basket = results(office.world.asked.at(-1)!).at(-1)!
+      assert.match(basket, /1 x Okay Oat Milk 1L: added/)
+      assert.match(basket, /This is the last page\..*use pay on "Place order" \[ref=\w+\]/)
+      assert.match(basket, /Total R75\.99/)
+      assert.equal(sales.length, 0, 'nothing is bought without pay')
+    } finally { await office.close() }
+  })
+
+  test('asking for the same thing twice does not put it in the basket twice', async () => {
+    const office = await openOffice(), sales: Sale[] = []
+    try {
+      const at = `http://pretend-market.localhost:${new URL(office.world.url).port}`
+      office.world.sites['pretend-market'] = market(sales, { page: 20, shelf: 40, add: 20, picture: 50 })
+      office.desk.shops.learnSearch('oat milk', `${at}/search?q=oat+milk`)
+      const results = (messages: Parameters<Think>[0]) => messages.filter(message => message.role === 'tool').map(message => message.content ?? '')
+      const put = (...wanted: [string, number][]): Think => messages => ({ do: [['basket_add', { items: wanted.map(([name, quantity]) => ({ id: idOf(results(messages)[0]!, name), quantity })) }]] })
+      const turns: Think[] = [() => ({ do: [['shop_find', { shops: [at], items: ['oat milk', 'cheddar cheese'] }]] }),
+        put(['Okay Oat Milk 1L', 1]), put(['Okay Oat Milk 1L', 1], ['Cheddar Cheese 400g', 1]), put(['Okay Oat Milk 1L', 3])]
+      office.world.think = (messages, tools) => turns[messages.filter(message => message.role === 'assistant').length]?.(messages, tools) ?? { say: 'Ready.' }
+      await office.run(office.job()).work()
+      const [, , both = '', more = ''] = results(office.world.asked.at(-1)!)
+      assert.match(both, /1 x Okay Oat Milk 1L: already in the basket/)
+      assert.match(both, /1 x Okay Oat Milk 1L, R39\.99/)
+      assert.match(both, /1 x Cheddar Cheese 400g, R74\.99/)
+      assert.match(more, /3 x Okay Oat Milk 1L, /)
+    } finally { await office.close() }
+  })
+
+  test('a shop that wants a sign-in first gets the owner, in one short line, and then the order goes on', async () => {
+    const office = await openOffice(), options = { signIn: true }, sales: Sale[] = []
+    try {
+      const at = `http://pretend-market.localhost:${new URL(office.world.url).port}`
+      office.world.sites['pretend-market'] = market(sales, { page: 20, shelf: 40, add: 20, picture: 50 }, options)
+      office.desk.shops.learnSearch('oat milk', `${at}/search?q=oat+milk`)
+      office.owner = ask => { if (ask.kind === 'takeover') options.signIn = false; return ask.kind === 'takeover' ? 'answered' : 'once' }
+      const results = (messages: Parameters<Think>[0]) => messages.filter(message => message.role === 'tool').map(message => message.content ?? '')
+      const add = (messages: Parameters<Think>[0]): ReturnType<Think> => ({ do: [['basket_add', { items: [{ id: idOf(results(messages)[0]!, 'Okay Oat Milk 1L'), quantity: 1 }], till: [] }]] })
+      const turns: Think[] = [() => ({ do: [['shop_find', { shops: [at], items: ['oat milk'] }]] }), add, () => ({ do: [['hand_over', { why: 'Please sign in.' }]] }), add]
+      office.world.think = (messages, tools) => turns[messages.filter(message => message.role === 'assistant').length]?.(messages, tools) ?? { say: 'Ready.' }
+      await office.run(office.job()).work()
+      const [, first = '', , second = ''] = results(office.world.asked.at(-1)!)
+      assert.match(first, /The shop wants the owner to sign in first\. Use hand_over now, and then basket_add again\./)
+      assert.ok(first.length < 500, `${first.length} letters`)
+      assert.match(second, /This is the last page/)
+    } finally { await office.close() }
+  })
+
+  test('a button behind a box that covers the page is not pushed at for long, and the box is named', async () => {
+    const office = await openOffice(), tab = { chat: 'c' }
+    try {
+      const page = await office.desk.browsers.page(tab)
+      await page.context().route('http://covered.localhost/**', route => route.fulfill({ contentType: 'text/html', body: '<button>Add</button><dialog open role=dialog style="position:fixed;inset:0;width:100%;height:100%">Choose your store first <button>Sandton</button></dialog>' }))
+      const seen = await office.desk.browsers.goto(tab, 'http://covered.localhost/'), from = performance.now()
+      await assert.rejects(office.desk.browsers.click(tab, /button "Add" \[ref=(\w+)\]/.exec(seen.text)![1]!), /Something lies over the page and comes first: "Choose your store first Sandton"/)
+      assert.ok(performance.now() - from < 6_000)
     } finally { await office.close() }
   })
 

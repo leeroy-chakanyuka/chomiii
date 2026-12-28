@@ -51,9 +51,9 @@ Asking the model what to click on every page is what makes a web job slow. So th
 
 | Step | What it does by itself |
 | --- | --- |
-| `shop_find` | Searches several shops for several things at the same time and brings back names, prices and links |
+| `shop_find` | Searches several shops for several things at the same time and brings back names, prices and links. With a number of calories it reads the label on every product page, and never guesses |
 | `web_search`, `web_read` | Several searches, or several pages, at the same time |
-| `basket_add` | Puts everything in the basket and opens it |
+| `basket_add` | Puts everything in the basket and opens it. Told your choices for the till, it goes straight on to the button that pays |
 | `checkout` | Walks through the whole till with your choices, says no to offers, and stops at the button that pays |
 | `buy_again` | Repeats an earlier order from its noted steps |
 
@@ -64,6 +64,7 @@ Nothing may wait for ever:
 | What | Limit | Then |
 | --- | --- | --- |
 | One page | 8 seconds of silence | That site is left alone for a minute, and the answer says so |
+| A meal under a number of calories | The first shop that has one | The slower shops are not waited for |
 | One shop | 20 seconds | A search engine is asked what it knows, marked as not checked |
 | A job that only looks things up | 45 seconds | It answers with what it has. `CHOMIII_LOOK_SECONDS` changes this |
 | Any other job | 8 minutes of its own work | It says what is done and what is left. `CHOMIII_WORK_MINUTES` changes this |
@@ -79,13 +80,15 @@ A repeat order checks that every button still has the same words around it and t
 last time. If anything is different, chomiii takes over from there, reading.
 
 Measure it with `node bench/look-up.ts` (add `--buy` for a whole order), and `node bench/shop.ts` for a list of groceries.
+`node bench/meal.ts` orders a meal under 1000 calories, up to and including the last button of a pretend shop.
 What was measured, and what was not, is in [verification](verification.md).
 
 ## The model
 
 Any provider with an OpenAI-style address works: DeepSeek, Gemini, OpenAI, Claude, Grok, Groq, OpenRouter, or Ollama
 on your own machine. Set it in *Settings*, *Model*. DeepSeek thinks before it answers by default here, because a
-to-do done wrong costs more than the second it saves. `CHOMIII_MODEL_OPTIONS` changes that.
+to-do done wrong costs more than the second it saves. It skips the thinking in one case: right after a step that went
+well and speaks for itself, such as a list of meals with their calories. `CHOMIII_MODEL_OPTIONS` changes the default.
 
 A **backup model** takes over when the first one is down, out of credit or refuses the key: set `CHOMIII_BACKUP_MODEL`,
 `CHOMIII_BACKUP_MODEL_URL` and `CHOMIII_BACKUP_MODEL_KEY` before you start the computer.
@@ -122,4 +125,5 @@ This runs the whole thing against a pretend calendar, mailbox, shop and chat app
 | `npm run bench` | How much time chomiii itself adds |
 | `node bench/look-up.ts` | How long "find me the cheapest" takes on a pretend web, and with `--buy` a whole order. Uses a real model |
 | `node bench/shop.ts` | The three ways of shopping for groceries. Uses a real model |
+| `node bench/meal.ts` | A meal under 1000 calories, ordered from start to finish in a pretend shop. `SHOW=1` prints every step. Uses a real model |
 | `npm run scenarios` | 300 everyday situations with a real model. See [scenarios](scenarios.md) |

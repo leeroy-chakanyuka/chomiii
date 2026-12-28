@@ -13,7 +13,7 @@ import type { McpTool } from './mcp.ts'
 import type { ToolSpec } from './model.ts'
 import { buys, classify, outside, parseMoney, sameSite, site, totals, wrongTotal, type Money } from './policy.ts'
 import type { Hit } from './search.ts'
-import { shopNamed, type Order, type Product, type Shops } from './shops.ts'
+import { asksToSignIn, packCalories, shopNamed, type Order, type Product, type Shops } from './shops.ts'
 import { sendWhatsApp, WhatsAppNotLinked } from './whatsapp.ts'
 
 export type Args = Record<string, unknown>
@@ -38,6 +38,8 @@ export interface Context {
   shops: Shops
   /** Products found in shops, under the short names the model sees. */
   shelf: Map<string, Product & { shop: string; tab: string }>
+  /** What this job has put in a basket so far, by address. Asking for it again does not add it again. */
+  basket: Map<string, number>
   /** What was typed last, to learn how a site is searched. */
   typed: string
   /** What was on the button when the owner was asked, to notice a page that changed since. */
@@ -69,6 +71,8 @@ export interface Tool {
   outside?: boolean
   /** Done before anything else in the same turn, because the rest may build on it. */
   first?: boolean
+  /** Whether this result speaks for itself, so that the model can go on without its long thinking. */
+  clear?(result: string): boolean
   /** Only looks at things. It is left behind when the job runs out of time or is stopped. */
   looks?: boolean
   /** Which things happen one after another. `own` waits for nothing, and nothing waits for it. */
@@ -95,7 +99,7 @@ const where = (address: string) => site(address.includes('://') ? address : `htt
 /** How long one page, and one shop, may take before the rest goes on without it. */
 const PAGE = 15_000, SHELF = 20_000
 /** Asking the same shop for the next thing would end the same way. */
-const NO_USE = /did not answer|could not be reached|human|turned us away/
+const NO_USE = /did not answer|could not be reached|human|turned us away|went wrong on its side/
 const sentence = (error: Error) => error.message.split('\n')[0]!.slice(0, 200)
 const whyNot = (error: Error) => `  COULD NOT CHECK: ${sentence(error)}`
 const hitLines = (hits: Hit[]) => hits.map(hit => `  - ${hit.title}, ${hit.address}${hit.about ? `\n    ${hit.about}` : ''}`).join('\n') || '  nothing found'
@@ -201,32 +205,85 @@ async function maySite(context: Context, on?: string): Promise<{ host: string; q
     ruleKey: `browser:${host}`, canAlways: true }] }
 }
 
-/** What a shop has under these words. When its own pages say nothing, what a search engine knows about them. */
-async function onShelf(context: Context, tab: Required<Tab>, { shop, home }: { shop: string; home: string }, item: string, most: number, silent: Map<string, string>, links: boolean): Promise<string> {
-  const { browsers, shops, shelf } = context, until = performance.now() + SHELF, left = () => until - performance.now()
+interface Shelf { shop: string; home: string }
+/** What a shop has under these words. An empty list is its answer too. `silent` keeps why a shop is no use, so that it is asked only once. */
+async function stock({ browsers, shops }: Context, tab: Required<Tab>, { shop, home }: Shelf, item: string, most: number, silent: Map<string, string>): Promise<Product[]> {
+  const until = performance.now() + SHELF, left = () => until - performance.now()
   let why = silent.get(shop) ?? ''
   try {
     if (why) throw new Error(why)
     const learned = shops.searchAddress(shop, item)
-    let found = learned ? await within(browsers.products(tab, learned, most), left()).catch((error: Error) => { why = sentence(error); return null }) : null
+    const found = learned ? await within(browsers.products(tab, learned, most), left()).catch((error: Error) => { why = sentence(error); return null }) : null
+    if (found) return found
     // A site that does not answer at all will not answer on its home page either.
-    if (!found && !NO_USE.test(why)) {
+    if (!NO_USE.test(why)) {
       const address = await within(browsers.searchedAt(tab, home), left())
       if (address && address.replace('{words}', encodeURIComponent(item)) !== learned) {
-        found = await within(browsers.products(tab, address.replace('{words}', encodeURIComponent(item)), most), left())
+        const products = await within(browsers.products(tab, address.replace('{words}', encodeURIComponent(item)), most), left())
         shops.learnAddress(shop, address)
-      } else why ||= 'its page does not say how to search it.'
+        return products
+      }
+      why ||= 'its page does not say how to search it.'
     }
-    if (found) return found.map(product => {
-      const id = `p${shelf.size + 1}`, about = most > 6 ? product.about.replace(product.name, '').replace(product.price, '').trim().slice(0, 80) : ''
-      shelf.set(id, { ...product, shop, tab: tab.run })
-      return `  [${id}] ${product.name}, ${product.price}${product.soldOut ? ', SOLD OUT' : ''}${about ? ` (${about})` : ''}${links ? `, ${product.address}` : ''}`
-    }).join('\n') || '  This shop has nothing under those words. That is its answer, so there is no need to try it again.'
   } catch (error) { why ||= sentence(error as Error) }
   if (NO_USE.test(why)) silent.set(shop, why)
-  const hits = await within(context.search(`${item} site:${shop}`, { chat: tab.chat, run: `${tab.run}/search` }), 8_000).catch(() => [])
-  const known = hits.filter(hit => sameSite(site(hit.address), shop))
-  return `  COULD NOT CHECK THE SHOP ITSELF: ${why}${known.length ? `\n  A search engine remembers these. Prices may be old, so say that they are not checked:\n${hitLines(known.slice(0, 5))}` : ''}`
+  throw new Error(why)
+}
+/** One product for the model to read, kept under a short name. */
+function shelved({ shelf }: Context, tab: Required<Tab>, shop: string, product: Product, more: string): string {
+  const id = `p${shelf.size + 1}`
+  shelf.set(id, { ...product, shop, tab: tab.run })
+  return `  [${id}] ${product.name}, ${product.price}${more}`
+}
+
+/** The same in words. When the shop's own pages say nothing, what a search engine knows about them. */
+async function onShelf(context: Context, tab: Required<Tab>, place: Shelf, item: string, most: number, silent: Map<string, string>, links: boolean): Promise<string> {
+  try {
+    return (await stock(context, tab, place, item, most, silent)).map(product => {
+      const about = most > 6 ? product.about.replace(product.name, '').replace(product.price, '').trim().slice(0, 80) : ''
+      return shelved(context, tab, place.shop, product, `${product.soldOut ? ', SOLD OUT' : ''}${about ? ` (${about})` : ''}${links ? `, ${product.address}` : ''}`)
+    }).join('\n') || '  This shop has nothing under those words. That is its answer, so there is no need to try it again.'
+  } catch (error) {
+    const hits = await within(context.search(`${item} site:${place.shop}`, { chat: tab.chat, run: `${tab.run}/search` }), 8_000).catch(() => [])
+    const known = hits.filter(hit => sameSite(site(hit.address), place.shop))
+    return `  COULD NOT CHECK THE SHOP ITSELF: ${(error as Error).message}${known.length ? `\n  A search engine remembers these. Prices may be old, so say that they are not checked:\n${hitLines(known.slice(0, 5))}` : ''}`
+  }
+}
+
+/** Food with a limit on calories, by its labels. One shop with something that fits is enough: the slower ones are not waited for. */
+async function foodUnder(context: Context, id: string, places: Shelf[], items: string[], calories: number): Promise<string> {
+  type Food = Product & { tab: Required<Tab>; label: number | null; energy: number | null }
+  const silent = new Map<string, string>(), found = new Map(places.map(({ shop }) => [shop, items.map((): Food[] => [])]))
+  // Shops that can be searched straight away go first.
+  const known = ({ shop }: Shelf) => context.shops.searchAddress(shop, '') ? 0 : 1
+  const jobs = places.toSorted((one, other) => known(one) - known(other)).flatMap(place => items.map((item, turn) => ({ place, item, turn })))
+  const open = new Map(places.map(({ shop }) => [shop, items.length])), PLENTY = 5, trouble = new Map<string, string>()
+  const fits = ({ energy }: Food) => !!energy && energy <= calories
+  const winner = await new Promise<string>(enough => void each(jobs, 8, async ({ place, item, turn }, index) => {
+    const { shop } = place, tab = { chat: context.job.threadId, run: `${context.job.id}/find${id}-${index}` }
+    try {
+      const products = (await stock(context, tab, place, item, 15, silent)).filter(product => !product.soldOut)
+      // Without a size in its name a label says nothing about the whole pack.
+      const sized = products.filter(({ name }) => packCalories(name, 100) !== null), labels = await within(context.browsers.labels(tab, sized), 8_000).catch(() => [])
+      found.get(shop)![turn] = products.map(product => { const label = labels[sized.indexOf(product)] ?? null; return { ...product, tab, label, energy: label && packCalories(product.name, label) } })
+    } catch (error) { trouble.set(shop, (error as Error).message) }
+    open.set(shop, open.get(shop)! - 1)
+    const good = new Set(found.get(shop)!.flat().filter(fits).map(food => food.address)).size
+    if (good >= PLENTY || (good && !open.get(shop))) enough(shop)
+  }).then(() => enough('')))
+  return places.map(({ shop }) => {
+    const shelves = found.get(shop)!
+    // The first of every search, then the second of every search: that keeps some variety.
+    const all = Array.from({ length: 15 }, (_none, row) => shelves.flatMap(shelf => shelf[row] ?? [])).flat()
+    const foods = all.filter((food, at) => all.findIndex(other => other.address === food.address) === at)
+    if (!foods.length) return `${shop}: ${open.get(shop) && winner ? `not waited for, because ${winner} already had enough.` : trouble.has(shop) ? `COULD NOT CHECK: ${trouble.get(shop)}` : 'has nothing under those words.'}`
+    const good = foods.filter(fits), over = foods.filter(({ energy }) => energy && energy > calories), blank = foods.filter(({ energy }) => !energy)
+    return [`${shop}, with the calories in the whole pack worked out from its label:`,
+      ...good.slice(0, 12).map(food => shelved(context, food.tab, shop, food, `, ${food.energy} calories (${food.label} kJ per 100 g), ${food.address}`)),
+      ...(good.length ? [] : [`  Nothing here has a label that says ${calories} calories or less.`]),
+      ...(over.length ? [`  Too many calories: ${over.slice(0, 6).map(({ name, energy }) => `${name} (${energy})`).join(', ')}`] : []),
+      ...(blank.length ? ['  Without a label, so never say how many calories these have:', ...blank.slice(0, 4).map(food => shelved(context, food.tab, shop, food, ''))] : [])].join('\n')
+  }).join('\n')
 }
 
 /** A shop as the model writes it, "www.shop.com" or a whole address, as the site it is on. */
@@ -251,23 +308,39 @@ function mine({ shops, job }: Context, shop: string): void {
 }
 
 /** Puts things in the basket. The pages load side by side, but the basket fills one by one, or a shop may lose some. */
-async function fill(context: Context, wanted: { name: string; address: string; quantity: number; tab?: string }[]): Promise<{ seen: Seen; lines: string[]; stuck: boolean }> {
+async function fill(context: Context, wanted: { name: string; address: string; quantity: number; tab?: string }[]): Promise<{ seen: Seen; lines: string[]; box: string }> {
   mine(context, site(wanted[0]!.address))
   const { browsers, job, tab } = context
   const tabs = wanted.map((item, index) => ({ chat: job.threadId, run: item.tab ?? `${job.id}/buy${index}` }))
   await each(wanted, 6, async (item, index) => { if (!item.tab) await browsers.products(tabs[index]!, item.address, 1).catch(() => []) })
   const lines: string[] = []
-  let stuck = -1
-  for (const [index, { name, address, quantity }] of wanted.entries()) {
+  let stuck = -1, box = ''
+  const put: { name: string; address: string; quantity: number }[] = []
+  for (const [index, { name, address, quantity: all }] of wanted.entries()) {
+    const have = context.basket.get(address) ?? 0, quantity = all - have
+    if (quantity <= 0) { lines.push(`- ${have} x ${name}: already in the basket`); continue }
     const { wrong, asks } = stuck >= 0 ? { wrong: 'not tried yet', asks: '' }
       : await browsers.addToBasket(tabs[index]!, address, quantity).catch((error: Error) => ({ wrong: error.message.split('\n')[0], asks: '' }))
-    if (asks) stuck = index
+    if (asks) { stuck = index; box = asks }
+    if (!asks && !wrong) context.basket.set(address, all)
+    put.push({ name, address, quantity })
     lines.push(`- ${quantity} x ${name}: ${asks ? 'the shop wants something first' : wrong ?? 'added'}`)
   }
-  await browsers.noted(tab, { act: 'basket', items: wanted.map(({ name, address, quantity }) => ({ name, address, quantity })) })
+  if (put.length) await browsers.noted(tab, { act: 'basket', items: put })
   // The basket belongs to the shop, not to a tab, so any of them can show it.
   const seen = stuck >= 0 ? await browsers.moveTo(tabs[stuck]!, tab) : await browsers.basket(tabs[0]!, tab)
-  return { seen, lines, stuck: stuck >= 0 }
+  return { seen, lines, box }
+}
+
+/** The till is done, and only paying is left. */
+const READY = /^This is the last page\./m
+/** Through the till, from the basket to the last button before paying. */
+async function toTheLastButton(context: Context, choices: string[]): Promise<string> {
+  const { browsers, tab } = context
+  mine(context, site(await browsers.where(tab)))
+  const { seen, did, end } = await browsers.till(tab, choices, context.leaving)
+  const went = did.length ? `Pressed: ${did.map(each => short(each, 50)).join(', ')}.\n` : ''
+  return `${went}${'last' in end ? `This is the last page. Check what is in the order, where it goes and the total, then use pay on "${end.label}" [ref=${end.last}].` : `${end.stop} Do that on the page below, then use checkout again for the rest.`}\n${page(seen)}`
 }
 
 /** Does something to every item, a few at a time. */
@@ -452,8 +525,9 @@ const everyone: Tool[] = [
 
   tool('shop_find', 'Look things up by name in one or more shops, all at the same time. Gives names, prices and links, and a short id for basket_add. Much faster than opening shops yourself. Works for any shop.', {
     shops: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 8, description: 'The shops, by name or web address, like Takealot or checkers.co.za. Put all of them in one call' },
-    items: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 20, description: 'What to look for, one search each, like "oat milk 1l"' } }, ['shops', 'items'], {
-    label: args => `Looked up ${list(args.items, 20).length === 1 ? short(list(args.items, 1)[0], 40) : count(args.items, 'thing')} at ${list(args.shops, 8).map(where).join(', ')}`, repeatable: true, looks: true, lane: 'own', outside: true,
+    items: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 20, description: 'What to look for, one search each, like "oat milk 1l". Never the same thing under a second name' },
+    max_calories: { type: 'integer', minimum: 1, description: 'Only for food: the most calories the whole pack may have. The labels are read for you, so search for kinds of food, like "chicken salad meal" or "ready meal", and never for calories' } }, ['shops', 'items'], {
+    clear: found => / calories \(\d+ kJ per 100 g\)/.test(found), label: args => `Looked up ${list(args.items, 20).length === 1 ? short(list(args.items, 1)[0], 40) : count(args.items, 'thing')} at ${list(args.shops, 8).map(where).join(', ')}`, repeatable: true, looks: true, lane: 'own', outside: true,
     async run(args, context, id) {
       const unknown: string[] = [], items = list(args.items, 20).map(item => short(item, 80))
       const shops = list(args.shops, 8).flatMap(name => {
@@ -464,50 +538,54 @@ const everyone: Tool[] = [
       })
       // One name that means nothing here does not hold up the other shops.
       if (!shops.length || !items.length) throw new Refused(unknown[0] ?? 'Say what to look for, and in which shops.')
-      const jobs = shops.flatMap(shop => items.map(item => ({ ...shop, item }))), found: string[] = [], silent = new Map<string, string>()
+      const calories = Number(args.max_calories) || 0
+      const jobs = shops.flatMap(shop => items.map(item => ({ shop, item }))), silent = new Map<string, string>()
       // Comparing one thing deserves a longer look than a shopping list.
       const most = jobs.length > 6 ? 6 : 15
-      await each(jobs, 8, async ({ shop, home, item }, index) => {
+      const found = calories ? [await foodUnder(context, id, shops, items, calories)] : []
+      if (!calories) await each(jobs, 8, async ({ shop, item }, index) => {
         const tab = { chat: context.job.threadId, run: `${context.job.id}/find${id}-${index}` }
-        found[index] = `${item}, at ${shop}:\n${await onShelf(context, tab, { shop, home }, item, most, silent, items.length < 4)}`
+        found[index] = `${item}, at ${shop.shop}:\n${await onShelf(context, tab, shop, item, most, silent, items.length < 4)}`
       })
       return `${unknown.map(why => `${why}\n`).join('')}${outside(shops.map(({ shop }) => shop).join(', '), found.join('\n'))}`
     } }),
-  tool('basket_add', 'Put products from shop_find in the shop\'s basket, all in one go, and open the basket.', {
-    items: { type: 'array', maxItems: 30, items: { type: 'object', properties: { id: text('The product id, like p3'), quantity: { type: 'integer', minimum: 1, maximum: 50 } }, required: ['id', 'quantity'], additionalProperties: false } } }, ['items'], {
-    label: args => `Put ${count(args.items, 'thing')} in the basket`, outside: true,
+  tool('basket_add', 'Put products from shop_find in the shop\'s basket, all in one go, and open the basket. With till it goes straight on to the last button before paying.', {
+    items: { type: 'array', maxItems: 30, items: { type: 'object', properties: { id: text('The product id, like p3'), quantity: { type: 'integer', minimum: 1, maximum: 50, description: 'How many of it there should be in the basket' } }, required: ['id', 'quantity'], additionalProperties: false } },
+    till: { type: 'array', items: { type: 'string' }, maxItems: 10, description: 'To order right away: what to pick at the till, like the choices of checkout. Leave it out when the owner only wants to fill the basket' } }, ['items'], {
+    clear: basket => READY.test(basket) || basket.includes('sign in first'), label: args => `Put ${count(args.items, 'thing')} in the basket`, outside: true,
     questions: async (args, context) => (await maySite(context, context.basketAt = chosen(args, context)[0]!.shop)).questions,
     async run(args, context) {
-      const { seen, lines, stuck } = await fill(context, chosen(args, context))
-      return `${lines.join('\n')}\n${stuck ? 'The page below is what the shop wants first. After that, add what is still missing.' : 'The page below is the basket. Check it, then use checkout.'}\n${page(seen)}`
+      const { seen, lines, box } = await fill(context, chosen(args, context)), done = lines.join('\n')
+      if (box) return asksToSignIn(box) ? `${done}\nThe shop wants the owner to sign in first. Use hand_over now, and then basket_add again.`
+        : `${done}\nThe shop wants something first: "${box}". Do that on the page below, and then add what is still missing.\n${page(seen)}`
+      // Something that could not be added is for the model to look at first.
+      if (Array.isArray(args.till) && lines.every(line => /: (added|already in the basket)$/.test(line))) return `${done}\n${await toTheLastButton(context, list(args.till, 10))}`
+      return `${done}\nThe page below is the basket. Check it, then use checkout.\n${page(seen)}`
     } }),
 
   tool('checkout', 'Go through the shop\'s till in one go, from the basket to the last button before paying. It picks what you say, says no to offers and stops when something is not clear. Much faster than clicking yourself.', {
     choices: { type: 'array', items: { type: 'string' }, maxItems: 10, description: 'What to pick when the shop asks, a few words each, like "deliver to my address", "home address", "standard delivery", "card ending 4242". Only what the owner wants or what you know about them' } }, ['choices'], {
-    label: () => 'Went through the till', outside: true,
+    clear: basket => READY.test(basket), label: () => 'Went through the till', outside: true,
     questions: async (_args, context) => (await maySite(context, context.basketAt)).questions,
     async run(args, context) {
-      const { browsers, tab } = context, shop = site(await browsers.where(tab))
-      if (!shop) throw new Refused('Open the basket first.')
-      mine(context, shop)
-      const { seen, did, end } = await browsers.till(tab, list(args.choices, 10), context.leaving)
-      const went = did.length ? `Pressed: ${did.map(each => short(each, 50)).join(', ')}.\n` : ''
-      return `${went}${'last' in end ? `This is the last page. Check what is in the order, where it goes and the total, then use pay on "${end.label}" [ref=${end.last}].` : `${end.stop} Do that on the page below, then use checkout again for the rest.`}\n${page(seen)}`
+      if (!site(await context.browsers.where(context.tab))) throw new Refused('Open the basket first.')
+      return toTheLastButton(context, list(args.choices, 10))
     } }),
 
   tool('ask_to_buy', 'Ask the owner before shopping, for example "Want the usual?". A yes lets you use that site and pay once, up to the limit, without asking again. It does not wait: get the order ready meanwhile, and pay waits for the yes.', {
     question: text('One short, friendly question that says exactly what you will buy and from where'), site: text('The shop\'s web address, like ubereats.com'),
-    max_total: { type: 'number', description: 'The most it may cost with delivery, fees and tip' }, currency: text('Three letters, like ZAR') }, ['question', 'site', 'max_total', 'currency'], {
-    label: args => `Asked: ${short(args.question)}`, together: true, repeatable: true, outside: true,
+    max_total: { type: 'number', description: 'The most it may cost in total. Leave room for delivery and fees, or you have to ask again' }, currency: text('Three letters, like ZAR') }, ['question', 'site', 'max_total', 'currency'], {
+    clear: () => true, label: args => `Asked: ${short(args.question)}`, together: true, repeatable: true, outside: true,
     deal: args => ({ question: short(args.question, 300), site: shopOf(args, 'site'), max: limitOf(args) }),
     questions(args) {
       const max = limitOf(args)
       return [{ kind: 'spend', title: need(args, 'question').slice(0, 300), canAlways: false, detail: `Yes means: ${shopOf(args, 'site')}, one order, ${upTo(max)}.` }]
     },
     async run(args, context) {
-      const { browsers, tab } = context
-      mine(context, shopOf(args, 'site'))
-      const here = sameSite(site(await browsers.where(tab)), shopOf(args, 'site'))
+      const { browsers, tab, shelf } = context, at = shopOf(args, 'site')
+      mine(context, at)
+      // What shop_find found goes straight into the basket. The front page would only take time.
+      const here = [...shelf.values()].some(product => product.shop === at) || sameSite(site(await browsers.where(tab)), at)
       const shop = here ? '' : await browsers.goto(tab, need(args, 'site')).then(page, () => '')
       return `The owner has the question. Do not wait for them: get the order ready now, right up to the last button. pay waits for their yes.${shop && `\nThe shop is open:\n${shop}`}`
     } }),
@@ -526,7 +604,7 @@ const everyone: Tool[] = [
       mine(context, order.site)
       const rest = 'Carry on from the page below, then use pay.'
       for (const step of order.steps) {
-        const wrong = step.act !== 'basket' ? await browsers.redo(tab, step) : (await fill(context, step.items)).stuck ? 'the shop wants something first' : null
+        const wrong = step.act !== 'basket' ? await browsers.redo(tab, step) : (await fill(context, step.items)).box ? 'the shop wants something first' : null
         if (wrong) return `I could not repeat it to the end: ${wrong}. ${rest}\n${page(await browsers.look(tab))}`
       }
       const seen = await browsers.look(tab)
@@ -534,6 +612,7 @@ const everyone: Tool[] = [
       await saidYes(context, deal)
       deal.used = true
       context.saveDeals()
+      context.basket.clear()
       for (const [index, button] of order.buttons.entries()) {
         const now = index ? await browsers.look(tab) : seen
         const wrong = wrongTotal(order.total, now.text) ?? await browsers.redo(tab, button as Exclude<Did, { act: 'basket' }>)
@@ -560,6 +639,7 @@ const everyone: Tool[] = [
       const steps = await browsers.trail(tab), button = await browsers.describe(tab, need(args, 'ref'), { act: 'click' })
       // Written down before the click: after a crash it must not be spent twice.
       if (deal) { deal.used = true; context.saveDeals() }
+      context.basket.clear()
       let seen = await browsers.click(tab, need(args, 'ref'))
       const buttons = [button]
       // Many shops say "Continue" next to the price and only then show the real last button. It is still the same order at the same price.

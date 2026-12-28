@@ -3,6 +3,44 @@
 What was **really run**, and what was not. Newest first. Only write down what you saw yourself: never make up a result
 ([AGENTS.md](../AGENTS.md)). Older numbers belong to the code of that day.
 
+## "Order me a meal under 1000 cals", 2026-12-28
+
+On the real Checkers Sixty60 site, in chomiii's own browser, without a login. The model was `deepseek-flash`, over the internet.
+Its web search was off, so everything came from web pages. The question to the owner is answered at once. Times are seconds from asking.
+
+| | Before, three tries | After, three tries |
+| --- | --- | --- |
+| "Shall I order this one?" | 35.1, 25.2 and never | 5.9, 6.2 and 5.9 |
+| Ready for the owner to sign in | 37.5. The other two were still busy when stopped at 52 | 7.8, 7.9 and 7.7 |
+| Questions to the model | 7 in the one that ended | 4 |
+| Calories | Guessed. One pick has no label at all | Read from the label of that product |
+
+It ends at the login of the shop, because Checkers wants a mobile number and a one-time code before anything goes in the basket.
+**Nothing was ordered, and what comes after that login is not tested.** Of the 6 seconds, about 3 are the shop's own page and 3 the model.
+
+To see the rest, the same was asked in a pretend shop that is as slow as the real one, up to and including the button that pays.
+Twelve rounds: 12 of 12 ordered one meal, or two dishes, under 1000 calories. The middle ones were ordered after 11.2 and 11.3 seconds, with 4
+questions to the model. One round took 27.7: the look-up gave up at once and the model went on by hand. The pretend shop does just that when its
+address is written without `http://` or its port. A real shop needs neither.
+
+Three mistakes came out of this and were put right, each with a test:
+
+- A dish could end up in the basket twice when the model asked for it again. Now asking again never adds it again.
+- A model that thinks refused to go on after a turn without thinking (DeepSeek, error 400).
+- Two more live tries, at 18:00 South African time, found the shop's own search broken: it said "0 results" and "Something went wrong"
+  on one page. chomiii told the owner that the shop had nothing. Now it says that the shop has trouble. We did not go back to the
+  live shop after that, so this one is tested with a pretend shop only, and why the search broke is not known.
+
+| Check | Observed result |
+| --- | --- |
+| Computer | `npx tsc --noEmit` clean. 59 tests, no failures. |
+| Whole app in a browser | 5 of 5 passed. |
+| 300 situations | 285 of 300, shopping 30 of 30. Details in [scenarios](scenarios.md). |
+| "Find me a ps5" on the real web, as chomiii comes | 9.0, 9.8 and 10.2. Prices come from the shops' own pages in the browser. For shops that turn it away, DeepSeek's search service is asked as well. |
+| The same, with nothing but the browser | 14.9, 15.0 and 17.7. The version before took 17.1, 19.1 and 19.9. Only Takealot let it in with prices. |
+
+The server and the web page did not change, so their tests were not run again.
+
 ## Chats, speed and an easier start, 2026-12-28
 
 One Linux machine in a data centre, without Docker. The model was `deepseek-flash`, over the internet. Times are seconds from
@@ -17,7 +55,7 @@ asking to the whole answer.
 | Ordering a controller in a pretend shop | 40.6, with 19 questions to the model | 21.4, 22.6 and 23.2, with 5 |
 | The same when every page is 4 times slower | 73.4, with 20 | 51.7, with 5 |
 | Ordering it again | | 14.3, with 2 |
-| "Find me a ps5" on the **real** web, in the whole app | | 9.6 |
+| "Find me a ps5" on the **real** web, in the whole app, with DeepSeek's search service for shops that turn it away | | 9.6 |
 | Two chats at the same time on the real web | | 9.6 and 8.5 |
 | Asking a third chat what the first one found | | 3.4 |
 | Finding a controller on the **real** Takealot, asking, and putting it in the basket | | 16.8, with 4 |

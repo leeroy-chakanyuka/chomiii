@@ -5,8 +5,8 @@
 // --price is per million tokens: read from cache, not from cache, written.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { chromium } from 'playwright-core'
-import { env, modelFromEnv } from '../src/config.ts'
+import { onlyPretend } from '../bench/home.ts'
+import { modelFromEnv } from '../src/config.ts'
 import { PRESETS } from '../src/model.ts'
 import { scenarios } from './all.ts'
 import { openMeter } from './meter.ts'
@@ -22,16 +22,14 @@ const [hit = 0, miss = 0, out = 0] = (option('price') ?? '0,0,0').split(',').map
 const folder = path.resolve(option('out') ?? 'scenario-results')
 mkdirSync(folder, { recursive: true })
 const meter = await openMeter({ upstream: settings.baseUrl, key: settings.apiKey, price: { hit, miss, out }, limit: Number(option('limit') ?? 1), ledger: path.join(folder, 'spent.json') })
-// The meter hides which provider this is, so its usual settings are looked up here.
-env.modelOptions ??= Object.values(PRESETS).find(preset => preset.baseUrl.split('/')[2] === settings.baseUrl.split('/')[2])?.options
+// The meter hides which provider this is, so it gets the same settings, but not the provider's search of the real web.
+const provider = Object.values(PRESETS).find(preset => preset.baseUrl.split('/')[2] === settings.baseUrl.split('/')[2])
+if (provider) PRESETS.metered = { ...provider, baseUrl: meter.url, search: undefined }
 
 const only = option('only')?.toLowerCase().split(',')
 const chosen = scenarios.filter(scenario => !only || only.some(word => `${scenario.family}: ${scenario.name}`.toLowerCase().includes(word)))
 
-// The pretend town is all there is. Without this, a chat that looks further ends up in real shops.
-const launch = chromium.launchPersistentContext.bind(chromium)
-chromium.launchPersistentContext = (folder, options) => launch(folder, { ...options,
-  args: [...options?.args ?? [], '--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE *.localhost , EXCLUDE 127.0.0.1'] })
+onlyPretend()
 
 // Pairing is limited to so many tries a minute, on purpose. So one at a time.
 let gate = Promise.resolve()

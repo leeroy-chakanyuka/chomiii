@@ -4,6 +4,7 @@ import { mkdtempSync } from 'node:fs'
 import { connect, createServer, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { chromium } from 'playwright-core'
 import { startWorld } from '../demo/world.ts'
 import { Api } from '../src/api.ts'
 import { env, Store, type ModelSettings } from '../src/config.ts'
@@ -31,10 +32,18 @@ async function farAway(server: URL, delay: number): Promise<number> {
   return (line.address() as { port: number }).port
 }
 
+/** The pretend world is all there is. Without this, a chat that looks further ends up in real shops. */
+export function onlyPretend(): void {
+  const launch = chromium.launchPersistentContext.bind(chromium)
+  chromium.launchPersistentContext = (folder, options) => launch(folder, { ...options,
+    args: [...options?.args ?? [], '--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE *.localhost , EXCLUDE 127.0.0.1'] })
+}
+
 export async function openHome(model?: ModelSettings) {
   const server = new URL(process.argv.find(arg => /^https?:/.test(arg)) ?? 'http://127.0.0.1:8080')
   const delay = option('delay', 0)
   const near = `http://127.0.0.1:${await farAway(server, delay)}`
+  onlyPretend()
   const world = await startWorld(ZONE)
   process.env.CHOMIII_DEMO_SHOP = new URL(world.shop).host
   const store = new Store(mkdtempSync(path.join(tmpdir(), 'chomiii-bench-')))

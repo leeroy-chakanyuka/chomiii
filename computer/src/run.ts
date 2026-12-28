@@ -51,7 +51,7 @@ export class Run {
     this.job = job
     this.desk = desk
     this.journal = new Journal(desk.store.folder('jobs'), job.id)
-    this.context = { ...desk, job, tab: { chat: job.threadId, run: job.id }, seen: new Map(), answers: new Map(), shelf: new Map(), typed: '',
+    this.context = { ...desk, job, tab: { chat: job.threadId, run: job.id }, seen: new Map(), answers: new Map(), shelf: new Map(), basket: new Map(), typed: '',
       // A teammate may pass on something it read on the web.
       tainted: job.origin === 'teammate' || this.journal.find('result').some(entry => entry.outside),
       deals: this.journal.find('deals').at(-1)?.deals.map(deal => ({ ...deal })) ?? [],
@@ -137,7 +137,7 @@ export class Run {
       let reply: Message
       try {
         reply = await within(this.desk.model().next(fit(messages), over ? [] : [...this.tools.values()].map(tool => tool.spec),
-          AbortSignal.any([this.stop.signal, after(most)]), this.job.bot.model || undefined, this.news.speaker(), over), most, this.stop.signal)
+          AbortSignal.any([this.stop.signal, after(most)]), this.job.bot.model || undefined, this.news.speaker(), over || this.clear(messages)), most, this.stop.signal)
       } catch (error) {
         await this.steady()
         // The model itself was too slow. Then it is told to answer, and after that we say what we have without it.
@@ -159,6 +159,12 @@ export class Run {
       if (this.looking && waited > NUDGE) results.at(-1)!.content += `\n[The owner has waited ${waited} seconds. If this is enough to be useful, answer now and say what is missing.]`
       messages.push(...results)
     }
+  }
+
+  /** Whether everything the last turn brought back speaks for itself. */
+  private clear(messages: Message[]): boolean {
+    const at = messages.findLastIndex(message => message.role !== 'tool'), calls = messages[at]?.tool_calls
+    return !!calls?.every((call, index) => this.tools.get(call.function.name)?.clear?.(messages[at + 1 + index]?.content ?? ''))
   }
 
   /** What was found, in our own words, for when the model does not manage to say it. */

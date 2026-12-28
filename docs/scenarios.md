@@ -24,6 +24,9 @@ trusted. The player was corrected and those three passed when they were played a
 
 Until then a chat in a scenario could reach the real web, and a few looked at real shops. Now the pretend town is all there is.
 
+The same evening they were played once more, after ordering a meal was made faster and the long thinking was skipped right after a
+shop step that went well: 285 of 300 again, finished after 4.6 s, shopping 30 of 30, $0.22. Six of the fifteen misses were in just talking.
+
 Everything below is about 26 December.
 
 ## How it did
