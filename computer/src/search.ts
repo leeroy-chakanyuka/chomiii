@@ -9,7 +9,7 @@ import { within } from './time.ts'
 export interface Hit { title: string; address: string; about: string }
 
 export async function search(words: string, { browsers, mind, env, tab, signal }: { browsers: Pick<Browsers, 'hits'>; mind: Pick<Model, 'search'>; env: Env; tab: Tab; signal: AbortSignal }): Promise<Hit[]> {
-  const quick = await within(mind.search(words, signal), 8_000, signal).catch(() => null)
+  const quick = await within(mind.search(words, signal), 4_000, signal).catch(() => null)
   if (quick?.length) return quick
   signal.throwIfAborted()
   try {

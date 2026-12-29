@@ -5,8 +5,9 @@ import { chromium, type BrowserContext, type Page, type Request } from 'playwrig
 import { blockedHost, blockedUrl, site } from './policy.ts'
 import { readHits, type Hit } from './search.ts'
 import { tillStep } from './till.ts'
-import { within } from './time.ts'
-import { basketButton, covered, foodLabels, openBasketButton, basketIsOpen, productFacts, readProducts, searchBox, type Product } from './shops.ts'
+import { after, within } from './time.ts'
+import { readPlain } from './read.ts'
+import { basketButton, covered, foodLabels, inBrowser, openBasketButton, basketIsOpen, productFacts, readProducts, searchBox, type Product } from './shops.ts'
 import type { Env, Store } from './config.ts'
 
 const VIEW = { width: 1280, height: 800 }
@@ -53,6 +54,8 @@ class Session {
 
 export class Browsers {
   private opening: Promise<Session> | undefined
+  /** The program is stopping. Work that is still under way may not bring the browser back. */
+  private closed = false
   /** Sites that stayed silent, and when. */
   private readonly silent = new Map<string, number>()
   private readonly store: Store
@@ -68,6 +71,7 @@ export class Browsers {
   async warm(): Promise<void> { if (!this.env.showBrowser) await this.shared().catch(() => {}) }
 
   private async shared(): Promise<Session> {
+    if (this.closed) throw new Error('The browser is closed.')
     const opening = this.opening ??= this.open().catch((error: unknown) => { this.opening = undefined; throw error })
     const session = await opening
     session.used = Date.now()
@@ -218,7 +222,7 @@ export class Browsers {
   /** Goes to an address. A site that stays silent is left alone soon, and the tab is free again. */
   private async reach(page: Page, url: string, again = false): Promise<{ status: number }> {
     const seconds = this.env.pageSeconds, host = site(url)
-    if (!again && Date.now() - (this.silent.get(host) ?? 0) < SILENT) throw new Slow(`${host} did not answer a moment ago, so it was not tried again.`)
+    if (!again) this.asked(host)
     try {
       const reply = await page.goto(url, { waitUntil: 'commit', timeout: seconds * 1000 })
       return { status: reply?.status() ?? 200 }
@@ -248,18 +252,43 @@ export class Browsers {
     return { url: page.url() || url, title: await page.title().catch(() => ''), text: notice ? `[${notice}]\n${text}` : text }
   }
 
-  /** Reads a page in the background, without its pictures. The live screen stays where it is. What is for sale comes first. */
-  async peek(tab: Tab, url: string, most = 9_000): Promise<Seen> {
-    const full = await this.allowed(url), page = await this.aside(tab)
+  /** Reads a page without a browser when its own text already says it, and in a background tab otherwise. What is for sale comes first. */
+  async peek(tab: Tab, url: string, stopped: AbortSignal, most = 9_000): Promise<Seen> {
+    const full = await this.allowed(url), plain = await this.glance(full, stopped, most)
+    stopped.throwIfAborted()
+    if (plain) return plain
+    const page = await this.aside(tab)
     const { status } = await this.reach(page, full)
     await settle(page, 4_000)
     const [title, text, facts, products] = await Promise.all([page.title().catch(() => ''), words(page, 8_000),
       page.evaluate(productFacts).catch(() => []), page.evaluate(readProducts, 20).catch(() => [])])
     const wall = turnedAway(status, title, text)
     if (wall) throw new Error(`${site(full)} ${wall}`)
-    const plain = squeeze(text.replace(/ \[ref=(f\d+)?e\d+\]/g, ''))
+    const said = squeeze(text.replace(/ \[ref=(f\d+)?e\d+\]/g, ''))
     const shelf = products.length > 1 ? `Products on this page:\n${products.map(item => `- ${item.name}, ${item.price}${item.soldOut ? ', SOLD OUT' : ''}, ${item.address}`).join('\n')}\n` : ''
-    return { url: page.url(), title, text: `${facts.length ? `For sale here: ${facts.join(' | ')}\n` : ''}${shelf}${plain.length > most ? `${plain.slice(0, most)}\n[The page goes on.]` : plain}` }
+    return { url: page.url(), title, text: `${facts.length ? `For sale here: ${facts.join(' | ')}\n` : ''}${shelf}${said.length > most ? `${said.slice(0, most)}\n[The page goes on.]` : said}` }
+  }
+
+  /** One request instead of a whole browser tab. Null when the page needs the browser after all. */
+  private async glance(url: string, stopped: AbortSignal, most: number): Promise<Seen | null> {
+    const host = site(url)
+    if (inBrowser(host)) return null
+    this.asked(host)
+    const seconds = Math.min(this.env.pageSeconds, 4), signal = after(seconds * 1000)
+    try {
+      const plain = await readPlain(url, { signal: AbortSignal.any([signal, stopped]), privateNetwork: this.env.privateNetwork, most })
+      return plain && !turnedAway(plain.status, plain.title, plain.text) ? { url: plain.url, title: plain.title, text: `${plain.facts.length ? `For sale here: ${plain.facts.join(' | ')}\n` : ''}${plain.text}` } : null
+    } catch (error) {
+      stopped.throwIfAborted()
+      if (signal.aborted) { this.silent.set(host, Date.now()); throw new Slow(`${host} did not answer within ${seconds} seconds.`) }
+      if (/no such page|private network|sending us on/.test((error as Error).message)) throw error
+      return null
+    }
+  }
+
+  /** A site that said nothing a moment ago is not waited for again. */
+  private asked(host: string): void {
+    if (Date.now() - (this.silent.get(host) ?? 0) < SILENT) throw new Slow(`${host} did not answer a moment ago, so it was not tried again.`)
   }
 
   private async allowed(url: string): Promise<string> {
@@ -569,6 +598,7 @@ export class Browsers {
   }
 
   async close(): Promise<void> {
+    this.closed = true
     await (await this.opening?.catch(() => null))?.context.close().catch(() => {})
   }
 }

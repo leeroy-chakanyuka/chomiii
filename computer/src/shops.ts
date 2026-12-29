@@ -6,7 +6,7 @@ import { readFileSync, renameSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import type { Did } from './browser.ts'
 import type { Store } from './config.ts'
-import { site, type Money } from './policy.ts'
+import { sameSite, site, type Money } from './policy.ts'
 
 /** Shops whose search address is known from the start. The rest is learned. */
 const KNOWN: Record<string, string> = {
@@ -15,16 +15,21 @@ const KNOWN: Record<string, string> = {
   'pnp.co.za': 'https://www.pnp.co.za/search/{words}',
 }
 
+/** These are searched on their own pages, which only work in a browser. Some also ask in their terms for nothing else. */
+export const inBrowser = (host: string) => Object.keys(KNOWN).some(shop => sameSite(host, shop))
+
 /** The names people use, for shops whose address is not simply that name. Models guess these wrong. */
 const NAMES: Record<string, string> = {
   checkers: 'checkers.co.za', sixty60: 'checkers.co.za', checkerssixty60: 'checkers.co.za', ubereats: 'ubereats.com', mrd: 'mrd.com', mrdfood: 'mrd.com', picknpay: 'pnp.co.za', takealot: 'takealot.com', game: 'game.co.za', makro: 'makro.co.za',
   incredibleconnection: 'incredible.co.za', incredible: 'incredible.co.za', dischem: 'dischem.co.za', clicks: 'clicks.co.za', woolworths: 'woolworths.co.za', woolies: 'woolworths.co.za',
   loot: 'loot.co.za', evetech: 'evetech.co.za', builderswarehouse: 'builders.co.za', builders: 'builders.co.za', superbalist: 'superbalist.com', amazon: 'amazon.co.za', hificorp: 'hificorp.co.za', hificorporation: 'hificorp.co.za',
+  debonairs: 'debonairspizza.co.za', debonairspizza: 'debonairspizza.co.za', kfc: 'order.kfc.co.za', nandos: 'nandos.co.za', steers: 'steers.co.za',
 }
 /** A shop by its name, or by an address somebody made up from its name. */
 export function shopNamed(words: string): string | null {
   const host = site(words.includes('://') ? words : `https://${words.trim().replaceAll(' ', '')}`), [label = '', ...rest] = host.split('.')
-  return !rest.length || rest.join('.') === 'co.za' ? NAMES[label.replace(/[^a-z0-9]/g, '')] ?? null : null
+  const known = NAMES[label.replace(/[^a-z0-9]/g, '')], end = rest.join('.')
+  return known && (!end || end === 'co.za' || (end === 'com' && known.endsWith('.com'))) ? known : null
 }
 
 export interface Order { id: string; site: string; what: string; total: Money; at: string; steps: Did[]; buttons: Did[] }

@@ -23,7 +23,7 @@ export const env = {
   /** A quicker or cheaper model for the helpers, from the same provider. Left empty, they use the bot's own. */
   helperModel: process.env.CHOMIII_HELPER_MODEL ?? '',
   /** How long a job that only looks things up may take before it answers with what it has, in seconds. */
-  lookSeconds: Number(process.env.CHOMIII_LOOK_SECONDS) || 45,
+  lookSeconds: Number(process.env.CHOMIII_LOOK_SECONDS) || 30,
   /** How long any job may go on without a word from the owner, in seconds. */
   workSeconds: (Number(process.env.CHOMIII_WORK_MINUTES) || 8) * 60,
   /** How long a site may stay silent before we go on without it, in seconds. */

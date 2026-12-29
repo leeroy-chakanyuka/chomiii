@@ -128,7 +128,7 @@ export class Computer {
       this.active.set(job.id, { run, idle: 0 })
       try {
         await run.work()
-        this.log(`${job.bot.name} finished.`)
+        this.log(`${job.bot.name} finished. ${run.spent()}`)
         break
       } catch (error) {
         // The hosted half went away in the middle. The diary knows where to go on from.

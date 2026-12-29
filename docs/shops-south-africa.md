@@ -14,6 +14,20 @@ sites, without logging in or buying anything. **No real order has been placed wi
 | Mr D, Woolies Dash | Learned the first time a chat uses the search box | General | Not tried |
 | Game, Incredible Connection | Learned | They ask if you are human, or turn the browser away. chomiii stops and says so | Not tried |
 
+## Looking things up without opening the shop
+
+Seen on 29 December 2026, with DeepSeek's search service. It answers in about a second.
+
+| Shop | What the search service knows |
+| --- | --- |
+| Hirsch's, Makro, Amazon, HiFi Corp, Checkers | Product pages with prices |
+| Debonairs, Mr D, Uber Eats | Menus of single branches. Debonairs with prices, which differ a little per branch |
+| KFC | Its branches and some with their hours, few prices |
+| Takealot | Little of its own, but price trackers write down its prices with the date |
+| Game | Hardly anything |
+
+Some of these prices are weeks or months old. So they are good for comparing, are marked "about", and are read again from the shop before buying.
+
 ## Checkers Sixty60
 
 - It has been a full web shop [since March 2025](https://www.shopriteholdings.co.za/newsroom/2025/checkers-sixty60-website.html), and the basket is the same in the app and on the web.
@@ -56,7 +70,7 @@ Seen on 28 December 2026, from a computer in a data centre and without a login. 
 | Choice | Why |
 | --- | --- |
 | A real browser on your own computer, with your own login | It is what both terms describe: a person shopping for themselves with a browser |
-| No talking straight to the shops' servers | It would be the fastest (guess: 1 to 3 seconds), and Pick n Pay's terms rule it out |
+| No talking straight to the servers of the grocers and Takealot | Pick n Pay's terms rule it out, and the others only work in a browser. A search service is asked instead |
 | No "we order for you" service from one hosted place | Both terms are about personal use. Every owner shops from their own computer |
 | No tricks with "are you human" checks | The bot hands you the screen and you answer |
 | Yes to every payment, up to a limit | It is your money |

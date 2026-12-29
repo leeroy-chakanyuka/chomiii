@@ -1,12 +1,20 @@
 // Looking things up has to be quick, whatever the web does: a shop that never
 // answers, a page that is mostly menu, a model that never stops looking.
 import assert from 'node:assert/strict'
+import dns from 'node:dns'
 import { describe, test } from 'node:test'
 import type { Think } from '../demo/world.ts'
 import { squeeze } from '../src/browser.ts'
-import type { Message } from '../src/model.ts'
+import { Model, untracked, type Message } from '../src/model.ts'
+import { pageInWords } from '../src/read.ts'
+import type { Hit } from '../src/search.ts'
 import { shopNamed } from '../src/shops.ts'
 import { openOffice, type Office } from './office.ts'
+
+// A browser knows that every name under .localhost is this computer. Node does not everywhere, and a proxy never does.
+process.env.NO_PROXY = `${process.env.NO_PROXY ?? process.env.no_proxy ?? ''},.localhost`
+const lookup = dns.lookup as unknown as (name: string, ...rest: unknown[]) => void
+Object.assign(dns, { lookup: (name: string, ...rest: unknown[]) => lookup(name.endsWith('.localhost') ? '127.0.0.1' : name, ...rest) })
 
 const never = () => new Promise<string>(() => {})
 const menu = (many: number) => `<nav>${Array.from({ length: many }, (_none, index) => `<a href="/department/${index}">Department number ${index}</a>`).join(' ')}</nav>`
@@ -19,6 +27,26 @@ async function inOffice(work: (office: Office, at: (name: string) => string) => 
   const office = await openOffice()
   Object.assign(office.desk.env, { pageSeconds: 1, ...change })
   try { await work(office, name => `http://${name}.localhost:${new URL(office.world.url).port}`) } finally { await office.close() }
+}
+/** Gives the pretend model a search service, like the one that comes with DeepSeek. */
+function serve(office: Office, knows: (words: string) => Hit[]): string[] {
+  const model = office.desk.model, asked: string[] = []
+  office.desk.model = () => {
+    const mind = model()
+    Object.defineProperty(mind, 'searches', { value: true })
+    mind.search = async (words: string) => { asked.push(words); return knows(words) }
+    return mind
+  }
+  return asked
+}
+/** Every page a browser opens, to show that there were none. */
+function opened(office: Office): string[] {
+  const pages: string[] = [], { browsers } = office.desk
+  for (const name of ['products', 'searchedAt', 'hits'] as const) {
+    const real = browsers[name].bind(browsers) as (...args: unknown[]) => Promise<never>
+    Object.assign(browsers, { [name]: (...args: unknown[]) => { pages.push(`${name} ${String(args[1])}`); return real(...args) } })
+  }
+  return pages
 }
 const seconds = async (work: Promise<unknown>) => { const from = performance.now(); await work; return (performance.now() - from) / 1000 }
 
@@ -39,6 +67,65 @@ describe('looking something up', { timeout: 60_000 }, () => {
     assert.match(found, /pretend-empty\.localhost:\n {2}This shop has nothing under those words/)
     assert.ok(took < 8, `it took ${took} s`)
     assert.equal(office.asks.length, 0, 'looking needs no permission')
+  }))
+
+  test('with a search service six shops are compared at once, and no browser is opened', () => inOffice(async (office) => {
+    const shop = (words: string) => words.split('site:')[1]!
+    const asked = serve(office, words => [
+      { title: `Bright Kettle 1.7L at ${shop(words)}`, address: `https://www.${shop(words)}/bright-kettle`, about: 'In stock. R 399.00' },
+      { title: 'Garden Hose', address: `https://www.${shop(words)}/hose`, about: 'R 99' }, { title: 'Bright Kettle elsewhere', address: 'https://other.example/kettle', about: 'R 1' }])
+    const pages = opened(office), shops = ['one.example', 'two.example', 'three.example', 'four.example', 'five.example', 'six.example']
+    office.world.think = script({ do: [['shop_find', { shops, items: ['kettle'] }]] })
+    const took = await seconds(office.run(office.job()).work()), [found = ''] = results(office.world.asked.at(-1)!)
+    assert.equal(asked.length, 6)
+    for (const name of shops) assert.match(found, new RegExp(`kettle, at ${name}:\\n {2}From a search[^\\n]*\\n {2}- Bright Kettle 1.7L at ${name}, https://www.${name}/bright-kettle\\n {4}In stock. R 399.00`))
+    assert.doesNotMatch(found, /Garden Hose|other\.example/)
+    assert.deepEqual(pages, [])
+    assert.ok(took < 3, `it took ${took} s`)
+  }))
+
+  test('when a shop keeps search services out, a price tracker that names the shop and a price will do', () => inOffice(async (office) => {
+    const asked = serve(office, words => words.includes('site:') ? [] : [
+      { title: 'Bright Kettle price history', address: 'https://tracker.example/bright-kettle', about: 'R 530.00 at Bigshop on 12 December' },
+      { title: 'Bright Kettle at another shop', address: 'https://tracker.example/another', about: 'R 1 at Smallshop' }, { title: 'Bright Kettle on Bigshop, a review', address: 'https://words.example/review', about: 'We like it' }])
+    const pages = opened(office)
+    office.world.think = script({ do: [['shop_find', { shops: ['bigshop.example', 'one.example', 'two.example'], items: ['kettle'] }]] })
+    await office.run(office.job()).work()
+    const [found = ''] = results(office.world.asked.at(-1)!)
+    assert.ok(asked.includes('kettle bigshop price'), asked.join(' | '))
+    assert.match(found, /kettle, at bigshop\.example:\n {2}From a search, not from the shop itself[^\n]*\n {2}- Bright Kettle price history, https:\/\/tracker\.example\/bright-kettle\n {4}R 530\.00 at Bigshop on 12 December/)
+    assert.doesNotMatch(found, /Smallshop|We like it/)
+    assert.deepEqual(pages, [])
+  }))
+
+  test('a shop that never finishes loading does not cost the owner what the others said, and its page is closed', () => inOffice(async (office, at) => {
+    office.world.sites = { 'pretend-good': () => card('kettle', 'Bright Kettle', 'R 399'), 'pretend-stuck': () => '<p>Loading</p><script>setInterval(() => fetch("/more"), 50)</script>' }
+    for (const name of ['pretend-good', 'pretend-stuck']) office.desk.shops.learnAddress(`${name}.localhost`, `${at(name)}/find?q={words}`)
+    serve(office, () => [])
+    office.world.think = script({ do: [['shop_find', { shops: [at('pretend-stuck'), at('pretend-good')], items: ['kettle'] }]] })
+    const took = await seconds(office.run(office.job()).work()), [found = ''] = results(office.world.asked.at(-1)!)
+    assert.match(found, /Bright Kettle, R 399/)
+    assert.match(found, /pretend-stuck\.localhost:\n {2}COULD NOT CHECK THE SHOP ITSELF: it was still loading when the time was up/)
+    assert.equal([...office.steps.values()][0]?.state, 'done')
+    assert.ok(took < 9, `it took ${took} s`)
+  }))
+
+  test('a page that says it all in its own text is read without the browser, and one that builds itself is not', () => inOffice(async (office, at) => {
+    const story = 'Our kitchen is open until ten at night. '.repeat(30)
+    office.world.sites = {
+      'pretend-plain': () => `<nav><a href="/a">Menu</a></nav><main><h1>Hours &amp; prices</h1><p>${story}</p><a href="/order">Order here</a></main>`,
+      'pretend-script': () => `<div id=root></div><script>root.innerHTML = '<h1>Drawn later</h1>'</script>`,
+    }
+    office.world.think = script({ do: [['web_read', { addresses: [at('pretend-plain'), at('pretend-script')] }]] })
+    let tabs = 0
+    const real = office.desk.browsers as unknown as { aside(tab: unknown): Promise<unknown> }, aside = real.aside.bind(real)
+    real.aside = tab => { tabs++; return aside(tab) }
+    await office.run(office.job()).work()
+    const [found = ''] = results(office.world.asked.at(-1)!)
+    assert.match(found, /Hours & prices\nOur kitchen is open until ten/)
+    assert.match(found, /\[Order here\]\(http[^)]+\/order\)/)
+    assert.match(found, /Drawn later/)
+    assert.equal(tabs, 1, 'only the page that builds itself needs a tab')
   }))
 
   test('a shop whose search is broken does not count as a shop that has nothing', () => inOffice(async (office, at) => {
@@ -137,9 +224,22 @@ describe('looking something up', { timeout: 60_000 }, () => {
     office.world.think = messages => messages.at(-1)!.role === 'user' && messages.length === 2 ? { do: [['shop_find', { shops: [at('pretend-good')], items: ['console'] }]] } : 'silence'
     const took = await seconds(office.run(office.job()).work())
     assert.equal(office.ended[0]?.status, 'done', office.ended[0]?.text)
-    assert.match(office.ended[0]!.text, /too slow[\s\S]*Console Slim, R 12,499: http/)
+    assert.match(office.ended[0]!.text, /ran out of time[\s\S]*\[Console Slim\]\(http[^)]+\), R 12,499/)
     assert.ok(took < 10, `it took ${took} s`)
   }, { lookSeconds: 3 }))
+
+  test('an answer that was half written when the time ran out is kept', () => inOffice(async office => {
+    const half = 'Get the Bright Kettle at Pretend Shop for R 399. It holds 1.7 litres and switches itself off, and it is the cheapest of the three.'
+    const model = office.desk.model
+    office.desk.model = () => {
+      const mind = model()
+      mind.next = ((_messages: unknown, _tools: unknown, signal: AbortSignal, _name: unknown, speak?: (words: string) => void) => { speak?.(half); return new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason as Error))) }) as Model['next']
+      return mind
+    }
+    await office.run(office.job()).work()
+    assert.ok(office.ended[0]?.text.startsWith(`${half}...`), office.ended[0]?.text)
+    assert.match(office.ended[0]!.text, /carry on/)
+  }, { lookSeconds: 1 }))
 
   test('stop means now, also in the middle of a slow page', () => inOffice(async (office, at) => {
     office.world.sites = { 'pretend-silent': never }
@@ -190,6 +290,24 @@ test('shops go by their names', () => {
   assert.equal(shopNamed('incredibleconnection.co.za'), 'incredible.co.za')
   assert.equal(shopNamed('Dis-Chem'), 'dischem.co.za')
   assert.equal(shopNamed('https://www.game.co.za/'), 'game.co.za')
+  assert.equal(shopNamed('mrdfood.com'), 'mrd.com')
+  assert.equal(shopNamed('debonairs.co.za'), 'debonairspizza.co.za')
+  assert.equal(shopNamed('KFC'), 'order.kfc.co.za')
+  assert.equal(shopNamed('amazon.com'), null, 'the American shop is another shop')
   assert.equal(shopNamed('takealot.example'), null)
   assert.equal(shopNamed('Some Shop'), null)
+})
+
+test('a page in words keeps its links and what it sells, and leaves out the rest', () => {
+  const { title, text, facts } = pageInWords(`<head><title>Kettles &ndash; Shop</title></head><body><header><a href="/x">Skip me</a></header><script>var hidden = 1</script>
+    <script type="application/ld+json">{"@graph":[{"@type":"Product","name":"Bright Kettle","offers":{"price":"399.00","priceCurrency":"ZAR","availability":"https://schema.org/OutOfStock"}}]}</script>
+    <table><tr><td>Monday</td><td>09:00&nbsp;to 21:00</td></tr></table><p>See <a data-x="a > b" href='/more?a=1&amp;b=2'><b>more</b> kettles</a></p></body>`, 'https://shop.example/kettles')
+  assert.equal(title, 'Kettles - Shop')
+  assert.equal(text, 'Monday | 09:00 to 21:00\nSee [more kettles](https://shop.example/more?a=1&b=2)')
+  assert.deepEqual(facts, ['Bright Kettle, ZAR 399.00, SOLD OUT'])
+})
+
+test('links lose the parts that only say where somebody came from', () => {
+  assert.equal(untracked('https://www.shop.example/p/1?pid=7&utm_source=x&__cf_chl_rt_tk=y#2'), 'https://www.shop.example/p/1?pid=7')
+  assert.equal(untracked('https://www.amazon.co.za/Kettle/dp/B0C5/ref=zg_bs_g_1'), 'https://www.amazon.co.za/Kettle/dp/B0C5')
 })

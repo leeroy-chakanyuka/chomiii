@@ -12,7 +12,9 @@ const MAX_TURNS = 100
 /** A model that is just writing its answer when the time is up may finish it. After that it gets one last, short go. Both as parts of the time for looking. */
 const GRACE = 0.2, LAST = 0.45
 /** After this many seconds of only looking, each round comes with a reminder that somebody is waiting. */
-const NUDGE = 12
+const NUDGE = 5
+/** A search service that needs longer than this, in milliseconds, is having a bad day. */
+const QUICK = 4_000
 /** Models on your own computer are slower, and there is nobody to hurry for. */
 const local = (address: string) => /^https?:\/\/(localhost|127\.|\[::1\]|host\.docker)/.test(address) ? 5 : 1
 
@@ -46,12 +48,15 @@ export class Run {
   /** When the owner last had a say, and whether this job has done anything since but look around. */
   private since = performance.now()
   private looking = true
+  private readonly begun = performance.now()
+  private thinking = 0
+  private thoughts = 0
 
   constructor(job: Job, desk: Desk) {
     this.job = job
     this.desk = desk
     this.journal = new Journal(desk.store.folder('jobs'), job.id)
-    this.context = { ...desk, job, tab: { chat: job.threadId, run: job.id }, seen: new Map(), answers: new Map(), shelf: new Map(), basket: new Map(), typed: '',
+    this.context = { ...desk, job, tab: { chat: job.threadId, run: job.id }, seen: new Map(), answers: new Map(), shelf: new Map(), found: [], basket: new Map(), typed: '',
       // A teammate may pass on something it read on the web.
       tainted: job.origin === 'teammate' || this.journal.find('result').some(entry => entry.outside),
       deals: this.journal.find('deals').at(-1)?.deals.map(deal => ({ ...deal })) ?? [],
@@ -59,6 +64,7 @@ export class Run {
       settled: async deal => { await desk.idle(job.id, this.open.get(deal.id) ?? Promise.resolve()); this.since = performance.now() },
       leaving: this.stop.signal,
       search: (words, tab) => search(words, { browsers: desk.browsers, mind: desk.model(), env: desk.env, tab, signal: this.stop.signal }),
+      quick: words => { const mind = desk.model(); return mind.searches ? within(mind.search(words, this.stop.signal), QUICK, this.stop.signal).then(hits => hits ?? []) : null },
       help: (name, question) => help({ chat: job.threadId, job: job.id, name, question, seconds: Math.max(Math.min(this.left() / 1000, desk.env.lookSeconds * 0.7 * local(desk.modelAddress)), 5), time: spokenTime(desk.env.now(), desk.env.timezone),
         model: desk.env.helperModel || job.bot.model || undefined, signal: this.stop.signal }, desk.browsers, desk.model(), desk.env),
       handOff: async body => {
@@ -134,17 +140,19 @@ export class Run {
       if (over) messages.push({ role: 'user', content: this.looking && late ? 'The time for looking is up. Answer the owner now with what you have found, with prices and links, and say what you could not check.'
         : 'You have used all your time for this job. Stop now and tell the owner what is done and what is left. They can say "carry on".' })
       const pace = this.desk.env.lookSeconds * 1000 * local(this.desk.modelAddress), most = over ? LAST * pace : this.left() + GRACE * pace
-      let reply: Message
+      const from = performance.now(), speak = this.news.speaker()
+      let reply: Message, words = ''
       try {
         reply = await within(this.desk.model().next(fit(messages), over ? [] : [...this.tools.values()].map(tool => tool.spec),
-          AbortSignal.any([this.stop.signal, after(most)]), this.job.bot.model || undefined, this.news.speaker(), over || this.clear(messages)), most, this.stop.signal)
+          AbortSignal.any([this.stop.signal, after(most)]), this.job.bot.model || undefined, said => { words = said; speak(said) }, over || this.clear(messages)), most, this.stop.signal)
       } catch (error) {
         await this.steady()
         // The model itself was too slow. Then it is told to answer, and after that we say what we have without it.
         if (this.stop.signal.aborted || (this.left() > 0 && !(error instanceof Late))) throw error
-        if (over) return { status: 'done', text: this.withoutModel() }
+        // Half an answer that the owner has been reading along with beats none.
+        if (over) return { status: 'done', text: words.length > 80 ? `${words.trimEnd()}...\n\n(I ran out of time here. Say "carry on" and I will finish it.)` : this.withoutModel() }
         continue
-      }
+      } finally { this.thinking += performance.now() - from; this.thoughts++ }
       await this.steady()
       // Nothing is over while the owner still has a question about it.
       if (!reply.tool_calls?.length && !over) for (const deal of this.context.deals) if (deal.said === 'waiting') await this.context.settled(deal)
@@ -169,9 +177,16 @@ export class Run {
 
   /** What was found, in our own words, for when the model does not manage to say it. */
   private withoutModel(): string {
-    const found = [...this.context.shelf.values()].filter(item => !item.soldOut).slice(0, 8).map(item => `- ${item.name}, ${item.price}: ${item.address}`)
-    return found.length ? `My model was too slow to finish this. I have not compared these for you yet, but this is what the shops show:\n${found.join('\n')}\nSay "carry on" and I will finish it.`
-      : 'My model was too slow, so I stopped before I could finish this. Say "carry on" and I will try again.'
+    const shelf = [...this.context.shelf.values()].filter(item => !item.soldOut).slice(0, 8).map(item => `- [${item.name}](${item.address}), ${item.price}`)
+    const pages = [...new Map(this.context.found.map(hit => [hit.address, `- [${hit.title}](${hit.address})`])).values()].slice(0, 6), found = shelf.length ? shelf : pages
+    return found.length ? `I ran out of time before I could write this up. I have not compared these for you yet, but this is what I found:\n${found.join('\n')}\nSay "carry on" and I will finish it.`
+      : `I ran out of time before I found anything useful. ${this.spent()} Say "carry on" and I will try again.`
+  }
+
+  /** Where the time went, for the owner and for the log. */
+  spent(): string {
+    const all = (performance.now() - this.begun) / 1000, model = this.thinking / 1000
+    return `It took ${all.toFixed(1)} seconds: ${model.toFixed(1)} waiting for the model, asked ${this.thoughts === 1 ? 'once' : `${this.thoughts} times`}, and ${Math.max(all - model, 0).toFixed(1)} for everything else.`
   }
 
   /** Rebuilds the conversation with the model exactly as it was. */

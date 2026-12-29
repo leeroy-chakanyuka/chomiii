@@ -69,13 +69,16 @@ export class Model {
     }
   }
 
+  /** Whether the provider has a search of its own, on the same key. */
+  get searches(): boolean { return !!this.preset?.search || !!this.backup?.searches }
+
   /** Searches the web with the provider's own search. Null when it has none. */
   async search(words: string, signal: AbortSignal): Promise<Hit[] | null> {
     if (!this.preset?.search) return this.backup?.search(words, signal) ?? null
     const response = await fetch(this.preset.search, { method: 'POST', headers: this.headers(), body: JSON.stringify({ query: words.slice(0, 1_000), count: 8 }), signal })
     if (!response.ok) return null
     const { results = [] } = await response.json() as { results?: { title: string; url: string; summary?: string; snippet?: string; date?: string | null }[] }
-    return results.map(({ title, url, summary, snippet, date }) => ({ title, address: url.replace(/#\d+$/, ''), about: `${date ? `(${date.slice(0, 10)}) ` : ''}${(summary || snippet || '').replace(/\s+/g, ' ').slice(0, 450)}` }))
+    return results.map(({ title, url, summary, snippet, date }) => ({ title, address: untracked(url), about: `${date ? `(${date.slice(0, 10)}) ` : ''}${(summary || snippet || '').replace(/\s+/g, ' ').slice(0, 450)}` }))
   }
 
   private async answer(messages: Message[], tools: ToolSpec[], signal: AbortSignal, model: string, speak?: (words: string) => void, quick = false): Promise<Message> {
@@ -209,4 +212,14 @@ function explain(status: number, detail: string, spent: boolean): string {
   if (status === 404) return `That model name was not found. Pick another in Settings.${said}`
   if (status === 429) return `Your model is limiting how often it can be asked. Wait a bit and try again.${said}`
   return `Your model could not answer (error ${status}).${said}`
+}
+
+/** An address without the parts that only say where somebody came from. */
+export function untracked(address: string): string {
+  try {
+    const url = new URL(address)
+    for (const name of [...url.searchParams.keys()]) if (/^(utm_|__cf|gclid|fbclid|srsltid|p[fd]_rd|ref_?$|otracker|content-id)/i.test(name)) url.searchParams.delete(name)
+    if (/^#\d+$/.test(url.hash)) url.hash = ''
+    return url.href.replace(/\/ref=[^/?]*(?=$|\?)/, '')
+  } catch { return address }
 }

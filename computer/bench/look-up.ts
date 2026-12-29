@@ -6,6 +6,8 @@
 // --again orders the same thing a second time, the way "the usual" works. --slow=4 makes every page take that many times longer.
 // --robots=1 has every search engine turn us away. --most is when to give up, in seconds.
 // --live uses the real web and never pays: the owner only says yes to using a site. Read the answer yourself, nothing marks it.
+// --silent=shop.com,other.com keeps away from real shops: they seem never to answer. --at=2026-12-28T23:00+02:00 pretends that it is another time.
+// --say="Sandton" is what the owner answers to any question.
 // --show prints what the tools answered. --code measures another copy of this folder, to compare before and after.
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -20,12 +22,14 @@ if (!settings) throw new Error('Set CHOMIII_MODEL and CHOMIII_MODEL_URL first.')
 
 const most = Number(word('most') ?? 300), buying = process.argv.includes('--buy'), live = process.argv.includes('--live')
 const ASK = word('ask') ?? (buying ? 'Buy me a white PS5 DualSense controller from Takealot, not more than R1,500 all in. I am signed in there. Send it to my home address with standard delivery and pay with the card that is saved.' : 'Find me the cheapest brand-new PS5 Slim available in South Africa from Takealot, Incredible Connection and Game. Give me actual product links and prices.')
+/** Real shops to leave alone: to chomiii they look like a site that never answers. */
+const silent = word('silent')?.split(',') ?? []
 let orders: Bought[] = []
 const launch = chromium.launchPersistentContext.bind(chromium)
 const opened: string[] = []
 // Browsers call ahead to a site before they ask for the page, so real names lead nowhere here.
 const NOWHERE = ['--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE *.localhost, EXCLUDE 127.0.0.1']
-chromium.launchPersistentContext = async (folder: string, options: { args?: string[] }) => { const context = await launch(folder, live ? options : { ...options, args: [...options.args ?? [], ...NOWHERE] }); if (live) context.on('request', (request: { isNavigationRequest(): boolean; url(): string }) => { if (request.isNavigationRequest()) opened.push(request.url()) }); else await between(context, pretendWeb({ robots: word('robots') === '1', orders }), Number(word('slow') ?? 1), url => opened.push(url)); return context }
+chromium.launchPersistentContext = async (folder: string, options: { args?: string[] }) => { const context = await launch(folder, live ? options : { ...options, args: [...options.args ?? [], ...NOWHERE] }); if (live) context.on('request', (request: { isNavigationRequest(): boolean; url(): string }) => { if (request.isNavigationRequest()) opened.push(request.url()) }); if (live && silent.length) await context.route((url: URL) => silent.some(host => url.hostname.endsWith(host)), () => {}); if (!live) await between(context, pretendWeb({ robots: word('robots') === '1', orders }), Number(word('slow') ?? 1), url => opened.push(url)); return context }
 
 const middle = (values: number[]) => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)]!
 const times: number[] = []
@@ -40,8 +44,11 @@ for (let round = 0; round < Number(word('rounds') ?? 1); round++) {
     model.next = async (...args: unknown[]) => { const from = performance.now(); calls++; open++; if (process.argv.includes('--show')) console.log((args[0] as { role: string; content?: string }[]).filter(each => each.role === 'tool').slice(-4).map(each => `   TOOL SAID: ${each.content?.slice(0, 5_000)}`).join('\n')); try { return await next(...args) } finally { open--; thinking += performance.now() - from } }
     return model
   }
-  if (live) office.owner = (ask: { kind: string; title: string; detail: string }) => { console.log(`   ASKED [${ask.kind}] ${ask.title}\n      ${ask.detail.replace(/\n/g, '\n      ')}`); return ask.kind === 'approval' && ask.title.startsWith('Use ') ? 'once' : 'denied' }
+  if (live) office.owner = (ask: { kind: string; title: string; detail: string }) => { console.log(`   ASKED [${ask.kind}] ${ask.title}\n      ${ask.detail.replace(/\n/g, '\n      ')}`); return word('say') && ask.kind === 'question' ? { askId: (ask as { callId?: string }).callId ?? '', status: 'once', answer: word('say') } : ask.kind === 'approval' && ask.title.startsWith('Use ') ? 'once' : 'denied' }
+  if (word('at')) { const start = Date.now(); office.desk.env.now = () => new Date(Date.parse(word('at')!) + Date.now() - start) }
   const run = office.run(office.job({ goal: ASK, people: [], memories: [] }))
+  // The app does this while the owner is still typing.
+  if (live) await office.desk.browsers.warm()
   const from = performance.now()
   const work = run.work().catch((error: Error) => office.ended.push({ status: 'broke', text: error.message }))
   await Promise.race([work, new Promise(resolve => setTimeout(resolve, most * 1000).unref())])

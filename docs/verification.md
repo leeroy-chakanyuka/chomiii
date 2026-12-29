@@ -3,6 +3,42 @@
 What was **really run**, and what was not. Newest first. Only write down what you saw yourself: never make up a result
 ([AGENTS.md](../AGENTS.md)). Older numbers belong to the code of that day.
 
+## Looking things up without waiting for the browser, 2026-12-29
+
+On a home PC questions like these took 40 to 87 seconds, and three of the four ended with "my model was too slow" or "the shop search
+timed out". The model was not the problem. One look-up opened up to eight shop pages at once in a real browser, and when the time ran out, everything
+that had already come in was thrown away with the rest.
+
+Measured with `node bench/look-up.ts` on half of one processor core of a Linux machine in a data centre, with the real `deepseek-flash`, its
+real search service, the real Takealot, and the clock set to 23:02. The other shops were **made silent** for both versions: this
+machine may not reach most of them, and a shop that never answers is the case that went wrong. Seconds from asking to the whole answer.
+
+| Asked | Before | After |
+| --- | --- | --- |
+| "Find me a good kettle and compare three prices." | 32.0 and 43.7 | 14.3 and 12.5 |
+| "feeling hungry, get me something nice to eat" | 28.1 and 15.7 | 13.8 and 10.8 |
+| "order me something nice on debonairs" | 29.0 | 8.0 and 8.0 |
+| "order from a 24/7 kfc then" | 36.9 and 40.1 | 10.4 and 18.9 |
+
+- Pages opened in the browser: 8 to 30 before, 0 to 2 after. Of the time that is left, 6 to 10 seconds are the model.
+- The kettle answer always had three prices with links. In one of the two rounds after, Takealot itself was not in time, and its price came
+  from a price tracker with the date it was seen.
+- At one in the afternoon, "Order me a large pizza from Debonairs" got to the question "Shall I order this one?" and was finished after
+  15.7 seconds. One round, answered with no.
+- For Debonairs, KFC and "hungry" it ends with what is open, what it costs, and a question about the suburb.
+
+**Not tested:** the home PC itself. An order at a real restaurant. Reading a page without the browser on a real shop or restaurant
+site: that was tried on pretend sites and one other real page only. Nothing was ordered, and no one signed in.
+By mistake, two searches went to the live Checkers site while the old version was timed. After that it was made silent as well.
+
+| Check | Observed result |
+| --- | --- |
+| Computer | `npx tsc --noEmit` clean. 66 tests, no failures. |
+| Situations with shopping, food, questions | 57 of 59, shopping 29 of 30. The misses: one gave the right price (R89) but offered to look up the delivery fee instead of doing it, and one check looks for "gym" in an Afrikaans answer that says "Gimklas". |
+
+The first replay found a real mistake: an address on this computer without `http://` was not reached. That was put right. The server and the
+web page did not change, so their tests were not run again.
+
 ## "Order me a meal under 1000 cals", 2026-12-28
 
 On the real Checkers Sixty60 site, in chomiii's own browser, without a login. The model was `deepseek-flash`, over the internet.

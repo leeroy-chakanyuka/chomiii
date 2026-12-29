@@ -55,7 +55,7 @@ export async function help({ chat, job, name, question, time, model, seconds, si
       return outside('search', hits.map(hit => `- ${hit.title}\n  ${hit.address}\n  ${hit.about}`).join('\n') || 'Nothing found.')
     }
     if (typeof url !== 'string' || !url) return 'Give a web address.'
-    const seen = await browsers.peek({ chat, run }, url)
+    const seen = await browsers.peek({ chat, run }, url, signal)
     return outside(seen.url, `${seen.title}\n${seen.text}`)
   }
 }
