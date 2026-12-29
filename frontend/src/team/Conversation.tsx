@@ -1,0 +1,163 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
+import { MarkdownReply } from '../MarkdownReply'
+import { team, type JobRun, type TeamMessage, type TeamState, type Thread, type ThreadDetail, type Words } from './api'
+import { arriveAt } from './arriving'
+import { Asks } from './Asks'
+import { replyHint, time, usesBrowser, type SetupStep } from './chats'
+import { Composer } from './Composer'
+import { Job } from './Job'
+import { useDraft } from './keep'
+import { Icon } from './parts'
+import { SetupCard } from './SetupCard'
+import { Unsent } from './Unsent'
+import { ago, useAction } from './useAction'
+import type { Outbox } from './useOutbox'
+import { speak, type Voice } from './useVoice'
+
+type Item = { at: number; order: number; message?: TeamMessage; run?: JobRun }
+
+/** One chat. `detail` is missing while it is on its way, and null when the chat does not exist any more. */
+export function Conversation({ id, thread, detail, state, words, steps, outbox, voice, aloud, onSkip, onWatch, onFiles }: {
+  id: string; thread?: Thread; detail: ThreadDetail | null | undefined; state: TeamState; words: Record<string, Words>; steps: SetupStep[]
+  outbox: Outbox; voice: Voice; /** The chat that was last spoken to. */ aloud: MutableRefObject<string | null>
+  onSkip: () => void; onWatch: () => void; onFiles: () => void
+}) {
+  const bots = useMemo(() => new Map(state.bots.map(bot => [bot.id, bot])), [state.bots])
+  const [older, setOlder] = useState<ThreadDetail[]>([])
+  const [text, setText] = useDraft(id)
+  const { busy, notice, run } = useAction()
+  const heading = useRef<HTMLHeadingElement>(null)
+  const area = useRef<HTMLTextAreaElement>(null)
+  const scroll = useRef<HTMLDivElement>(null)
+  const follow = useRef(true)
+  const tall = useRef<number | null>(null)
+  const { settle } = outbox
+
+  const pages = detail ? [...older, detail] : older
+  const mine = outbox.outbox.filter(item => item.chat === id)
+  const messages = [...new Map([...pages.flatMap(page => page.messages), ...mine.flatMap(item => item.message ?? [])].map(message => [message.id, message])).values()].sort((a, b) => a.seq - b.seq)
+  const runs = [...new Map(pages.flatMap(page => page.runs).map(item => [item.id, item])).values()]
+  const items: Item[] = [...messages.map(message => ({ at: time(message.at), order: message.runId ? 2 : 0, message })),
+    ...runs.map(item => ({ at: time(item.createdAt), order: 1, run: item }))].sort((a, b) => a.at - b.at || a.order - b.order)
+  // A first message has no copy from the server until the chat arrives.
+  const waiting = mine.filter(item => !item.message && !(item.state === 'sent' && messages.length))
+  const asks = detail?.asks ?? []
+  const open = asks.filter(ask => ask.status === 'pending')
+  const loose = open.filter(ask => !runs.some(item => item.id === ask.runId))
+  const saying = runs.filter(item => item.status === 'running' && words[item.id]?.text)
+  const title = thread?.title ?? detail?.thread.title ?? mine[0]?.text ?? 'Chat'
+  const owner = bots.get((thread ?? detail?.thread)?.botId ?? '')
+  const { computer } = state
+  const watch = computer.online && (usesBrowser(runs) || open.some(ask => ask.kind === 'takeover'))
+  const missing = steps.some(step => step.id !== 'google' && step.state === 'now')
+
+  useEffect(() => { arriveAt(heading.current, area.current) }, [])
+  useEffect(() => { if (detail) settle(detail) }, [detail, settle, outbox.outbox])
+
+  const say = (said: string, spoken = false) => {
+    follow.current = true
+    aloud.current = spoken ? id : null
+    void outbox.say(id, said)
+  }
+
+  // Someone who spoke gets the answer spoken, and hears when a yes is needed.
+  const newest = messages.at(-1)
+  const told = useRef({ message: newest?.id, open: open.length })
+  useEffect(() => {
+    const before = told.current
+    told.current = { message: newest?.id, open: open.length }
+    if (aloud.current !== id) return
+    if (newest && newest.id !== before.message && newest.author === 'bot') speak(newest.text)
+    else if (open.length > before.open) speak(open.length === 1 ? open[0].title : `I need your yes for ${open.length} things.`)
+  })
+
+  const toEnd = () => { const box = scroll.current; if (box && follow.current) box.scrollTop = box.scrollHeight }
+  useLayoutEffect(toEnd, [detail, words, outbox.outbox, missing])
+  const batch = open[0]?.batchId
+  const held = useRef(false)
+  useLayoutEffect(() => {
+    // Questions that do not fit start at the first one, so nobody says yes to what they have not seen.
+    const box = scroll.current, card = box?.querySelector('.asks.open')
+    if (batch && box && card && follow.current && card.clientHeight > box.clientHeight) {
+      box.scrollTop += card.getBoundingClientRect().top - box.getBoundingClientRect().top
+      follow.current = false
+      held.current = true
+    } else if (!batch && held.current) {
+      held.current = false
+      follow.current = true
+      toEnd()
+    }
+  }, [batch])
+  useLayoutEffect(() => {
+    // Earlier messages appear above. Keep what was being read where it was.
+    const box = scroll.current
+    if (box && tall.current !== null) box.scrollTop += box.scrollHeight - tall.current
+    tall.current = null
+  }, [older])
+  useEffect(() => {
+    // Also when the chat first appears on a phone, or the keyboard changes its height.
+    if (!scroll.current || typeof ResizeObserver === 'undefined') return
+    const sized = new ResizeObserver(toEnd)
+    sized.observe(scroll.current)
+    return () => sized.disconnect()
+  }, [])
+
+  const frame = (body: ReactNode, buttons?: ReactNode) => <section className="thread" aria-label={`Chat: ${title}`}>
+    <header className="thread-head">
+      <a className="back" href="#/chats" aria-label="All chats"><Icon name="back" size={24} /></a>
+      <div className="thread-title"><h2 ref={heading} tabIndex={-1}>{title}</h2>{owner && !owner.front && <small>with {owner.name}</small>}</div>
+      {buttons}
+    </header>
+    {body}
+  </section>
+
+  if (detail === null) return <section className="thread" aria-label="Chat not found"><div className="gone">
+    <h2>This chat is gone</h2><p>It was deleted, so there is nothing left to show.</p>
+    {text && <p>You had typed: “{text}”</p>}
+    <a className="primary-button" href="#/new">Start a new chat</a>
+  </div></section>
+
+  return frame(<>
+    <div className="thread-scroll" ref={scroll} onScroll={event => {
+      const box = event.currentTarget
+      follow.current = box.scrollHeight - box.scrollTop - box.clientHeight < 140
+    }}>
+      <div className="thread-column" role="log" aria-label="Messages">
+        {pages[0]?.more && <button type="button" className="text-button older" disabled={busy} onClick={() => void run(async () => {
+          follow.current = false
+          const page = await team.thread(id, messages[0]?.seq)
+          tall.current = scroll.current?.scrollHeight ?? null
+          setOlder(current => [page, ...current])
+        })}>Show earlier messages</button>}
+        {detail === undefined && !waiting.length && <p className="system-line">Opening…</p>}
+        {items.map(item => item.message ? <Message key={item.message.id} message={item.message} />
+          : <Job key={item.run!.id} job={item.run!} bot={bots.get(item.run!.botId)} helper={item.run!.origin === 'teammate'} online={computer.online}
+            asks={asks.filter(ask => ask.runId === item.run!.id)} onWatch={onWatch} />)}
+        {loose.length > 0 && <Asks asks={loose} bot={bots.get(loose[0].botId)} onScreen={onWatch} />}
+        {saying.map(item => <article key={item.id} className="bubble" aria-busy="true" aria-live="off"><MarkdownReply content={words[item.id].text} /></article>)}
+        {waiting.map(item => <Unsent key={item.key} item={item} onRetry={() => void outbox.retry(item.key)}
+          onEdit={() => { setText([item.text, text].filter(Boolean).join('\n')); outbox.take(item.key); area.current?.focus() }} />)}
+        {missing && <SetupCard steps={steps} onSkip={onSkip} />}
+      </div>
+    </div>
+    <div className="thread-foot">
+      {notice}
+      {computer.paired && !computer.online && <p className="quiet-note">{computer.name} is off. Your message waits here until it is back on.</p>}
+      <Composer area={area} text={text} onText={setText} hint={replyHint(open) ?? `Message ${owner?.name ?? 'chomiii'}`} busy={mine.some(item => item.state === 'sending')}
+        online={computer.online} voice={voice} onSend={say} />
+    </div>
+  </>, <div className="thread-buttons">
+    {watch && <button type="button" className="outline-button" onClick={onWatch}>Watch</button>}
+    {computer.paired && <button type="button" className="outline-button" onClick={onFiles}>Files</button>}
+  </div>)
+}
+
+function Message({ message }: { message: TeamMessage }) {
+  if (message.author === 'system') return <p className="system-line">{message.text}</p>
+  const mine = message.author === 'user'
+  return <article className={mine ? 'bubble mine' : 'bubble'}>
+    <span className="visually-hidden">{mine ? 'You: ' : 'chomiii: '}</span>
+    {mine ? <p>{message.text}</p> : <MarkdownReply content={message.text} />}
+    <time dateTime={message.at}>{ago(message.at)}</time>
+  </article>
+}

@@ -1,0 +1,28 @@
+{
+  "name": "chomiii-computer",
+  "version": "0.2.0",
+  "private": true,
+  "description": "The half of chomiii you run yourself: the browser, files, logins and model key.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "demo": "node demo/demo.ts",
+    "typecheck": "tsc --noEmit",
+    "bench": "node bench/speed.ts",
+    "scenarios": "node scenarios/run.ts",
+    "test": "node --test --test-concurrency=2 \"test/*.test.ts\""
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "playwright-core": "1.66.1",
+    "undici": "7.30.5"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2"
+  }
+}
