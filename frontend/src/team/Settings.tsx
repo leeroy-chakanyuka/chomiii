@@ -22,7 +22,7 @@ export function Settings({ section, open, code, state, steps, me, voice, refresh
     {now === 'model' && <ModelSettings computer={state.computer} steps={steps} refresh={refresh} />}
     {now === 'connections' && <Connections computer={state.computer} steps={steps} open={open} code={code} refresh={refresh} onWhatsApp={onWhatsApp} />}
     {now === 'teammates' && <Teammates bots={state.bots} refresh={refresh} />}
-    {now === 'memories' && <MemoryPanel onClose={() => undefined} />}
+    {now === 'memories' && <MemoryPanel />}
     {now === 'account' && <Account me={me} revision={state.revision} voice={voice} />}
   </Panel>
 }

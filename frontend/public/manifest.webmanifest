@@ -1,0 +1,10 @@
+{
+  "name": "chomiii",
+  "short_name": "chomiii",
+  "description": "Teammates that get things done on your own computer.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fcfcfa",
+  "theme_color": "#176859",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

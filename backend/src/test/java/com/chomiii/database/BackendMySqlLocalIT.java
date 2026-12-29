@@ -10,7 +10,7 @@ import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 
 /**
- * Runs the same versioned migration the PostgreSQL suite proves, against the
+ * Runs the same versioned migrations the PostgreSQL suite proves, against the
  * locally installed MySQL, without Docker. Invoked explicitly with
  * {@code mvn verify -Plocal-mysql} using the disposable database supplied by
  * the environment (never creating or mutating anything itself):
@@ -38,33 +38,21 @@ class BackendMySqlLocalIT {
     }
 
     @Test
-    void flywayRecordsBaselineMigrationAsSuccessful() throws Exception {
-        Flyway.configure()
+    void appliesEveryMigration() throws Exception {
+        Flyway flyway = Flyway.configure()
                 .dataSource(CONFIG.required("CHOMIII_DB_URL"),
                         CONFIG.required("CHOMIII_DB_USER"),
                         CONFIG.password())
-                .load()
-                .migrate();
+                .load();
+        flyway.migrate();
 
+        assertThat(flyway.info().pending()).isEmpty();
         try (Connection connection = openConnection();
-             Statement statement = connection.createStatement()) {
-            try (ResultSet history = statement.executeQuery(
-                    "select version, description, success from flyway_schema_history order by installed_rank")) {
-
-                assertThat(history.next()).isTrue();
-                assertThat(history.getString("version")).isEqualTo("1");
-                assertThat(history.getString("description")).isEqualTo("establish baseline");
-                assertThat(history.getInt("success")).isEqualTo(1);
-                assertThat(history.next()).isTrue();
-                assertThat(history.getString("version")).isEqualTo("2");
-                assertThat(history.getString("description")).isEqualTo("conversations");
-                assertThat(history.getInt("success")).isEqualTo(1);
-                assertThat(history.next()).isTrue();
-                assertThat(history.getString("version")).isEqualTo("3");
-                assertThat(history.getString("description")).isEqualTo("personal memories");
-                assertThat(history.getInt("success")).isEqualTo(1);
-                assertThat(history.next()).isFalse();
-            }
+             Statement statement = connection.createStatement();
+             ResultSet failed = statement.executeQuery(
+                     "select count(*) from flyway_schema_history where success <> 1")) {
+            assertThat(failed.next()).isTrue();
+            assertThat(failed.getInt(1)).isZero();
         }
     }
 

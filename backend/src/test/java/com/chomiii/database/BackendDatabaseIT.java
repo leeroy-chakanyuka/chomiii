@@ -2,8 +2,7 @@ package com.chomiii.database;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.util.List;
-import java.util.Map;
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -34,6 +33,9 @@ class BackendDatabaseIT {
     @Autowired
     JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    Flyway flyway;
+
     @Test
     void connectsToRealPostgres() {
         Integer one = jdbcTemplate.queryForObject("select 1", Integer.class);
@@ -42,19 +44,9 @@ class BackendDatabaseIT {
     }
 
     @Test
-    void appliesFlywayBaselineMigration() {
-        List<Map<String, Object>> history =
-                jdbcTemplate.queryForList("select version, description, success from flyway_schema_history order by installed_rank");
-
-        assertThat(history).hasSize(3);
-        assertThat(history.getFirst().get("version")).isEqualTo("1");
-        assertThat(history.getFirst().get("description")).isEqualTo("establish baseline");
-        assertThat(history.getFirst().get("success")).isEqualTo(true);
-        assertThat(history.get(1).get("version")).isEqualTo("2");
-        assertThat(history.get(1).get("description")).isEqualTo("conversations");
-        assertThat(history.get(1).get("success")).isEqualTo(true);
-        assertThat(history.get(2).get("version")).isEqualTo("3");
-        assertThat(history.get(2).get("description")).isEqualTo("personal memories");
-        assertThat(history.get(2).get("success")).isEqualTo(true);
+    void appliesEveryMigration() {
+        assertThat(jdbcTemplate.queryForList("select success from flyway_schema_history", Boolean.class))
+                .isNotEmpty().containsOnly(true);
+        assertThat(flyway.info().pending()).isEmpty();
     }
 }

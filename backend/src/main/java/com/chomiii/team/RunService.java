@@ -406,7 +406,7 @@ public class RunService {
         String due = optional(args, "due_at");
         PersonalTodo todo = todos.create(owner, key, new TodoService.CreateTodo(text(args, "title"),
                 optional(args, "description"), due == null ? null : OffsetDateTime.parse(due).toInstant(),
-                optional(args, "timezone"), null, null));
+                optional(args, "timezone")));
         return Map.of("todo", todo);
     }
 

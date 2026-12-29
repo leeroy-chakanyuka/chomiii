@@ -1,14 +1,27 @@
 spring:
   datasource:
     # Production PostgreSQL. The URL is explicitly required from the
-    # environment without a default, as are the credentials.
+    # environment without a default, as are the credentials. A pasted
+    # postgresql://user:password@host/name address fills in all three.
     url: ${CHOMIII_DB_URL}
     username: ${CHOMIII_DB_USER}
     password: ${CHOMIII_DB_PASSWORD}
+    hikari:
+      # A free hosted Postgres sleeps when nobody is connected. Keeping no
+      # spare connections lets it, and waking it takes a moment.
+      minimum-idle: 0
+      maximum-pool-size: 5
+      idle-timeout: 60000
+      connection-timeout: 30000
 chomiii:
-  public-origin: ${CHOMIII_PUBLIC_ORIGIN}
+  # Render sets its own address. Anywhere else, set CHOMIII_PUBLIC_ORIGIN.
+  public-origin: ${CHOMIII_PUBLIC_ORIGIN:${RENDER_EXTERNAL_URL}}
   session:
     secure: true
-
+  accounts:
+    # The team pages can act as you, so a hosted copy always asks who is there.
+    required: true
+    signups: ${CHOMIII_SIGNUPS:code}
+    setup-code: ${CHOMIII_SETUP_CODE:}
 server:
   forward-headers-strategy: framework

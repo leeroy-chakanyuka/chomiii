@@ -1,25 +1,25 @@
 import { useEffect, useRef, useState } from 'react'
 import { addMemory, approveMemory, approveMemoryReplacing, clearMemories, listMemories, removeMemory, updateMemory, type PersonalMemory } from './memoryApi'
+import { Confirm, Field } from './team/parts'
 
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : 'Could not update saved memories.'
+const errorText = (error: unknown) => error instanceof Error ? error.message : 'That did not work.'
+
+function where(item: PersonalMemory): string {
+  if (item.status === 'suggested') return 'chomiii is not sure about this one. Is it right?'
+  if (item.status === 'superseded') return 'Old. Something newer took its place.'
+  return `${item.source === 'user_explicit' ? 'You added this' : 'From a chat'}, ${new Date(item.updatedAt).toLocaleDateString([], { day: 'numeric', month: 'long' })}`
 }
 
-export function MemoryPanel({ onClose, useMemory = true, onMemoryChange }: {
-  onClose: () => void
-  useMemory?: boolean
-  onMemoryChange?: (enabled: boolean) => void
-}) {
+/** What chomiii remembers. A section of Settings. */
+export function MemoryPanel() {
   const [items, setItems] = useState<PersonalMemory[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [working, setWorking] = useState(false)
   const [error, setError] = useState('')
   const [content, setContent] = useState('')
-  const [editing, setEditing] = useState<string | null>(null)
-  const [editText, setEditText] = useState('')
-  const [replacing, setReplacing] = useState<string | null>(null)
-  const [replacedId, setReplacedId] = useState('')
+  const [editing, setEditing] = useState<{ id: string; text: string } | null>(null)
+  const [replacing, setReplacing] = useState<{ id: string; old: string } | null>(null)
   const loadVersion = useRef(0)
 
   useEffect(() => {
@@ -42,179 +42,67 @@ export function MemoryPanel({ onClose, useMemory = true, onMemoryChange }: {
     }
   }
 
-  async function save() {
-    if (working || loading || loadError || !content.trim()) return
-    setWorking(true)
-    setError('')
-    try {
-      const saved = await addMemory(content.trim())
-      setItems(previous => [saved, ...previous])
-      setContent('')
-    } catch (reason) { setError(errorText(reason)) }
-    finally { setWorking(false) }
-  }
-
-  async function change(id: string) {
-    if (working || !editText.trim()) return
-    setWorking(true)
-    setError('')
-    try {
-      const saved = await updateMemory(id, editText.trim())
-      setItems(previous => previous.map(item => item.id === id ? saved : item))
-      setEditing(null)
-      setEditText('')
-    } catch (reason) { setError(errorText(reason)) }
-    finally { setWorking(false) }
-  }
-
-  async function approve(id: string) {
+  async function run(action: () => Promise<void>) {
     if (working) return
     setWorking(true)
     setError('')
-    try {
-      const saved = await approveMemory(id)
-      setItems(previous => previous.map(item => item.id === id ? saved : item))
-    } catch (reason) { setError(errorText(reason)) }
-    finally { setWorking(false) }
+    try { await action() } catch (reason) { setError(errorText(reason)) } finally { setWorking(false) }
   }
+  const swap = (saved: PersonalMemory) => setItems(previous => previous.map(item => item.id === saved.id ? saved : item))
+  const unknown = loading || loadError !== ''
 
-  async function replaceOlder(id: string) {
-    if (working || !replacedId) return
-    setWorking(true)
-    setError('')
-    try {
-      const saved = await approveMemoryReplacing(id, replacedId)
-      setItems(previous => previous.map(item => item.id === id ? saved
-        : item.id === replacedId ? { ...item, status: 'superseded' } : item))
-      setReplacing(null)
-      setReplacedId('')
-    } catch (reason) { setError(errorText(reason)) }
-    finally { setWorking(false) }
-  }
-
-  async function remove(id: string) {
-    if (working) return
-    setWorking(true)
-    setError('')
-    try {
-      await removeMemory(id)
-      setItems(previous => previous.filter(item => item.id !== id))
-    } catch (reason) { setError(errorText(reason)) }
-    finally { setWorking(false) }
-  }
-
-  async function clear() {
-    if (working || !window.confirm('Delete all saved memories? This cannot be undone.')) return
-    setWorking(true)
-    setError('')
-    try {
-      await clearMemories()
-      setItems([])
-    } catch (reason) { setError(errorText(reason)) }
-    finally { setWorking(false) }
-  }
-
-  return <div className="memory-backdrop">
-    <section id="memories-dialog" className="memory-dialog" role="dialog" aria-modal="true" aria-label="Saved memories">
-      <div className="memory-header">
-        <h2>Saved memories</h2>
-        <button type="button" className="text-button" onClick={onClose} aria-label="Close memories">Close</button>
-      </div>
-      <p className="memory-intro">
-        Chomi automatically learns selected useful facts from conversations. After an eligible
-        completed reply, it may send your message to your selected AI provider again to extract
-        memories, using additional model tokens and your API key.
-        Clear personal facts may become active memories; uncertain or conflicting information
-        stays here as suggestions until you approve it. You can replace an outdated active fact
-        when approving a contradictory suggestion. You can inspect, correct, reject or delete
-        what Chomi remembers. Relevant active memories may be sent to your AI provider
-        in future chats. Learning never grants permission to access apps or spend money.
-      </p>
-      {onMemoryChange && <label className="memory-use-toggle">
-        <input type="checkbox" checked={useMemory}
-          onChange={event => onMemoryChange(event.target.checked)} />
-        Use saved memories in chats
-      </label>}
-      <p className="memory-intro">
-        Memories belong to this browser session, not an account. If you lose its session cookie,
-        you may lose access to these memories. Deleting a memory here does not erase copies
-        already sent to your AI provider, or kept in other transcripts or backups. Learning is
-        probabilistic: a learned fact can be wrong — look it over. Do not save passwords
-        or payment details.
-      </p>
-      <form className="memory-form" onSubmit={event => { event.preventDefault(); void save() }}>
-        <label htmlFor="new-memory">What should Chomi remember?</label>
-        <textarea id="new-memory" maxLength={500} value={content}
-          onChange={event => setContent(event.target.value)}
-          placeholder="e.g. My usual grocery order includes oats and milk." disabled={working} />
-        <div className="memory-actions">
-          <small>{content.length}/500</small>
-          <button type="submit" className="memory-save"
-            disabled={working || loading || loadError !== '' || !content.trim()}>Save memory</button>
-        </div>
-      </form>
-      {error && <p role="alert" className="memory-error">{error}</p>}
-      {loading ? <p>Loading memories…</p> : loadError ? <>
-        <p role="alert" className="memory-error">{loadError}</p>
-        <div className="memory-actions">
-          <small>The saved list is unknown until it loads again.</small>
-          <button type="button" onClick={() => void load()}>Retry</button>
-        </div>
-      </> : <>
-        <div className="memory-header">
-          <h3>{items.length} {items.length === 1 ? 'memory' : 'memories'} (including suggestions)</h3>
-          {items.length > 0 && <button type="button" className="text-button memory-danger"
-            disabled={working} onClick={() => void clear()}>Delete all</button>}
-        </div>
-        {items.length === 0
-          ? <p className="memory-empty">Nothing saved yet.</p>
-          : <ul className="memory-list">{items.map(item => <li className="memory-item" key={item.id}>
-            {editing === item.id ? <>
-              <label className="visually-hidden" htmlFor={'edit-' + item.id}>Edit saved memory</label>
-              <textarea id={'edit-' + item.id} value={editText} maxLength={500}
-                disabled={working} onChange={event => setEditText(event.target.value)} />
-              <div className="memory-actions">
-                <button type="button" disabled={working}
-                  onClick={() => { setEditing(null); setEditText('') }}>Cancel edit</button>
-                <button type="button" className="memory-save" disabled={working || !editText.trim()}
-                  onClick={() => void change(item.id)}>Save changes</button>
-              </div>
-            </> : <>
-              <p>{item.content}</p>
-              <span className="memory-meta">
-                {item.status === 'suggested' ? 'Suggested memory — review before use' :
-                  item.status === 'superseded' ? 'Past memory — replaced' :
-                  item.source === 'user_explicit' ? 'You saved this' : 'Learned from conversation'}
-                {' · '}{Math.round(item.confidence * 100)}% confidence
-                {' · updated '}{new Date(item.updatedAt).toLocaleDateString()}
-              </span>
-              <div className="memory-actions">
-                {item.status === 'suggested' && <button type="button" className="memory-save"
-                  disabled={working} onClick={() => void approve(item.id)}>Approve</button>}
-                {item.status === 'suggested' && items.some(other => other.status === 'active') &&
-                  <button type="button" disabled={working} onClick={() => { setReplacing(item.id); setReplacedId('') }}>
-                    Replace an older memory
-                  </button>}
-                <button type="button" disabled={working}
-                  onClick={() => { setEditing(item.id); setEditText(item.content) }}>Edit</button>
-                <button type="button" disabled={working} className="memory-danger"
-                  onClick={() => void remove(item.id)}>{item.status === 'suggested' ? 'Reject' : 'Delete'}</button>
-              </div>
-              {replacing === item.id && <div className="memory-actions">
-                <label htmlFor={'replacement-' + item.id}>Memory to replace</label>
-                <select id={'replacement-' + item.id} value={replacedId} disabled={working}
-                  onChange={event => setReplacedId(event.target.value)}>
-                  <option value="">Choose an active memory</option>
-                  {items.filter(other => other.status === 'active').map(other =>
-                    <option key={other.id} value={other.id}>{other.content}</option>)}
-                </select>
-                <button type="button" disabled={working || !replacedId}
-                  onClick={() => void replaceOlder(item.id)}>Confirm replacement</button>
-                <button type="button" disabled={working} onClick={() => setReplacing(null)}>Cancel replacement</button>
-              </div>}
-            </>}
-          </li>)}</ul>}
-      </>}
-    </section>
+  return <div className="stack">
+    <p>chomiii remembers small things about you, so you do not have to say them twice. Every chat can use them. It picks some up by itself, and you can add your own.</p>
+    <form className="stack" onSubmit={event => {
+      event.preventDefault()
+      if (unknown || !content.trim()) return
+      void run(async () => { const saved = await addMemory(content.trim()); setItems(previous => [saved, ...previous]); setContent('') })
+    }}>
+      <Field label="What should chomiii remember?" hint="Do not put passwords or card numbers here.">
+        <textarea rows={2} maxLength={500} value={content} onChange={event => setContent(event.target.value)} placeholder="My usual shopping includes oats and milk." disabled={working} /></Field>
+      <button type="submit" className="primary-button" disabled={working || unknown || !content.trim()}>Remember this</button>
+    </form>
+    {error && <p role="alert" className="error">{error}</p>}
+    {loading ? <p className="quiet-note">Loading…</p> : loadError ? <>
+      <p role="alert" className="error">{loadError}</p>
+      <button type="button" className="outline-button" onClick={() => void load()}>Try again</button>
+    </> : items.length === 0 ? <p className="quiet-note">Nothing yet.</p>
+      : <ul className="rows memories">{items.map(item => <li key={item.id} data-status={item.status}>
+        {editing?.id === item.id ? <form className="stack" onSubmit={event => {
+          event.preventDefault()
+          if (editing.text.trim()) void run(async () => { swap(await updateMemory(item.id, editing.text.trim())); setEditing(null) })
+        }}>
+          <textarea autoFocus rows={2} aria-label="Change this memory" value={editing.text} maxLength={500} disabled={working} onChange={event => setEditing({ id: item.id, text: event.target.value })} />
+          <div className="row"><button type="button" className="text-button" disabled={working} onClick={() => setEditing(null)}>Cancel</button>
+            <button type="submit" className="outline-button" disabled={working || !editing.text.trim()}>Save</button></div>
+        </form> : <>
+          <p>{item.content}</p>
+          <small>{where(item)}</small>
+          <div className="row start">
+            {item.status === 'suggested' && <button type="button" className="outline-button" disabled={working} onClick={() => void run(async () => swap(await approveMemory(item.id)))}>Yes, keep it</button>}
+            {item.status === 'suggested' && items.some(other => other.status === 'active') &&
+              <button type="button" className="text-button" disabled={working} onClick={() => setReplacing({ id: item.id, old: '' })}>It replaces an older one</button>}
+            {item.status !== 'suggested' && <button type="button" className="text-button" disabled={working} aria-label={`Change “${item.content}”`} onClick={() => setEditing({ id: item.id, text: item.content })}>Change</button>}
+            <button type="button" className="text-button danger" disabled={working} aria-label={item.status === 'suggested' ? `No, forget “${item.content}”` : `Forget “${item.content}”`}
+              onClick={() => void run(async () => { await removeMemory(item.id); setItems(previous => previous.filter(other => other.id !== item.id)) })}>{item.status === 'suggested' ? 'No, forget it' : 'Forget'}</button>
+          </div>
+          {replacing?.id === item.id && <div className="stack">
+            <Field label="Which one does it replace?">
+              <select value={replacing.old} disabled={working} onChange={event => setReplacing({ id: item.id, old: event.target.value })}>
+                <option value="">Choose one</option>
+                {items.filter(other => other.status === 'active').map(other => <option key={other.id} value={other.id}>{other.content}</option>)}
+              </select></Field>
+            <div className="row"><button type="button" className="text-button" disabled={working} onClick={() => setReplacing(null)}>Cancel</button>
+              <button type="button" className="outline-button" disabled={working || !replacing.old} onClick={() => void run(async () => {
+                const saved = await approveMemoryReplacing(item.id, replacing.old)
+                setItems(previous => previous.map(other => other.id === item.id ? saved : other.id === replacing.old ? { ...other, status: 'superseded' } : other))
+                setReplacing(null)
+              })}>Replace it</button></div>
+          </div>}
+        </>}
+      </li>)}</ul>}
+    {!unknown && items.length > 0 && <Confirm label="Forget everything" question="Forget all of these? You cannot undo it." yes="Forget everything" busy={working}
+      onYes={() => void run(async () => { await clearMemories(); setItems([]) })} />}
+    <p className="quiet-note">chomiii sends the ones that help to the model you picked, so it can answer you. Forgetting one here does not take back what was already sent. chomiii can also get things wrong, so have a look now and then.</p>
   </div>
 }

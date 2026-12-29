@@ -2,7 +2,6 @@ package com.chomiii.todo;
 
 import java.time.Instant;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Objects;
@@ -13,8 +12,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class TodoService {
     public static final int MAX_LIST_RESULTS = 100;
-    public static final int MAX_CONTEXT_TODOS = 10;
-    private static final java.time.Duration CONTEXT_HORIZON = java.time.Duration.ofDays(30);
     public enum Status { OPEN, COMPLETED }
     private final TodoRepository repository;
 
@@ -22,46 +19,24 @@ public class TodoService {
         this.repository = repository;
     }
 
-    /** Owner, key and provenance must come from trusted server context, never model arguments. */
-    public record CreateTodo(String title, String description, Instant dueAt, String timezone,
-            UUID sourceConversationId, UUID sourcePlanId) { }
-    public record CreateResult(PersonalTodo todo, String outcome) { }
+    public record CreateTodo(String title, String description, Instant dueAt, String timezone) {}
 
+    /** The key comes from the server, never from a model, so repeating a call finds the first result. */
     @Transactional
     public PersonalTodo create(String owner, UUID idempotencyKey, CreateTodo request) {
-        return createWithOutcome(owner, idempotencyKey, request).todo();
-    }
-
-    @Transactional
-    public CreateResult createWithOutcome(String owner, UUID idempotencyKey, CreateTodo request) {
         Objects.requireNonNull(idempotencyKey, "idempotency key");
         CreateTodo canonical = normalize(request);
         repository.lockOwner(owner);
         var existing = repository.findByKey(owner, idempotencyKey);
-        if (existing.isPresent()) {
-            PersonalTodo todo = existing.get();
-            if (!canonical.equals(new CreateTodo(todo.title(), todo.description(), todo.dueAt(), todo.timezone(),
-                    todo.sourceConversationId(), todo.sourcePlanId()))) {
-                throw new IllegalStateException("Idempotency key already used for a different todo");
-            }
-            return new CreateResult(todo, "created");
+        if (existing.isEmpty()) return repository.create(owner, idempotencyKey, canonical);
+        PersonalTodo todo = existing.get();
+        if (!canonical.equals(new CreateTodo(todo.title(), todo.description(), todo.dueAt(), todo.timezone()))) {
+            throw new IllegalStateException("Idempotency key already used for a different todo");
         }
-        if (canonical.sourceConversationId() != null
-                && !repository.ownsConversation(owner, canonical.sourceConversationId())) {
-            throw new IllegalArgumentException("Source conversation not found");
-        }
-        if (canonical.sourcePlanId() != null
-                && !repository.ownsPlan(owner, canonical.sourcePlanId(), canonical.sourceConversationId())) {
-            throw new IllegalArgumentException("Source plan not found");
-        }
-        if (canonical.sourcePlanId() != null) {
-            var matching = repository.findMatchingOpen(owner, canonical);
-            if (matching.isPresent()) return new CreateResult(matching.get(), "already_exists");
-        }
-        return new CreateResult(repository.create(owner, idempotencyKey, canonical), "created");
+        return todo;
     }
 
-    public static CreateTodo normalize(CreateTodo request) {
+    private static CreateTodo normalize(CreateTodo request) {
         Objects.requireNonNull(request, "request");
         String title = text(request.title(), 200, true);
         String description = text(request.description(), 4000, false);
@@ -75,8 +50,7 @@ public class TodoService {
             throw new IllegalArgumentException("Due timestamp out of range");
         }
         if (due != null) due = due.truncatedTo(ChronoUnit.MICROS);
-        return new CreateTodo(title, description, due, timezone,
-                request.sourceConversationId(), request.sourcePlanId());
+        return new CreateTodo(title, description, due, timezone);
     }
 
     @Transactional(readOnly = true)
@@ -85,22 +59,6 @@ public class TodoService {
             throw new IllegalArgumentException("Invalid todo list limit");
         }
         return repository.list(owner, status, limit);
-    }
-
-    /** Returns bounded agenda context for a scheduling turn; entries are local to-dos, not bookings. */
-    @Transactional(readOnly = true)
-    public String agendaContext(String owner, Instant now) {
-        Objects.requireNonNull(now, "now");
-        List<PersonalTodo> todos = repository.upcoming(owner, now, now.plus(CONTEXT_HORIZON), MAX_CONTEXT_TODOS);
-        if (todos.isEmpty()) return "";
-        StringBuilder context = new StringBuilder("Local to-dos (not booked calendar events):\n");
-        for (PersonalTodo todo : todos) {
-            ZoneId zone = ZoneId.of(todo.timezone() == null ? "UTC" : todo.timezone());
-            context.append("- ").append(todo.title()).append(" — due ")
-                    .append(DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm z' ['VV']'").format(todo.dueAt().atZone(zone)))
-                    .append('\n');
-        }
-        return context.toString().stripTrailing();
     }
 
     @Transactional

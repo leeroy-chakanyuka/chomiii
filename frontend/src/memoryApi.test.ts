@@ -5,7 +5,7 @@ afterEach(() => { vi.unstubAllGlobals() })
 
 it('rejects malformed records instead of silently trusting server data', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => new Response('[{"content":"secret"}]')))
-  await expect(listMemories()).rejects.toThrow('Invalid memory response')
+  await expect(listMemories()).rejects.toThrow('did not answer properly')
 })
 
 it('rejects records whose status is missing or unrecognized', async () => {
@@ -15,7 +15,7 @@ it('rejects records whose status is missing or unrecognized', async () => {
       id: 'm1', content: 'I like tea', source: 'user_explicit', ...(status !== undefined ? { status } : {}),
       confidence: 0.9, createdAt: '2026-11-04T09:00:00Z', updatedAt: '2026-11-04T09:00:00Z',
     }]))))
-    await expect(listMemories()).rejects.toThrow('Invalid memory response')
+    await expect(listMemories()).rejects.toThrow('did not answer properly')
   }
 })
 
@@ -29,7 +29,7 @@ it('rejects records whose confidence is missing, non-numeric, or not a normal nu
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify([{
       ...base, ...(confidence !== undefined ? { confidence } : {}),
     }]))))
-    await expect(listMemories()).rejects.toThrow('Invalid memory response')
+    await expect(listMemories()).rejects.toThrow('did not answer properly')
   }
 })
 
@@ -37,7 +37,7 @@ it('sends only explicit user text and validates created memory', async () => {
   const fetchMock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) =>
     new Response(JSON.stringify({
       id: 'memory-id', content: 'I like tea', source: 'user_explicit', status: 'active',
-      confidence: 1, sourceConversationId: null,
+      confidence: 1,
       createdAt: '2026-11-04T09:00:00Z', updatedAt: '2026-11-04T09:00:00Z',
     }), { status: init?.method === 'POST' ? 201 : 200 }),
   )
@@ -57,5 +57,5 @@ it('rejects a create response without a trustworthy status or confidence', async
     id: 'm1', content: 'I like tea', source: 'user_explicit',
     createdAt: '2026-11-04T09:00:00Z', updatedAt: '2026-11-04T09:00:00Z',
   }), { status: 201 })))
-  await expect(addMemory('I like tea')).rejects.toThrow('Invalid memory response')
+  await expect(addMemory('I like tea')).rejects.toThrow('did not answer properly')
 })

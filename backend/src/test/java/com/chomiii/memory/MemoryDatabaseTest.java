@@ -5,7 +5,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.HashMap;
 import java.util.HexFormat;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -18,6 +22,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
 @EnabledIfEnvironmentVariable(named = "CHOMIII_DB_URL", matches = "jdbc:(postgresql|mysql):.*")
@@ -25,7 +30,7 @@ import org.springframework.test.context.ActiveProfiles;
 @ActiveProfiles("local")
 class MemoryDatabaseTest {
     @Autowired TestRestTemplate http;
-    @Autowired MemoryService memories;
+    @Autowired JdbcTemplate jdbc;
 
     @Test
     void usersCanOnlySeeCorrectOrDeleteTheirOwnExplicitMemories() {
@@ -87,47 +92,45 @@ class MemoryDatabaseTest {
     }
 
     @Test
-    void inferenceMustBeReviewedBeforeItCanEnterChatContext() throws Exception {
-        String first = session();
+    void aSuggestionCountsOnlyAfterItsOwnerApprovesIt() throws Exception {
+        String mine = session();
         String stranger = session();
-        String owner = owner(first);
-        UUID conversation = UUID.randomUUID();
-        memories.learn(owner, conversation, 0L, "I might prefer weekend groceries",
-                "inferred", 0.75);
-        var mine = request(HttpMethod.GET, "/api/memories", first, null).getBody();
-        assertThat(mine).hasSize(1);
-        assertThat(mine.get(0).path("status").asText()).isEqualTo("suggested");
-        assertThat(memories.forChat(owner, "Which groceries do I prefer?")).isEmpty();
-        String id = mine.get(0).path("id").asText();
-        assertThat(request(HttpMethod.POST, "/api/memories/" + id + "/approve",
-                stranger, null).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-        assertThat(request(HttpMethod.POST, "/api/memories/" + id + "/approve",
-                first, null).getBody().path("status").asText()).isEqualTo("active");
-        assertThat(memories.forChat(owner, "What are my groceries?"))
-                .contains("weekend groceries");
+        UUID plain = suggest(owner(mine), "I might prefer weekend groceries");
+        UUID newer = suggest(owner(mine), "I work at the Cedar bakery");
+        String older = request(HttpMethod.POST, "/api/memories", mine,
+                "{\"content\":\"I work at the Riverside library\"}").getBody().path("id").asText();
+
+        assertThat(statuses(mine)).containsOnly(Map.entry(plain.toString(), "suggested"),
+                Map.entry(newer.toString(), "suggested"), Map.entry(older, "active"));
+        assertThat(request(HttpMethod.POST, "/api/memories/" + plain + "/approve", stranger, null).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(request(HttpMethod.POST, "/api/memories/" + plain + "/approve", mine, null)
+                .getBody().path("status").asText()).isEqualTo("active");
+
+        String replacing = "{\"supersededMemoryId\":\"" + older + "\"}";
+        assertThat(request(HttpMethod.POST, "/api/memories/" + plain + "/approve-replacement", mine, replacing)
+                .getStatusCode()).as("already approved").isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(statuses(mine)).as("nothing half done").containsEntry(older, "active");
+        assertThat(request(HttpMethod.POST, "/api/memories/" + newer + "/approve-replacement", mine, replacing)
+                .getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(statuses(mine)).containsOnly(Map.entry(plain.toString(), "active"),
+                Map.entry(newer.toString(), "active"), Map.entry(older, "superseded"));
     }
 
-    @Test
-    void deletingOrClearingPreventsEarlierLearningFromRestoringMemories() throws Exception {
-        String cookie = session();
-        String owner = owner(cookie);
-        String content = "My usual groceries are milk and oats";
-        String id = request(HttpMethod.POST, "/api/memories", cookie,
-                "{\"content\":\"" + content + "\"}").getBody().path("id").asText();
-        long beforeDelete = memories.revision(owner);
+    private Map<String, String> statuses(String cookie) {
+        Map<String, String> found = new HashMap<>();
+        request(HttpMethod.GET, "/api/memories", cookie, null).getBody()
+                .forEach(item -> found.put(item.path("id").asText(), item.path("status").asText()));
+        return found;
+    }
 
-        assertThat(request(HttpMethod.DELETE, "/api/memories/" + id, cookie, null).getStatusCode())
-                .isEqualTo(HttpStatus.NO_CONTENT);
-        memories.learn(owner, UUID.randomUUID(), beforeDelete, content, "conversation_fact", 0.95);
-        assertThat(request(HttpMethod.GET, "/api/memories", cookie, null).getBody()).hasSize(0);
-
-        long afterDelete = memories.revision(owner);
-        memories.learn(owner, UUID.randomUUID(), afterDelete, content, "conversation_fact", 0.95);
-        assertThat(request(HttpMethod.GET, "/api/memories", cookie, null).getBody()).hasSize(1);
-        assertThat(request(HttpMethod.DELETE, "/api/memories", cookie, null).getStatusCode())
-                .isEqualTo(HttpStatus.NO_CONTENT);
-        memories.learn(owner, UUID.randomUUID(), afterDelete, content, "conversation_fact", 0.95);
-        assertThat(request(HttpMethod.GET, "/api/memories", cookie, null).getBody()).hasSize(0);
+    /** Nothing makes suggestions any more, but the old chat may have left some. */
+    private UUID suggest(String owner, String content) {
+        UUID id = UUID.randomUUID();
+        Timestamp now = Timestamp.from(Instant.now());
+        jdbc.update("insert into personal_memories (id, owner_hash, content, source, status, confidence, created_at, "
+                + "updated_at) values (?, ?, ?, 'inferred', 'suggested', 0.75, ?, ?)", id.toString(), owner, content, now, now);
+        return id;
     }
 
     private String owner(String cookie) throws Exception {
