@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { test } from 'node:test'
-import { Model, type Message } from '../src/model.ts'
+import { Model, PRESETS, type Message } from '../src/model.ts'
 import { openOffice } from './office.ts'
 
 const said = (messages: Message[]) => messages.map(message => message.content ?? '').join('\n')
@@ -59,4 +59,29 @@ test('the backup model steps in when the first one has no credit', async () => {
     assert.equal(seen[1]!.messages[1]!.reasoning_content, undefined)
     await assert.rejects(new Model(settings('first')).next(messages, [], new AbortController().signal), /no credit/)
   } finally { server.close() }
+})
+
+test('a turn that was written without thinking does not stop a model that thinks', async () => {
+  const bodies: { thinking: { type: string }; messages: Message[] }[] = []
+  const server = createServer(async (request, response) => {
+    let raw = ''
+    for await (const chunk of request) raw += chunk
+    bodies.push(JSON.parse(raw) as typeof bodies[number])
+    response.writeHead(200, { 'content-type': 'text/event-stream' }).end('data: {"choices":[{"delta":{"content":"Ready."}}]}\n\ndata: [DONE]\n\n')
+  })
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  // A provider goes by its address.
+  const baseUrl = `http://127.0.0.1:${(server.address() as { port: number }).port}`
+  PRESETS.pretend = { ...PRESETS.deepseek!, baseUrl }
+  try {
+    const model = new Model({ provider: 'custom', apiKey: 'x', baseUrl, model: 'm' })
+    const call = (id: string) => [{ id, type: 'function' as const, function: { name: 'look', arguments: '{}' } }]
+    const messages: Message[] = [{ role: 'user', content: 'Go.' }, { role: 'assistant', content: '', tool_calls: call('a'), reasoning_content: 'Hm.' } as Message, { role: 'tool', tool_call_id: 'a', content: 'x' },
+      { role: 'assistant', content: '', tool_calls: call('b') }, { role: 'tool', tool_call_id: 'b', content: 'y' }]
+    await model.next(messages, [], new AbortController().signal)
+    await model.next(messages, [], new AbortController().signal, undefined, undefined, true)
+    assert.deepEqual(bodies.map(body => body.thinking.type), ['enabled', 'disabled'])
+    // DeepSeek refuses the whole conversation when one of its own messages comes back without this.
+    assert.deepEqual(bodies[0]!.messages.filter(message => message.role === 'assistant').map(message => (message as { reasoning_content?: string }).reasoning_content), ['Hm.', ''])
+  } finally { delete PRESETS.pretend; server.close() }
 })

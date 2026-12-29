@@ -1,148 +1,66 @@
 # Testing
 
-Chomiii is built test-first. Write a test for observable behavior, confirm its
-failure, implement, then rerun focused and relevant checks. All M1
-verification is local. [verification.md](verification.md) records results;
-the commands here describe how to reproduce them.
+chomiii is built test-first. Write a test for what a person or another program can see, watch it fail for the right
+reason, then make it pass. [verification.md](verification.md) records what was really run.
 
 ```mermaid
-flowchart TD
-    T["Write a failing test<br/>for the intended behavior"] --> R1["Run it; confirm it fails<br/>for the intended reason"]
-    R1 --> I["Implement the smallest<br/>correct change"]
-    I --> R2["Rerun the focused test"]
-    R2 --> RR["Refactor"]
-    RR --> R3["Rerun focused tests +<br/>nearest relevant suites"]
-    R3 --> E["Record what was actually run<br/>in verification.md"]
+flowchart LR
+    T["Write a failing test"] --> I["Smallest correct change"] --> R["Run it, and the tests around it"] --> E["Write down what you ran"]
 ```
 
 ## Backend (`cd backend`)
 
-Uses the Maven Wrapper (`mvnw.cmd` on Windows) so no local Maven install is needed.
+The Maven Wrapper is included: `mvnw.cmd` on Windows, `./mvnw` elsewhere.
 
-Run PostgreSQL API tests against a disposable PostgreSQL database without
-Docker. Set `CHOMIII_DB_URL`, `CHOMIII_DB_USER`, and `CHOMIII_DB_PASSWORD`,
-then run:
+| Command | What it proves | Needs |
+| --- | --- | --- |
+| `./mvnw test` | Everything that works without a database. The database tests are skipped | Java 21 |
+| `./mvnw test` with `CHOMIII_DB_URL`, `CHOMIII_DB_USER` and `CHOMIII_DB_PASSWORD` set | The same, plus the API, ownership, sessions and jobs on a real PostgreSQL or MySQL | An empty database you can throw away |
+| `./mvnw -Plocal-mysql verify` | The same, plus connecting to MySQL and running every migration there | A throwaway MySQL in the same three variables |
+| `./mvnw verify` | Every migration on PostgreSQL 16 in a container | Docker |
 
-```powershell
-.\mvnw.cmd '-Dtest=ChatStreamDatabaseTest,ConversationDatabaseTest,ConversationRestartDatabaseTest,ConversationHostedSecurityTest,ConversationRateLimitTest' test
-```
+`HostedSecurityTest` and `RateLimitTest` run on PostgreSQL only, because the hosted version does.
 
-The live Gemini adapter test is opt-in. Set `GEMINI_API_KEY` to an authorized
-test key and `CHOMIII_RUN_GEMINI_SMOKE=true`, then run
-`.\mvnw.cmd -Dtest=GeminiLiveTest test`. It makes one provider request.
-The normal unit suite skips the live test.
-
-To verify the Windows launcher against an isolated local database, run
-`npm ci` in `tools/launcher`, then `node smoke.mjs` from that directory. The
-test starts two app instances sequentially and reopens a test conversation
-after restart. It never touches your normal Chomiii database.
-
-| Command | Runs | Proves | Needs |
-| --- | --- | --- | --- |
-| `.\mvnw.cmd test` | Unit + MVC-slice tests (Surefire; `*IT` classes excluded) | Behavior of services, controllers via MockMvc, the error contract, config — **no database required** | JDK 21 only |
-| `.\mvnw.cmd -Plocal-mysql verify` | Unit/MVC tests **plus** the Failsafe `*LocalIT` suite against the **real local MySQL** (`BackendMySqlLocalIT`) | Real MySQL connectivity, that Flyway migrations apply on MySQL, JaCoCo report (`target/site/jacoco/`) | Local MySQL reachable via `CHOMIII_DB_URL` / `CHOMIII_DB_USER` / `CHOMIII_DB_PASSWORD` (an isolated test database, purely from env vars or `-DCHOMIII_DB_*` system properties). **No Docker** |
-| `./mvnw verify` (no profile) | Unit/MVC tests **plus** PostgreSQL Testcontainers integration tests (Failsafe runs `*IT` classes other than `*LocalIT`, e.g. `BackendDatabaseIT` on `postgres:16-alpine`) | Real PostgreSQL 16 connectivity and that Flyway migrations actually apply | **Docker — this is the CI-shaped check, not the local one** |
-| `.\mvnw.cmd spring-boot:run` | (_runs the app_ — local profile, MySQL by default) | Manual verification; check `Invoke-RestMethod http://localhost:8080/api/health` | Local MySQL via env vars |
-
-Notable tests as of M0:
-
-- `health/*` — `GET /api/health` contract (`{status:"UP", service:"chomiii"}`); written red (404) before the endpoint existed, then green.
-- `error/*` — RFC 7807 problem-detail conventions for validation, built-in MVC errors, and the catch-all 500.
-- `database/BackendDatabaseIT` — the PostgreSQL Testcontainers class (the default `verify` path, Docker).
-- `database/BackendMySqlLocalIT` + `LocalDatabaseEnvironment` — the real-MySQL local path (profile `local-mysql`, no Docker); the pom defaults exclude `*LocalIT` so plain `verify` stays Docker-only.
-- `ApplicationConfigTest`, `DatabaseEngineModulesTest` — prove the profile-file setup (local default, `localhost` MySQL default URL) and that both engine dialect modules are on the classpath so the same migrations can run on either engine.
-- Both database paths test the **same migration set** — migrations must stay vendor-compatible (or ship vendor-specific SQL via Flyway variant locations), which is why neither engine's suite is optional evidence.
+**Migrations.** The same files run on both databases, so one that changes data is tested on both.
+`RemoveOldChatMigrationDatabaseTest` shows how to test one on a database that already has rows: it makes a schema of its
+own, stops one version early, adds the old rows, migrates, and looks at what is left.
 
 ## Frontend (`cd frontend`)
 
-Run `npm ci` first. These commands use the scripts in
-[package.json](../frontend/package.json):
+Run `npm ci` first.
 
-| Command | Runs | Proves |
-| --- | --- | --- |
-| `npm run test` | Vitest + React Testing Library | Health, provider setup, incremental SSE parsing, submission, stop, error, key removal, and conversation switching. |
-| `npm run lint` | ESLint (strict, typescript-eslint) | Code hygiene rules apply to all sources |
-| `npm run typecheck` | `tsc --noEmit` on both tsconfigs | Strict type soundness across app and Node configs |
-| `npm run build` | typecheck + `vite build` | Production bundle builds (`dist/`) |
-| `npm run test:browser` | Playwright, Chromium | Fixture-backed two-turn chat, reload, key removal, mobile layout, and the M0 shell checks. The fixture does not prove Gemini works. |
-| `npm run test:browser:integration` | Playwright, Chromium | A running backend health check. With `CHOMIII_RUN_LIVE_CHAT=true` and an authorized `GEMINI_API_KEY`, also runs the real PostgreSQL and Gemini two-turn browser journey. |
+| Command | What it proves |
+| --- | --- |
+| `npm run lint`, `npm run typecheck`, `npm run build` | The code is clean, typed, and builds |
+| `npm run test` | The pages, one by one, with a pretend server |
+| `npm run test:browser` | What a person sees in Chromium when the server is away, and that the page opens by itself once it is back |
+| `npm run test:browser:integration` | The whole app: a real backend, a real computer half, and a pretend world with a scripted model. No keys, no cost |
 
-The standalone browser suite uses ports `5173` and `5174`. The integration
-suite uses `5175`; set `CHOMIII_PUBLIC_ORIGIN=http://127.0.0.1:5175` on the
-running backend. The local Gemini key is an environment value, never a test
-fixture or command-line argument.
+The last one needs `npm ci` in `computer/`, and a running backend that was started with
+`CHOMIII_PUBLIC_ORIGIN=http://127.0.0.1:5175`. Set `BACKEND_URL` if it is not on port 8080.
 
-## Docker smoke checks
+## Computer (`cd computer`)
 
-With Docker installed, set `CHOMIII_DB_PASSWORD` in the shell and run
-`docker compose config`, `docker compose up --build -d`,
-`docker compose ps`, and `docker compose logs --tail=100`. Check the UI at
-`http://localhost:5173`, send a real message with your own key, and restart
-the stack without removing its named PostgreSQL volume. These commands were
-not runnable on the M1 verification machine because Docker is unavailable.
+`npm run typecheck` and `npm test`. The 300 everyday situations use a real model and cost money: see
+[the computer](computer.md) and [the scenarios](scenarios.md).
 
-## Order of operations for a change
+## Launcher
 
-1. Write/extend a failing test for the intended observable behavior; confirm it fails for the intended reason.
-2. Implement; rerun the focused test, then the nearest relevant regression suites (backend table or frontend table above).
-3. Persistence changes warrant local PostgreSQL API tests and
-   `.\mvnw.cmd -Plocal-mysql verify` against disposable MySQL. Neither
-   engine alone proves both database paths.
-4. Record in [verification.md](verification.md) exactly what was run and the outcome; never invent results.
+`npm ci` in `tools/launcher`, `frontend` and, if you want the computer half too, `computer`. Then
+`node tools/launcher/smoke.mjs` starts the whole app with a throwaway database, makes a teammate and a memory, closes it
+the way closing the window does, checks that nothing is left running, starts it again, and checks that both are still there.
+Then it starts chomiii for other devices, and signs in from this computer's address on the network. It never touches your own
+chomiii. PostgreSQL refuses to run as root, so use an ordinary user.
 
-## Dependency audits
-
-Frontend: `npm audit --audit-level=high` is the accepted severity gate. As of 2026-11-03 the **high-severity threshold passes**, while **12 moderate findings remain** in the `minimatch` dependency chain — recorded and consciously accepted at "moderate"; revisit when lockfiles change. Backend: the [CI workflow](../.github/workflows/ci.yml) invokes OWASP dependency-check (`-DfailBuildOnCVSS=7`, no NVD API key configured yet), but it is not configured as a `pom.xml` plugin and **has never actually executed yet** — see [verification.md](verification.md).
-
-
-## M1.5 general-purpose identity and context tests (PR #2)
-
-From `backend/`, run `./mvnw -Dtest=AgentInstructionsTest,ChatIdentityTest,ContextWindowTest test`
-(or `.\\mvnw.cmd` on Windows). Assert that a compact `SYSTEM.md` is
-packaged, rejected when missing/empty/overlong, and supplied separately from
-the actual user message. `ContextWindowTest` covers the current bounded
-role-tagged conversation selection. No skill router should be in the request
-path. This is not a memory or tool implementation.
-
-Then run `./mvnw test` and the frontend lint/typecheck/Vitest/build/Playwright
-checks, including `PostStreamRefresh.test.tsx` for concurrent independent
-post-stream refreshes. Do not claim these checks passed without actual output.
-
-## M2 PR #3 memory tests
-
-Backend focused (no live model):
+## Docker
 
 ```bash
-cd backend
-./mvnw -Dtest=MemorySelectorTest,MemoryServiceTest,MemoryContextIntegrationTest,ChatIdentityTest test
+docker compose config && docker compose up --build -d && docker compose ps
 ```
 
-With an authorized disposable PostgreSQL or MySQL DB set in `CHOMIII_DB_URL`,
-run `./mvnw -Dtest=MemoryDatabaseTest,ChatStreamDatabaseTest test` to exercise
-real API and user isolation, plus the normal `./mvnw verify` integration suite.
+Open `http://localhost:5173`. Nobody has run this yet: see [verification.md](verification.md).
 
-Frontend, in `frontend/`: `npm ci && npm run lint && npm run typecheck && npm test && npm run build`.
-Review `MemoryPanel.test.tsx` and `memoryApi.test.ts` for CRUD and failure states.
-Manually test a newly saved "usual groceries" memory across two conversations,
-correction/deletion, disabled memory recall, a second session, and a live
-Gemini model's use of the selected fact.
+## Dependency checks
 
-The results of executed PR tests are recorded in [verification](verification.md).
-
-## Additional M2 automatic-learning checks
-
-- Unit: `MemoryCandidateParserTest`, `MemoryLearningServiceTest`, and
-  `MemoryServiceTest` should cover evidence matching, sensitive content,
-  confidence/status, revisions and queued post-response work.
-- Browser: `MemoryLearningDefault.test.ts` and
-  `MemoryLearningReview.test.tsx` verify that no learning checkbox/header is
-  needed, that ambiguous inferences are reviewable, and that memory recall can
-  still be disabled independently.
-- Manual: without configuring a learning setting, say a stable preference,
-  allow the automatic second model request to finish, reopen Memories, and
-  confirm provenance and active status. Test an ambiguous inferred preference
-  and confirm it requires approval. Test delete/clear while extraction is in
-  flight. Verify the UI discloses additional provider usage.
-- Measure **additional Gemini tokens and charges** separately from visible
-  response time; record false-positive and missed-memory rates from representative
-  everyday scenarios. See [verification](verification.md) for completed checks.
+`npm audit --audit-level=high` in `frontend/` and `computer/`. CI also runs the OWASP check on the backend, and fails on a
+score of 7 or higher.

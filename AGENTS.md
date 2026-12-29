@@ -17,7 +17,7 @@ Every future Chomiii milestone, feature, bug-fix plan, implementation task, or O
 3. **For whom** are we building? Name the intended everyday user, their circumstances, and relevant limits; do not assume technical knowledge.
 4. **What constitutes success?** Give observable acceptance criteria, failure cases, and checks. Never invent results.
 
-Use [the prompt-brief standard](docs/prompt-brief-standard.md) to make this repeatable. Link the [product vision](docs/product-vision.md) and, **when the change crosses component boundaries**, include the relevant [target architecture](docs/agent-architecture-plan.md). Draw on [lessons from other agents](docs/agent-landscape.md) when they help justify a design, not as boilerplate. The [context strategy](docs/context.md) is **not a mandatory section** in every prompt; bring it in only for work involving conversation context, retrieval, memory, or related latency/privacy concerns.
+Use [the prompt-brief standard](docs/prompt-brief-standard.md) to make this repeatable. Link the [product vision](docs/product-vision.md) and, **when the change crosses component boundaries**, include the relevant part of the [architecture](docs/architecture.md). Draw on [other projects](docs/references.md) when they help justify a design, not as boilerplate.
 
 Keep the four questions concise for small tasks. Do not expand a trivial fix into a lengthy essay; do not substitute user-value language for concrete technical specifications or tests.
 
@@ -35,5 +35,5 @@ Keep the four questions concise for small tasks. Do not expand a trivial fix int
 ## Documentation and repository management
 
 - Keep the README, roadmap, decisions, and verification evidence accurate. Distinguish implemented behavior from plans; never invent test results.
-- Use Mermaid flowcharts in Markdown where they clarify the architecture or workflows. Pstack workflows are planned for M1.
+- Use Mermaid flowcharts in Markdown where they clarify the architecture or workflows.
 - Use meaningful commits, run required checks before merging, and do not rewrite public history without authorization.

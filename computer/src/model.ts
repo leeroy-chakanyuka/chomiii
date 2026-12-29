@@ -14,8 +14,11 @@ export interface Message {
 }
 export interface ToolSpec { type: 'function'; function: { name: string; description: string; parameters: object } }
 
-/** `quick` is for answers that need no deep thought. `search` is the provider's own web search, on the same key. */
-interface Preset { name: string; baseUrl: string; keyUrl: string; options?: object; quick?: object; search?: string }
+/**
+ * `quick` is for answers that need no deep thought. `thought` is where the provider keeps what a model thought: each of its
+ * own messages has to come back with one, even an empty one. `search` is the provider's own web search, on the same key.
+ */
+interface Preset { name: string; baseUrl: string; keyUrl: string; options?: object; quick?: object; thought?: string; search?: string }
 /** Base addresses only. The model names come live from each provider's own list. */
 export const PRESETS: Record<string, Preset> = {
   gemini: { name: 'Google Gemini', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', keyUrl: 'https://aistudio.google.com/apikey' },
@@ -25,7 +28,7 @@ export const PRESETS: Record<string, Preset> = {
   openrouter: { name: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1', keyUrl: 'https://openrouter.ai/keys' },
   groq: { name: 'Groq', baseUrl: 'https://api.groq.com/openai/v1', keyUrl: 'https://console.groq.com/keys' },
   deepseek: { name: 'DeepSeek', baseUrl: 'https://api.deepseek.com/v1', keyUrl: 'https://platform.deepseek.com/api_keys', 
-    options: { thinking: { type: 'enabled' } }, quick: { thinking: { type: 'disabled' } }, search: 'https://api.deepseek.com/v1/tools/search' },
+    options: { thinking: { type: 'enabled' } }, quick: { thinking: { type: 'disabled' } }, thought: 'reasoning_content', search: 'https://api.deepseek.com/v1/tools/search' },
   ollama: { name: 'Ollama (on this computer, free)', baseUrl: 'http://127.0.0.1:11434/v1', keyUrl: '' },
 }
 
@@ -77,7 +80,9 @@ export class Model {
 
   private async answer(messages: Message[], tools: ToolSpec[], signal: AbortSignal, model: string, speak?: (words: string) => void, quick = false): Promise<Message> {
     const options = { ...(env.modelOptions ?? this.preset?.options), ...(quick ? this.preset?.quick : {}) }
-    const body = JSON.stringify({ model, messages, ...(tools.length ? { tools, tool_choice: 'auto' } : {}), stream: true, ...options })
+    const thought = this.preset?.thought
+    const told = thought ? messages.map(message => message.role === 'assistant' ? { [thought]: '', ...message } : message) : messages
+    const body = JSON.stringify({ model, messages: told, ...(tools.length ? { tools, tool_choice: 'auto' } : {}), stream: true, ...options })
     for (let attempt = 0; ; attempt++) {
       let response: Response
       const quiet = new AbortController()

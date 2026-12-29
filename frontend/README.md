@@ -1,26 +1,21 @@
-# Chomiii frontend
+# chomiii web app
 
-The React and TypeScript app configures a user-supplied Gemini key and reads
-streamed responses from the Spring Boot API. By default, it keeps the key in
-React memory and clears it on reload. With **Remember this key on this device**,
-it encrypts the key using Web Crypto and stores ciphertext and a non-extractable
-key in IndexedDB. Scripts running on the same origin can still use that key,
-and anyone who can use the browser profile can start a chat. **Remove key**
-deletes the saved record. Browser-session cookies are
-HttpOnly and issued by the backend; they keep the conversation list available
-after a reload in the same browser.
+The React and TypeScript page you open on your phone or laptop. It talks to the Java server in `../backend` through
+`/api`, and listens to a stream of live events, so answers and steps appear as they happen. It holds no model key.
 
-Run `npm ci` followed by `npm run dev`, then open <http://localhost:5173>.
-Vite proxies `/api` to `BACKEND_URL`, which defaults to
-`http://localhost:8080`. Start the backend and database separately or use
-the root [Compose setup](../README.md#run-the-stack-with-docker).
+```bash
+npm ci
+npm run dev
+```
 
-Run local checks with `npm run lint`, `npm run build`, `npm run test`, and
-`npm run test:browser`. For real backend checks, start the API with
-`CHOMIII_PUBLIC_ORIGIN=http://127.0.0.1:5175`, then run
-`npm run test:browser:integration`. The live Gemini browser test is opt-in
-with `CHOMIII_RUN_LIVE_CHAT=true` and `GEMINI_API_KEY`.
+Open <http://localhost:5173>. The page sends `/api` to `BACKEND_URL`, which is `http://localhost:8080` unless you set it. The
+[main README](../README.md) says how to start the server.
 
-The app sends the API key only in the `X-Gemini-Api-Key` request header.
-It uses `fetch()` to read the POST SSE stream. Model text renders as Markdown;
-raw HTML and external images are not rendered. See the [API contract](../docs/api.md).
+| Command | What it does |
+| --- | --- |
+| `npm run lint`, `npm run typecheck`, `npm run test`, `npm run build` | The quick checks |
+| `npm run test:browser` | The page in a real browser, without a server |
+| `npm run test:browser:integration` | The whole app. [Testing](../docs/testing.md) says what must be running |
+
+Answers are shown as Markdown. Raw HTML and pictures from other sites are not shown. The calls are in the
+[API reference](../docs/api.md).

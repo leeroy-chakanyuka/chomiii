@@ -9,6 +9,8 @@
 backend/target/
 frontend/node_modules/
 tools/launcher/node_modules/
+computer/node_modules/
+computer/scenario-results/
 frontend/dist/
 frontend/coverage/
 frontend/playwright-report/
@@ -23,6 +25,3 @@ Thumbs.db
 
 # Logs
 *.log
-
-# Local implementation checkpoint
-docs/memory-architecture-tracker.md

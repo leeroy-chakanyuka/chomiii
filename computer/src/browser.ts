@@ -6,7 +6,7 @@ import { blockedHost, blockedUrl, site } from './policy.ts'
 import { readHits, type Hit } from './search.ts'
 import { tillStep } from './till.ts'
 import { within } from './time.ts'
-import { basketButton, covered, openBasketButton, basketIsOpen, productFacts, readProducts, searchBox, type Product } from './shops.ts'
+import { basketButton, covered, foodLabels, openBasketButton, basketIsOpen, productFacts, readProducts, searchBox, type Product } from './shops.ts'
 import type { Env, Store } from './config.ts'
 
 const VIEW = { width: 1280, height: 800 }
@@ -63,6 +63,9 @@ export class Browsers {
 
   /** Finds the browser ahead of time, so the first job does not have to wait for that. */
   async ready(): Promise<void> { await this.version(this.choices()[0]!).catch(() => {}) }
+
+  /** Opens the browser ahead of a job. A window that jumps up while somebody types would be in the way. */
+  async warm(): Promise<void> { if (!this.env.showBrowser) await this.shared().catch(() => {}) }
 
   private async shared(): Promise<Session> {
     const opening = this.opening ??= this.open().catch((error: unknown) => { this.opening = undefined; throw error })
@@ -312,7 +315,11 @@ export class Browsers {
     const did = await this.write(tab, ref, { act: 'click' })
     // Shops draw their own round buttons and hide the real ones, which then cannot be clicked the usual way.
     if (did && 'role' in did && /^(radio|checkbox)$/.test(did.role)) await button.click({ timeout: 1_500 }).catch(() => button.evaluate(node => (node as HTMLElement).click()))
-    else await button.click({ timeout: 10_000 })
+    else await button.click({ timeout: 4_000 }).catch(async (error: unknown) => {
+      const over = await within((await this.session(tab)).page.evaluate(covered), 1_000).catch(() => '')
+      if (over) throw new Error(`Something lies over the page and comes first: "${over}"`)
+      await button.click({ timeout: 6_000 }).catch(() => { throw error })
+    })
     const seen = await this.look(tab)
     // A plain link is only a way to a page, and going straight there is quicker.
     const trail = (await this.session(tab)).trails.get(tab.run ?? '')
@@ -437,6 +444,8 @@ export class Browsers {
         const says = await page.evaluate(() => `${document.title}\n${document.body?.innerText.slice(0, 20_000) ?? ''}`).catch(() => '')
         const wall = turnedAway(status, says.split('\n')[0]!, says)
         if (wall) throw new Error(`${site(address)} ${wall}`)
+        // A search that breaks often says "0 results" as well.
+        if (BROKEN.test(says)) throw new Error(`${site(address)} says that something went wrong on its side. Its search may work again later.`)
         if (NOTHING.test(says)) return []
         throw new Error(`${site(address)} showed no products I could read.`)
       }
@@ -450,6 +459,11 @@ export class Browsers {
     await this.reach(page, address)
     await settle(page, 4_000)
     return page.evaluate(readHits)
+  }
+
+  /** What the food labels of these products say, read from the page the tab is on. */
+  async labels(tab: Tab, products: Product[]): Promise<(number | null)[]> {
+    return (await this.aside(tab)).evaluate(foodLabels, products.map(product => product.address)).catch(() => products.map(() => null))
   }
 
   /** How a shop's home page says it can be searched, as an address with {words} in it. */
@@ -726,6 +740,7 @@ function turnedAway(status: number, title: string, text: string): string | null 
     || (text.length < 6_000 && /unusual traffic|verify (that )?you are (a )?human|captcha|press (and|&) hold|enable javascript and cookies/i.test(text))) return 'wants to check that we are human, so it could not be read here.'
   return status >= 400 && status !== 404 ? `turned us away (error ${status}).` : null
 }
+const BROKEN = /(something|this) went wrong|an error (has )?occurred|technical (difficult|problem|error)|temporarily unavailable|try again later/i
 const NOTHING = /\b(0|no|zero) (search )?(results|products|items|matches)\b|nothing (was )?(found|matched)|(did not|didn.t|could not|couldn.t) (match|find)|no .{0,60}(was|were) found/i
 
 /** Values of password, card and code boxes anywhere on the page, so they can be blanked out. */

@@ -1,0 +1,17 @@
+# The free hosted half on Render. The database lives elsewhere (Neon has a free one),
+# because Render's own free Postgres is deleted after 30 days. Steps: docs/hosting.md
+services:
+  - type: web
+    name: chomiii
+    runtime: docker
+    plan: free
+    # One copy only: it keeps who is connected in memory.
+    numInstances: 1
+    healthCheckPath: /api/health
+    envVars:
+      # Paste the whole address your database gives you: postgresql://user:password@host/name
+      - key: CHOMIII_DB_URL
+        sync: false
+      # Needed once, to create your account. Render makes it up; read it under Environment.
+      - key: CHOMIII_SETUP_CODE
+        generateValue: true

@@ -1,8 +1,8 @@
-# Prompt brief standard — Chomiii product-first engineering
+# Prompt brief standard: Chomiii product-first engineering
 
 **Decision (2026-11-04):** Every implementation prompt written for Chomiii, whether issued to OpenCode, another coding agent, or a developer, must make the product purpose visible. This repository rule also serves as a durable reference across future chat sessions.
 
-Chomiii is a **general-purpose personal assistant for ordinary people**. The word *agent* refers to useful, consented action and continuing context—not an obligation to optimize for programming.
+Chomiii is a **general-purpose personal assistant for ordinary people**. The word *agent* refers to useful, consented action and continuing context, not an obligation to optimize for programming.
 
 ## Four questions that every prompt answers
 
@@ -18,10 +18,9 @@ Treat these as **required ideas, not an imposed giant format**. For a one-line b
 ## Other reference material: include when applicable
 
 - **[Product vision](product-vision.md)** is the product north star for every substantial task.
-- **[Agent architecture](agent-architecture-plan.md)** is relevant when changing backend/frontend boundaries, providers, memory, tools, approvals, and durable work. Explain where new logic belongs and what must remain separate.
-- **[Lessons from other agents](agent-landscape.md)** provide optional comparative reasoning: identify the precise pattern to borrow, the trade-off, and what *not* to import. Never cargo-cult an agent framework.
-- **[Context strategy](context.md)** is **not required in every prompt**. Use it when the implementation deals with conversation history, user memory, retrieval, prompt assembly, state, provenance, privacy, or request latency.
-- **[Roadmap](roadmap.md)** determines what belongs to M1.5, M2, M2.5, M3, and later—not what happens to be technically interesting.
+- **[Architecture](architecture.md)** is relevant when changing the boundaries between the web app, the backend and the computer half, or memory, tools, approvals and durable work. Explain where new logic belongs and what must remain separate.
+- **[References](references.md)** list other agents to compare with. Name the exact pattern to borrow, the trade-off, and what *not* to import.
+- **[Roadmap](roadmap.md)** decides what belongs to which milestone, not what happens to be technically interesting.
 
 ## Ready-to-use implementation prompt skeleton
 
@@ -37,7 +36,7 @@ Treat these as **required ideas, not an imposed giant format**. For a one-line b
 
 For non-code design prompts, replace implementation details with an evidence-based design exercise and explicit decision criteria. Do not make the output look more implemented than it is.
 
-## Example — M2 personal memory
+## Example: M2 personal memory
 
 **What:** The assistant can remember, retrieve, correct, and truly delete a user's approved commitments and preferences across separate conversations.
 
@@ -47,9 +46,9 @@ For non-code design prompts, replace implementation details with an evidence-bas
 
 **Success:** The user can save and inspect a preference, get it back accurately in another session, correct it, and have it no longer return after deletion. Another user's memories never appear; unconfirmed guesses are never upgraded to facts; absence of a memory prompts a clarification instead of invention. Memory retrieval fits a bounded time/context budget and failures degrade safely.
 
-**Architecture relevance:** Owner-scoped memory store and consent/provenance service distinct from transcript storage and system instructions. Evaluate Agent Beacon rather than assuming a coding-agent telemetry layer fits consumer memory. **No automatic orders or sending messages yet**; those are M3/M4 capabilities.
+**Architecture relevance:** Owner-scoped memory store and consent/provenance service distinct from transcript storage and system instructions.
 
-## Example — M3/M4 coordinated everyday actions
+## Example: M3/M4 coordinated everyday actions
 
 **What:** Handle one user's compound instruction to update commitments, prepare/send appropriate messages and assemble a usual grocery basket.
 
@@ -59,7 +58,7 @@ For non-code design prompts, replace implementation details with an evidence-bas
 
 **Success:** Resolve recipients and dates from confirmed or authorized context; identify which instructions can safely be prepared versus executed; propose messages and the usual basket; ask only for missing details; obtain explicit scoped approvals before sending or purchasing; never fabricate availability, price, cart contents, order status or memory; prevent duplicate sends/orders on retries; report each subtask's actual state. An unavailable integration or stock item is reported, not silently substituted.
 
-**Architecture relevance:** A bounded agent loop orchestrates typed email, calendar and grocery integrations through server-side permissions, approvals, idempotency and auditable results. This is a **target scenario**, not something already implemented in M1.5.
+**Architecture relevance:** A bounded agent loop orchestrates typed email, calendar and grocery integrations through server-side permissions, approvals, idempotency and auditable results. [The computer](computer.md) says how much of this works today.
 
 ## Review checklist
 

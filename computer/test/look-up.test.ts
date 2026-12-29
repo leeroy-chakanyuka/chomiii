@@ -41,6 +41,16 @@ describe('looking something up', { timeout: 60_000 }, () => {
     assert.equal(office.asks.length, 0, 'looking needs no permission')
   }))
 
+  test('a shop whose search is broken does not count as a shop that has nothing', () => inOffice(async (office, at) => {
+    office.world.sites = { 'pretend-broken': path => path.startsWith('/find') ? '<h1>0 results for sandwich</h1><p>Something went wrong</p><button>Retry</button>' : '<form action="/find"><input type=search name=q></form>' }
+    const look = { shops: [at('pretend-broken')], items: ['sandwich'] }
+    office.world.think = script({ do: [['shop_find', look], ['shop_find', { ...look, max_calories: 1000 }]] })
+    await office.run(office.job()).work()
+    const found = results(office.world.asked.at(-1)!)
+    for (const text of found) assert.match(text, /COULD NOT CHECK.*pretend-broken\.localhost says that something went wrong on its side/)
+    assert.equal(found.length, 2)
+  }))
+
   test('a silent site is not waited for twice', () => inOffice(async (office, at) => {
     office.world.sites = { 'pretend-silent': never }
     office.world.think = script({ do: [['browser_open', { url: at('pretend-silent') }]] }, { do: [['web_read', { addresses: [at('pretend-silent'), `${at('pretend-silent')}/other`] }]] }, { do: [['browser_read', {}]] })
@@ -56,6 +66,47 @@ describe('looking something up', { timeout: 60_000 }, () => {
     const [found] = results(office.world.asked.at(-1)!)
     assert.match(found!, /I do not know "Shop Nobody Knows" by name/)
     assert.match(found!, /Console Slim, R 12,499/)
+  }))
+
+  test('food under a number of calories: the labels are read, not guessed', () => inOffice(async (office, at) => {
+    // Labels the way real shops write them: in the page, in a table, in a script, twice over, and not at all.
+    const pages: Record<string, [name: string, page: string]> = {
+      pie: ['Cottage Pie 350g', '<b>Per 100g/ml</b><ul><li>Energy: 532kJ<li>Protein: 5.8g</ul>'],
+      curry: ['Butter Chicken 300g', '<table><tr><td>Per 100 g</td></tr><tr><td>Energy (kJ)</td><td>736</td></tr></table>'],
+      family: ['Family Lasagne 1kg', String.raw`<script>self.data = "\u003cb\u003ePer 100g/ml\u003c/b\u003e\n\u003cli\u003eEnergy: 700kJ\n"</script>`],
+      wrap: ['Chicken Wrap 200g', '<p>Full of Energy 500 for your day</p>'],
+      two: ['Mystery Meal 300g', '<p>Per 100g Energy: 300kJ</p><p>You may also like: Per 100g Energy: 900kJ</p>'],
+    }
+    office.world.sites = { 'pretend-deli': path => {
+      const page = pages[path.split('/')[2] ?? '']
+      return page ? `<h1>${page[0]}</h1>${page[1]}` : path.startsWith('/find') ? Object.entries(pages).map(([id, [name]]) => card(id, name, 'R64<sup> .99</sup>')).join('') : '<form action="/find"><input type=search name=q></form>'
+    } }
+    office.world.think = script({ do: [['shop_find', { shops: [at('pretend-deli')], items: ['ready meal'], max_calories: 1000 }]] })
+    await office.run(office.job()).work()
+    const [found = ''] = results(office.world.asked.at(-1)!)
+    assert.match(found, /\[p\d+\] Cottage Pie 350g, R64\.99, 445 calories \(532 kJ per 100 g\), http.*\/p\/pie/)
+    assert.match(found, /Butter Chicken 300g, R64\.99, 528 calories/)
+    assert.match(found, /Too many calories: Family Lasagne 1kg \(1673\)/)
+    assert.match(found, /Without a label, so never say how many calories these have:\n {2}\[p\d+\] Chicken Wrap 200g.*\n {2}\[p\d+\] Mystery Meal 300g/)
+  }))
+
+  test('one shop with a meal that fits is enough, and nobody waits for the slow one', () => inOffice(async (office, at) => {
+    const label = '<p>Per 100g</p><p>Energy: 500kJ</p>'
+    office.world.sites = {
+      'pretend-deli': path => path.startsWith('/p/') ? label : path.startsWith('/find') ? `${card('pie', 'Cottage Pie 350g', 'SAVE R15 R64.99')}${card('stew', 'Beef Stew 300g', 'BUY 2 FOR R120 R74.99')}${card('soup', 'Tomato Soup 400g', 'R39.99 Out of stock')}` : '<form action="/find"><input type=search name=q></form>',
+      'pretend-slow': async () => { await new Promise(resolve => setTimeout(resolve, 9_000)); return '' },
+    }
+    office.desk.env.pageSeconds = 15
+    office.desk.shops.learnSearch('oat milk', `${at('pretend-deli')}/find?q=oat+milk`)
+    office.world.think = script({ do: [['shop_find', { shops: [at('pretend-slow'), at('pretend-deli')], items: ['ready meal', 'cottage pie'], max_calories: 1000 }]] })
+    const took = await seconds(office.run(office.job()).work())
+    const [found = ''] = results(office.world.asked.at(-1)!)
+    assert.ok(took < 6, `it took ${took} s`)
+    assert.match(found, /Cottage Pie 350g, R64\.99, 418 calories.*\/p\/pie/)
+    assert.match(found, /Beef Stew 300g, R74\.99, 359 calories/)
+    assert.doesNotMatch(found, /Tomato Soup/, 'what is sold out cannot be eaten')
+    assert.equal(found.match(/Cottage Pie 350g/g)?.length, 1, 'nothing is listed twice')
+    assert.match(found, /pretend-slow\.localhost: not waited for, because pretend-deli\.localhost already had enough\./)
   }))
 
   test('a page that is mostly menu still shows what it is about, and a long one can be read to its end', () => inOffice(async (office, at) => {

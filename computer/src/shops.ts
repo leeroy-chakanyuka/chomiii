@@ -17,7 +17,7 @@ const KNOWN: Record<string, string> = {
 
 /** The names people use, for shops whose address is not simply that name. Models guess these wrong. */
 const NAMES: Record<string, string> = {
-  checkers: 'checkers.co.za', sixty60: 'checkers.co.za', picknpay: 'pnp.co.za', takealot: 'takealot.com', game: 'game.co.za', makro: 'makro.co.za',
+  checkers: 'checkers.co.za', sixty60: 'checkers.co.za', checkerssixty60: 'checkers.co.za', ubereats: 'ubereats.com', mrd: 'mrd.com', mrdfood: 'mrd.com', picknpay: 'pnp.co.za', takealot: 'takealot.com', game: 'game.co.za', makro: 'makro.co.za',
   incredibleconnection: 'incredible.co.za', incredible: 'incredible.co.za', dischem: 'dischem.co.za', clicks: 'clicks.co.za', woolworths: 'woolworths.co.za', woolies: 'woolworths.co.za',
   loot: 'loot.co.za', evetech: 'evetech.co.za', builderswarehouse: 'builders.co.za', builders: 'builders.co.za', superbalist: 'superbalist.com', amazon: 'amazon.co.za', hificorp: 'hificorp.co.za', hificorporation: 'hificorp.co.za',
 }
@@ -111,6 +111,14 @@ export function shortest(steps: Did[]): Did[] {
   return steps.filter((step, index) => step.act !== 'open' || steps[index + 1]?.act !== 'open')
 }
 
+/** The calories in a whole pack, from its label and the size in its name. Null when the name does not say how much there is. */
+export function packCalories(name: string, kilojoulesPer100: number): number | null {
+  const [, times = '1', much, unit = ''] = /(?:(\d+)\s*x\s*)?(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l)\b/i.exec(name) ?? []
+  if (!much) return null
+  const grams = Number(times) * Number(much.replace(',', '.')) * (/^(kg|l)$/i.test(unit) ? 1000 : 1)
+  return Math.round(grams / 100 * kilojoulesPer100 / 4.184)
+}
+
 // ---- reading a shop's page. These run inside the page, so each one stands alone. ----
 
 export interface Product { name: string; price: string; about: string; address: string; soldOut: boolean }
@@ -122,6 +130,8 @@ export interface Product { name: string; price: string; about: string; address: 
  */
 export function readProducts(most: number): Product[] {
   const money = /(?:R|ZAR|\$|£|€)\s?\d[\d ,.]*\d/, advert = /^(\W*(sponsored|advert(isement)?|ad)\b)/i
+  // "Save R15" and "2 for R120" are not what one of them costs.
+  const deal = /\b(?:save|\d+ for)\s*(?:R|ZAR|\$|£|€)\s?\d{1,3}(?:[ ,]?\d{3})*(?:\.\d\d)?/gi
   const flat = (text: string) => text.replace(/\s+/g, ' ').trim()
   const links = [...document.querySelectorAll<HTMLAnchorElement>('a[href]')].filter(link => /^https?:/.test(link.href))
   const elsewhere = links.filter(link => link.pathname !== location.pathname || link.host !== location.host)
@@ -136,7 +146,8 @@ export function readProducts(most: number): Product[] {
         if (money.test(box.innerText)) card = box
       }
       if (!card) continue
-      const about = flat(card.innerText), price = money.exec(about)![0]
+      // Small cents stand apart from the rest: "R64 .99".
+      const about = flat(card.innerText).replace(/(\d) ([.,]\d\d)(?!\d)/g, '$1$2'), price = (money.exec(about.replace(deal, ' ')) ?? money.exec(about)!)[0]
       const heading = [...card.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6')].map(each => flat(each.innerText)).find(words => words && !money.test(words) && !advert.test(words))
       const name = heading || flat(link.getAttribute('aria-label') || link.title || link.innerText || card.querySelector('img')?.alt || '')
       if (!name || Number(price.replace(/[^\d.]/g, '')) === 0 || /^(open |view |my )?(basket|cart|trolley|bag|checkout)\b/i.test(name)) continue
@@ -164,6 +175,26 @@ export function productFacts(): string[] {
   }
   for (const script of document.querySelectorAll('script[type="application/ld+json"]')) try { read(JSON.parse(script.textContent ?? '')) } catch { /* Not every shop writes it correctly. */ }
   return facts
+}
+
+/**
+ * The energy on the food label of each of these products, in kilojoules per 100 g. The shop's own page asks for them, which
+ * is much faster than opening them. Null when a page has no label, or two that differ, because one may belong to something else.
+ */
+export async function foodLabels(addresses: string[]): Promise<(number | null)[]> {
+  const read = (html: string): number | null => {
+    const words = html.replace(/\\+u003c/gi, '<').replace(/\\+u003e/gi, '>').replace(/<[^>]*>|&nbsp;|\\+[nrt]/g, ' ').replace(/\s+/g, ' ')
+    const found = new Set<number>()
+    for (const label of words.matchAll(/per 100 ?(?:g|ml).{0,60}?\benergy\b[^\d<]{0,12}(\d[\d ,.]*?) ?(kj|kcal)?\b/gi)) {
+      const unit = label[2] ?? /\((kj|kcal)\)/i.exec(label[0])?.[1]
+      if (unit) found.add(Math.round(Number(label[1]!.replace(/[ ,](?=\d{3})/g, '').replace(',', '.')) * (/kcal/i.test(unit) ? 4.184 : 1)))
+    }
+    const [energy = 0] = found
+    // Pure fat has 3700, so more than that is something else.
+    return found.size === 1 && energy > 0 && energy <= 3800 ? energy : null
+  }
+  return Promise.all(addresses.map(address => new URL(address).origin !== location.origin ? null
+    : fetch(address, { signal: AbortSignal.timeout(6_000) }).then(async reply => reply.ok ? read(await reply.text()) : null).catch(() => null)))
 }
 
 /** How this site can be searched by address, as it says itself or as its search form shows. */
@@ -206,6 +237,9 @@ export function basketButton({ address, more }: { address: string; more: boolean
   // On the product's own page there is one main button and no card.
   return inCard[0] ?? (location.href === address ? buttons(document)[0] ?? null : null)
 }
+
+/** Whether a box that covers the page is about signing in. Only the owner can do that. */
+export const asksToSignIn = (box: string) => /\b(sign(ing)?|log(ging)?|logged)[ -]?(you )?in\b|\bone[ -]time (pin|password|code)\b|\botp\b|\bpassword\b/i.test(box)
 
 /** Something that covers the page, such as "sign in first" or "where do you live?". */
 export function covered(): string {

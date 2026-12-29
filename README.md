@@ -1,127 +1,81 @@
 # chomiii
 
-Chomiii is an open-source chat application built with Java 21, Spring Boot,
-React, TypeScript, and PostgreSQL. Milestone 1 adds real Gemini conversations
-with a user-supplied API key. The existing public repository is
-[leeroy-chakanyuka/chomiii](https://github.com/leeroy-chakanyuka/chomiii).
+**Tell it what you need, one chat per thing. It has a computer of its own and gets it done. Open source, and yours.**
 
-You can select a Gemini model, stream its response, return to earlier chats,
-and continue with the same conversation context. Messages live in PostgreSQL.
-The browser keeps your Gemini key in memory by default. You can choose
-**Remember this key on this device** to restore it after a reload. The saved
-copy is encrypted in your browser profile, but the decryption key is stored
-there too. This is convenience storage, not protection from a compromised
-browser or another app served from the same local origin. **Remove key** deletes it. Get a key at
-[Google AI Studio](https://aistudio.google.com/apikey). Your Google account
-controls provider limits and any charges.
+> *"Hey chomiii, feeling bad today, check my calendar and move around what you can."*
+
+It checks your calendar, sees who you said can wait, and asks you everything in one go: move Priya to tomorrow and
+email her? Cancel coffee and WhatsApp Sam? Want the usual? You tap yes, and it is done, dinner included.
+
+| | |
+| --- | --- |
+| **Just chats** | One chat for the boots, one for the trip to Durban. They all share the same logins, files, memories and calendar, and can look things up in each other |
+| **Half you run yourself** | `computer/`: a real browser, files, logins, Google sign-in and your model key. They never leave your machine |
+| **Half hosted for free** | `backend/` + `frontend/`: the web app you open from any phone. Fits the free plans of Render and Neon. Or run this half yourself too |
+| **Any model** | DeepSeek, Gemini, OpenAI, Claude, Grok, OpenRouter, or Ollama for free. Pick it in *Settings* |
+| **You decide** | Writing to people, changing plans and new websites are asked first. Money is always asked, up to a limit, once |
+| **Teammates, if you like** | The same chomiii with a job of its own, such as shopping. Pick one when you start a chat, or never |
 
 ```mermaid
 flowchart LR
-    Browser["React browser UI"] -->|"same-origin JSON and POST SSE"| API["Spring Boot MVC"]
-    API -->|"owner-scoped JDBC"| DB["PostgreSQL"]
-    API -->|"request-scoped user key"| Gemini["Google Gemini API"]
+    You["You, on any device"] -->|"https"| Room["Your chats<br/>web app + Java + Postgres"]
+    Mine["Your computer half<br/>browser, files, logins"] -->|"asks for work"| Room
+    Mine --> Model["Your model"]
+    Mine --> World["Calendar, email,<br/>WhatsApp Web, shops"]
 ```
 
-Chomiii has a **small, versioned general-purpose runtime identity**. It does
-not yet include accounts, external scheduling, or background tasks. It can read and
-update local to-dos, with explicit approval before every write. Anonymous conversations belong to one browser cookie. They do not sync
-between devices, and losing the cookie loses access to them. See
-[docs/roadmap.md](docs/roadmap.md) for later milestones.
+| Read | For |
+| --- | --- |
+| [Hosting](docs/hosting.md) | Start it: all on your machine, or half on a free host |
+| [The computer](docs/computer.md) | What it can do, what needs your yes, models, speed |
+| [Scenarios](docs/scenarios.md) | 300 everyday situations played with a real model, and how it did |
+| [Ordering in South Africa](docs/shops-south-africa.md) | Takealot, Checkers Sixty60 and Pick n Pay: what works and what is not tried yet |
+| [The future](docs/future.md) | From personal agent to one that gets things done by itself |
+| [Verification](docs/verification.md) | What was tested, and what was not |
 
-## M2 personal memories
+**Not proven yet:** starting on Windows and on a Mac, paying for a real order in a real shop, WhatsApp Web and Google with a real
+account, a deploy on Render, and the Docker image. All of these were built, but only tested against stand-ins or not at all.
 
-[PR #3](https://github.com/leeroy-chakanyuka/chomiii/pull/3) introduced
-a **Memories** panel where people can deliberately save, inspect, edit and
-delete preferences or commitments. The PR's backend stores owner-scoped memories (manually saved or learned
-after an optional post-reply extraction) in the existing database and selects
-up to three relevant **active** memories
-for future chats without another inference request. The chat screen has a
-**Use saved memories** checkbox to opt out of using saved facts.
+## Start it
 
-**Learning is automatic by default:** eligible completed messages may trigger
-an extra Gemini extraction call after the visible reply, using the configured
-model API key and additional tokens. No learning opt-in toggle or special
-request header is required. Directly supported user facts can be saved;
-uncertain inferences are held as reviewable suggestions. The Memories panel
-explains this and lets users review, correct, reject, and delete entries. This is **not**
-cross-device accounts, or
-permission to take actions. The existing anonymous cookie owns the saved
-records: losing it may lose access. Relevant memories sent to the model
-provider are subject to that provider's data handling; memory entries remain
-plaintext in the app database. Do not store passwords, access keys or payment
-details. Deleting a memory does not delete similar facts previously typed in
-chat messages or copies already supplied to a model provider.
+| Your computer | Do this |
+| --- | --- |
+| Windows | Double-click `start-chomiii.bat` |
+| Mac | Double-click `start-chomiii.command` |
+| Linux | Run `./start-chomiii.command` |
 
-Read [M2 research](docs/m2-research.md), [design and limitations](docs/m2-design.md)
-and [verification](docs/verification.md) before treating M2 as complete.
+You do not have to install anything first. What is missing is fetched for you, and the first start takes a few minutes.
+Then a page opens by itself. Click **Connect this computer**, pick a model, and ask for something.
 
-## Planning in chat
+Keep the window open while you use chomiii. Close it to stop. Your chats are kept outside this folder, so they are still
+there next time. More in [hosting](docs/hosting.md), also for when something goes wrong.
 
-Use **Send** for advice and actions. Chomi can stage a bounded plan internally
-when several local to-do steps depend on each other. You see its reply, any
-questions, an approval before a change, and results from the tools. For example,
-ask it to add a to-do and then list open to-dos. Reopen the same conversation
-to see the saved receipt. Calendar, email and shopping are not connected. See the
-[memory and planning flow](docs/memory-planning-flow.md),
-[planning design](docs/m3.1-design.md), and [results and limitations](docs/m3.1-evaluation.md).
+**Is your laptop slow?** Run chomiii on your best computer with `start-chomiii-for-my-devices` instead, and use it from your laptop or
+phone at home. [How that works](docs/hosting.md#on-your-best-computer-used-from-the-others).
 
-## Product direction and context (M1.5)
+## Try it without any keys
 
-Chomiii is a **general-purpose personal assistant for everyday people**, not a
-coding agent. The first goal is a fast, straightforward chat experience; personal
-memory, task-specific workflows and real actions arrive in later milestones.
+Start the app, then run a computer that lives in a pretend world with a scripted model:
 
-Java loads the compact, trusted [SYSTEM.md](backend/src/main/resources/agent/SYSTEM.md)
-once at application startup. It does not load skills or run a classification
-model before a normal chat response. The [context strategy](docs/context.md)
-describes how the current message and owner-scoped conversation history are
-assembled, and what richer context must wait for user-controlled memory.
+```bash
+cd computer && npm ci && npm run demo -- http://127.0.0.1:8080
+```
 
-Read the [product vision](docs/product-vision.md), [target architecture](docs/agent-architecture-plan.md),
-[lessons from other agents](docs/agent-landscape.md), and
-[revised roadmap](docs/roadmap.md). These distinguish **implemented behavior**
-from the future agent design.
+## Run the web half with Docker
 
-## Start on Windows
-
-Install Java 21 and Node.js 22 or newer, then double-click
-`start-chomiii.bat` in the repository root. On first run, the launcher
-installs its dependencies and creates a local PostgreSQL database. It opens
-the app at <http://127.0.0.1:5173/> and shows backend output in the command
-window. Keep that window open while using the app; press Ctrl+C to stop it.
-
-Your local database and its database-only credentials live under
-`%LOCALAPPDATA%\chomiii`, outside the repository, and survive launcher
-restarts. The launcher does not save or supply your Gemini API key. A running
-service on port 8080 or 5173 must be stopped before starting another copy.
-
-## Run the stack with Docker
-
-Docker Compose runs PostgreSQL, the Java API, and a frontend that proxies
-`/api` to the backend. PostgreSQL uses a named volume. Set a password in your
-shell, then run the following commands from the repository root:
+This starts PostgreSQL, the Java server and the web app. Your computer half stays outside Docker.
 
 ```powershell
-$env:CHOMIII_DB_PASSWORD = '<your-local-postgres-password>'
-docker compose config
+$env:CHOMIII_DB_PASSWORD = '<choose-a-password>'
 docker compose up --build -d
-docker compose ps
-docker compose logs --tail=100
 ```
 
-Open <http://localhost:5173>. Enter your own key and choose a model. `docker
-compose down` stops the stack without removing conversation data. Do not use
-`down -v` if you want to keep that data. No Gemini key is placed in the Compose
-file or container image. Docker was unavailable on the machine used for M1, so
-the Compose startup and restart smoke checks remain unverified. See
-[docs/verification.md](docs/verification.md).
+Open <http://localhost:5173>. `docker compose down` stops it and keeps your data. `docker compose down -v` deletes your
+data too. Nobody has run this yet: see [verification](docs/verification.md).
 
 ## Run the backend and frontend separately
 
-The backend requires Java 21 and a reachable PostgreSQL or MySQL database.
-M0's default `local` profile targets MySQL; set `CHOMIII_DB_URL` to use
-PostgreSQL instead. Flyway applies the same migrations to either engine.
-Start the backend from `backend/`:
+The backend needs Java 21 and a PostgreSQL or MySQL database. From `backend/`:
 
 ```powershell
 $env:CHOMIII_DB_URL = 'jdbc:postgresql://localhost:5432/chomiii'
@@ -130,57 +84,27 @@ $env:CHOMIII_DB_PASSWORD = '<your-local-db-password>'
 .\mvnw.cmd spring-boot:run
 ```
 
-The backend serves `GET /api/health` at `http://localhost:8080`. To use the
-default local MySQL profile, omit the URL override and create the `chomiii`
-database first. The MySQL default is `jdbc:mysql://localhost:3306/chomiii`.
+Without `CHOMIII_DB_URL` it uses MySQL at `jdbc:mysql://localhost:3306/chomiii`. Make that database first.
 
-In another terminal, start the frontend from `frontend/`:
+In another terminal, from `frontend/`:
 
 ```powershell
 npm ci
 npm run dev
 ```
 
-Open <http://localhost:5173>. Vite forwards `/api` to
-`http://localhost:8080`. To use another backend port, set `BACKEND_URL` before
-starting Vite. The `VITE_API_BASE_URL` build-time override is for deployments
-with a same-origin reverse proxy; a cross-origin backend needs additional CORS
-and cookie configuration.
+Open <http://localhost:5173>. The page sends `/api` to `http://localhost:8080`. Set `BACKEND_URL` first if your backend
+is somewhere else. [`.env.example`](.env.example) lists every setting. Never commit a filled-in copy.
 
-The hosted `prod` profile requires a PostgreSQL JDBC URL, database
-credentials, and `CHOMIII_PUBLIC_ORIGIN` set to the HTTPS browser origin.
-Put the backend behind a trusted HTTPS reverse proxy on a private network.
-The proxy must replace client-supplied forwarding headers. Never publish
-credentials or filled-in `.env` files. [`.env.example`](.env.example) lists
-the configuration names.
+## For developers
 
-## Verify locally
+| Read | For |
+| --- | --- |
+| [Architecture](docs/architecture.md) | How the parts fit together, and why |
+| [API](docs/api.md) | Every call between them |
+| [Testing](docs/testing.md) | The commands, and what each one proves |
+| [Contributing](CONTRIBUTING.md) and the [engineering contract](AGENTS.md) | How we work |
+| [Product vision](docs/product-vision.md), [user stories](docs/user-stories.md), [roadmap](docs/roadmap.md) | Who it is for, and where it is going |
+| [Security](SECURITY.md) | What is protected, what is not, and how to report a problem |
 
-```powershell
-# From backend/
-.\mvnw.cmd test
-# With a disposable local MySQL database and CHOMIII_DB_* set:
-.\mvnw.cmd -Plocal-mysql verify
-
-# From frontend/
-npm run lint
-npm run build
-npm run test
-npm run test:browser
-# With a running backend and CHOMIII_PUBLIC_ORIGIN=http://127.0.0.1:5175:
-npm run test:browser:integration
-```
-
-The PostgreSQL API tests run locally when `CHOMIII_DB_URL` points to an
-isolated PostgreSQL database. The opt-in `GeminiLiveTest` makes one real model
-call when you set `GEMINI_API_KEY` and `CHOMIII_RUN_GEMINI_SMOKE=true`. The
-separate opt-in Playwright live-chat test needs a running backend,
-`CHOMIII_RUN_LIVE_CHAT=true`, and the same key. The ordinary test suite does
-not use paid model calls. See [docs/testing.md](docs/testing.md) for commands
-and [docs/verification.md](docs/verification.md) for the results actually
-observed during M1.
-
-The [API reference](docs/api.md) documents requests, streaming events,
-sessions, error codes, and cancellation. [Architecture](docs/architecture.md)
-explains the provider boundary and context policy. [AGENTS.md](AGENTS.md)
-contains the engineering contract. Chomiii is licensed under [MIT](LICENSE).
+chomiii is licensed under [MIT](LICENSE).

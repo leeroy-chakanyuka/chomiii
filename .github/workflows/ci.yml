@@ -151,11 +151,41 @@ jobs:
       - name: Audit dependencies (fail on high or above)
         run: npm audit --audit-level=high
 
+  computer:
+    name: Computer (Node 22 typecheck + tests with a real browser + npm audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: computer
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - name: Set up Node 22 with npm cache
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: computer/package-lock.json
+      - name: Install pinned dependencies
+        run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Install Chromium with system dependencies
+        run: npx playwright-core install --with-deps chromium
+      # The world outside is made up: no real calendar, shop, chat app or model.
+      - name: Tests
+        run: npm test
+      - name: Audit dependencies (fail on high or above)
+        run: npm audit --audit-level=high
+
   e2e:
     name: E2E (real PostgreSQL service + Java backend + frontend + Playwright)
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    needs: [backend, frontend]
+    needs: [backend, frontend, computer]
     permissions:
       contents: read
     services:
@@ -205,12 +235,18 @@ jobs:
       - name: Install Playwright Chromium with system dependencies
         working-directory: frontend
         run: npm exec playwright install --with-deps chromium
-      # Runner-isolated ephemeral service: prod profile is pointed at the real
-      # PostgreSQL via CI-only env (username set, password explicitly empty).
-      - name: Start Java backend against real PostgreSQL (prod profile)
+      # The team suite starts a real computer half, with its own browser.
+      - name: Install the computer half
+        working-directory: computer
+        run: npm ci && npx playwright-core install chromium
+      # Runner-isolated ephemeral service: the local profile, which asks for no
+      # account, is pointed at the real PostgreSQL via CI-only env. The prod
+      # profile and its accounts are covered by the backend tests.
+      - name: Start Java backend against real PostgreSQL
         working-directory: backend
         run: |
-          SPRING_PROFILES_ACTIVE=prod \
+          SPRING_PROFILES_ACTIVE=local \
+          CHOMIII_PUBLIC_ORIGIN=http://127.0.0.1:5175 \
           CHOMIII_DB_URL=jdbc:postgresql://127.0.0.1:5432/chomiii \
           CHOMIII_DB_USER=chomiii \
           CHOMIII_DB_PASSWORD= \
