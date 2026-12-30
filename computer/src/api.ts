@@ -26,6 +26,9 @@ export interface AskBody {
 
 export interface Step { seq: number; tool: string; label: string; state: string }
 
+/** Long texts are cut off somewhere, and that may be in the middle of an emoji. Half an emoji makes the whole message unreadable to others. */
+export const json = (value: unknown): string => JSON.stringify(value, (_key, each: unknown) => typeof each === 'string' ? each.replace(/\p{Surrogate}/gu, '') : each)
+
 export class ApiError extends Error {
   readonly status: number
   constructor(status: number, message: string) { super(message); this.status = status }
@@ -43,7 +46,7 @@ export class Api {
       try {
         const limits = [AbortSignal.timeout(options.timeout ?? 60_000), ...(options.signal ? [options.signal] : [])]
         const response = await fetch(this.server + path, { method: 'POST', signal: AbortSignal.any(limits),
-          headers: { 'content-type': 'application/json', authorization: `Bearer ${this.token}` }, body: JSON.stringify(body) })
+          headers: { 'content-type': 'application/json', authorization: `Bearer ${this.token}` }, body: json(body) })
         const text = await response.text()
         if (response.ok) return (text ? JSON.parse(text) : undefined) as T
         let title = ''

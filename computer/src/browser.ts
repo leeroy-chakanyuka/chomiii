@@ -7,7 +7,7 @@ import { readHits, type Hit } from './search.ts'
 import { tillStep } from './till.ts'
 import { after, within } from './time.ts'
 import { readPlain } from './read.ts'
-import { basketButton, covered, foodLabels, inBrowser, openBasketButton, basketIsOpen, productFacts, readProducts, searchBox, type Product } from './shops.ts'
+import { basketButton, covered, onTop, foodLabels, inBrowser, openBasketButton, basketIsOpen, productFacts, readProducts, searchBox, type Product } from './shops.ts'
 import type { Env, Store } from './config.ts'
 
 const VIEW = { width: 1280, height: 800 }
@@ -15,6 +15,12 @@ const VIEW = { width: 1280, height: 800 }
 const MAX_PAGE = 24_000, NEXT_PART = 20_000
 /** For how long a silent site is left alone. Models like to try once more, and every try is the whole wait again. */
 const SILENT = 60_000
+/** A site that has answered a short while ago is working. It gets more time, and one slow page says nothing about the others. */
+const WORKING = 600_000
+/** How long to wait for a page to say something back while a box is filled in, such as a list of addresses to pick from. */
+const REPLY = 1_200
+/** How much of a box that lies over the page, or of what just appeared, is put in front of the rest. */
+const FRONT = 8_000
 /** Pages that finished chats keep open, so going back to one finds it as it was. */
 const KEPT = 6
 
@@ -32,6 +38,12 @@ const KEYS = new Set(['Enter', 'Tab', 'Backspace', 'Delete', 'Escape', 'ArrowUp'
 
 /** Whose tab: each job works in its own, and the chat keeps the page when the job is over. The live screen has no job. */
 export interface Tab { chat: string; run?: string }
+
+/** A page read without the browser does not know where the owner is, so a timetable on it is often two hours out. */
+function clocks(text: string): string {
+  const times = new Set(text.match(/\b([01]?\d|2[0-3])[:h][0-5]\d\b/g))
+  return times.size > 2 ? '[The times of day on this page may be in another time zone. Before you give the owner a time from it, browser_open the same page: that one shows their own time.]\n' : ''
+}
 
 class Session {
   readonly context: BrowserContext
@@ -56,8 +68,10 @@ export class Browsers {
   private opening: Promise<Session> | undefined
   /** The program is stopping. Work that is still under way may not bring the browser back. */
   private closed = false
-  /** Sites that stayed silent, and when. */
+  /** Sites, or single pages of a site that works, that stayed silent, and when. */
   private readonly silent = new Map<string, number>()
+  /** Sites that answered, and when. */
+  private readonly answered = new Map<string, number>()
   private readonly store: Store
   private readonly env: Env
   private readonly versions = new Map<string, Promise<string>>()
@@ -214,17 +228,18 @@ export class Browsers {
   async goto(tab: Tab, url: string): Promise<Seen> {
     const full = await this.allowed(url)
     const session = await this.session(tab)
-    await this.reach(session.page, full)
+    await this.reach(session.page, full, { patient: true })
     note(session, tab, { act: 'open', url: full })
     return this.look(tab)
   }
 
   /** Goes to an address. A site that stays silent is left alone soon, and the tab is free again. */
-  private async reach(page: Page, url: string, again = false): Promise<{ status: number }> {
-    const seconds = this.env.pageSeconds, host = site(url)
-    if (!again) this.asked(host)
+  private async reach(page: Page, url: string, { again = false, patient = false } = {}): Promise<{ status: number }> {
+    const host = site(url), seconds = this.env.pageSeconds * (patient && this.works(host) ? 2 : 1)
+    if (!again) this.asked(url)
     try {
       const reply = await page.goto(url, { waitUntil: 'commit', timeout: seconds * 1000 })
+      this.answered.set(host, Date.now())
       return { status: reply?.status() ?? 200 }
     } catch (error) {
       const { message } = error as Error
@@ -233,8 +248,8 @@ export class Browsers {
       if (/net::ERR_(?!ABORTED)/.test(message)) throw new Error(`${host} could not be reached.`)
       if (!/Timeout \d+ms/.test(message)) throw error
       await stopLoading(page)
-      this.silent.set(host, Date.now())
-      throw new Slow(`${host} did not answer within ${seconds} seconds.`)
+      this.silent.set(this.works(host) ? url : host, Date.now())
+      throw new Slow(`${host} did not answer within ${seconds} seconds.${patient && site(page.url()) === host ? ` The page you had there is still open, at ${page.url()}. Go on from that one.` : ''}`)
     }
   }
 
@@ -243,10 +258,13 @@ export class Browsers {
     const session = await this.session(tab)
     const { page } = session, url = page.url()
     if (wait) await settle(page)
-    const whole = await words(page)
+    const over = await within(page.evaluate(onTop), 1_000).catch(() => null)
+    const box = over && await page.locator(over.path).ariaSnapshot({ mode: 'ai', timeout: 2_000 }).catch(() => '')
+    const before = session.read.get(page) ?? '', whole = await words(page)
     session.read.set(page, whole)
-    const down = session.down.get(page), { text, at } = part(whole, down?.url === page.url() ? down.at : 0)
+    const down = session.down.get(page), { text: shown, at } = part(whole, down?.url === page.url() ? down.at : 0)
     session.down.set(page, { url: page.url(), at })
+    const text = `${inFront(whole, shown, before, over ? { says: over.says, refs: refsOf(box ?? '') } : null)}${shown}`
     const notice = session.notices.get(page)
     session.notices.delete(page)
     return { url: page.url() || url, title: await page.title().catch(() => ''), text: notice ? `[${notice}]\n${text}` : text }
@@ -273,22 +291,26 @@ export class Browsers {
   private async glance(url: string, stopped: AbortSignal, most: number): Promise<Seen | null> {
     const host = site(url)
     if (inBrowser(host)) return null
-    this.asked(host)
+    this.asked(url)
     const seconds = Math.min(this.env.pageSeconds, 4), signal = after(seconds * 1000)
     try {
       const plain = await readPlain(url, { signal: AbortSignal.any([signal, stopped]), privateNetwork: this.env.privateNetwork, most })
-      return plain && !turnedAway(plain.status, plain.title, plain.text) ? { url: plain.url, title: plain.title, text: `${plain.facts.length ? `For sale here: ${plain.facts.join(' | ')}\n` : ''}${plain.text}` } : null
+      if (plain) this.answered.set(host, Date.now())
+      return plain && !turnedAway(plain.status, plain.title, plain.text) ? { url: plain.url, title: plain.title, text: `${clocks(plain.text)}${plain.facts.length ? `For sale here: ${plain.facts.join(' | ')}\n` : ''}${plain.text}` } : null
     } catch (error) {
       stopped.throwIfAborted()
-      if (signal.aborted) { this.silent.set(host, Date.now()); throw new Slow(`${host} did not answer within ${seconds} seconds.`) }
+      if (signal.aborted) { this.silent.set(this.works(host) ? url : host, Date.now()); throw new Slow(`${host} did not answer within ${seconds} seconds.`) }
       if (/no such page|private network|sending us on/.test((error as Error).message)) throw error
       return null
     }
   }
 
-  /** A site that said nothing a moment ago is not waited for again. */
-  private asked(host: string): void {
-    if (Date.now() - (this.silent.get(host) ?? 0) < SILENT) throw new Slow(`${host} did not answer a moment ago, so it was not tried again.`)
+  private works(host: string): boolean { return Date.now() - (this.answered.get(host) ?? 0) < WORKING }
+
+  /** A site that said nothing a moment ago is not waited for again. One that works is only spared the page that did not come. */
+  private asked(url: string): void {
+    const host = site(url)
+    if (Date.now() - (this.silent.get(this.works(host) ? url : host) ?? 0) < SILENT) throw new Slow(`${host} did not answer a moment ago, so it was not tried again.`)
   }
 
   private async allowed(url: string): Promise<string> {
@@ -346,7 +368,7 @@ export class Browsers {
     if (did && 'role' in did && /^(radio|checkbox)$/.test(did.role)) await button.click({ timeout: 1_500 }).catch(() => button.evaluate(node => (node as HTMLElement).click()))
     else await button.click({ timeout: 4_000 }).catch(async (error: unknown) => {
       const over = await within((await this.session(tab)).page.evaluate(covered), 1_000).catch(() => '')
-      if (over) throw new Error(`Something lies over the page and comes first: "${over}"`)
+      if (over) throw new Error(`Something lies over the page and comes first: "${over}". browser_read shows it.`)
       await button.click({ timeout: 6_000 }).catch(() => { throw error })
     })
     const seen = await this.look(tab)
@@ -359,11 +381,14 @@ export class Browsers {
   async type(tab: Tab, ref: string, text: string, enter: boolean): Promise<Seen> {
     const field = await this.element(tab, ref)
     await this.write(tab, ref, { act: 'type', text, enter })
+    const { page } = await this.session(tab), from = Date.now()
     await field.fill(text, { timeout: 10_000 }).catch(async () => {
       await field.click({ timeout: 10_000 })
-      await (await this.session(tab)).page.keyboard.insertText(text)
+      await page.keyboard.insertText(text)
     })
     if (enter) await field.press('Enter')
+    // Boxes that help you fill them in wait until you stop typing, and then ask their server.
+    else if (text.trim().length > 2) await replied(page, from)
     return this.look(tab)
   }
 
@@ -438,7 +463,7 @@ export class Browsers {
     await page.bringToFront()
     if (did.act === 'open') {
       if (!this.env.privateNetwork && await blockedHost(did.url)) return 'that address is not allowed any more'
-      await this.reach(page, did.url)
+      await this.reach(page, did.url, { patient: true })
     } else if (did.act === 'back') await page.goBack({ timeout: 20_000, waitUntil: 'commit' })
     else {
       const target = page.getByRole(did.role as 'button', did.name ? { name: did.name, exact: true } : {}).nth(did.nth)
@@ -455,6 +480,13 @@ export class Browsers {
   }
 
   // ---- a whole shopping list at once ----------------------------------------------
+
+  /** Which of these names the page does not show anywhere. Shops shorten names, so most of the words will do. */
+  async missing(tab: Tab, names: string[]): Promise<string[]> {
+    const session = await this.session(tab), split = (text: string) => new Set(text.toLowerCase().normalize('NFKD').match(/[\p{L}\d]+/gu) ?? [])
+    const lines = (session.read.get(session.page) ?? '').split('\n').map(split)
+    return names.filter(name => { const wanted = [...split(name)]; return !lines.some(line => wanted.filter(word => line.has(word)).length >= wanted.length * 0.7) })
+  }
 
   /** Opens a page nobody needs to look at, so without its pictures, and lists the products on it. */
   async products(tab: Tab, address: string, most = 6): Promise<Product[]> {
@@ -585,7 +617,7 @@ export class Browsers {
         await page.keyboard.press(input.key)
         break
       case 'scroll': await page.mouse.wheel(0, clamp(input.dy + 2_000, 4_000) - 2_000); break
-      case 'goto': await this.reach(page, await this.allowed(input.url), true); break
+      case 'goto': await this.reach(page, await this.allowed(input.url), { again: true, patient: true }); break
       case 'back': await page.goBack({ timeout: 20_000 }).catch(() => null); break
       default: throw new Error('Unknown input.')
     }
@@ -698,6 +730,20 @@ async function settle(page: Page, dom = 10_000): Promise<void> {
   } while (busy() && Date.now() < until)
 }
 
+/** Waits until the page starts to do something about what was typed: it asks its server something, or shows something new. */
+async function replied(page: Page, from: number): Promise<void> {
+  let over = false
+  const grown = page.evaluate(most => new Promise<void>(resolve => {
+    const done = () => { watcher.disconnect(); resolve() }
+    const watcher = new MutationObserver(all => { if (all.some(each => [...each.addedNodes].some(node => node.nodeType === 1 && (node as HTMLElement).innerText?.trim()))) done() })
+    watcher.observe(document, { subtree: true, childList: true })
+    setTimeout(done, most)
+  }), REPLY).catch(() => {}).finally(() => { over = true })
+  while (!over && !unfinished(page, from)) await new Promise(resolve => setTimeout(resolve, 20))
+  if (!over) await arrived(page, from)
+  void grown
+}
+
 /** Whether the page is still waiting for something it asked for a moment ago. */
 function unfinished(page: Page, after = 0): boolean {
   return [...loading.get(page)?.values() ?? []].some(since => since > after && Date.now() - since < 2_000)
@@ -732,6 +778,39 @@ function part(whole: string, wanted: number): { text: string; at: number } {
   const text = squeeze(whole), at = Math.min(wanted, Math.ceil(Math.max(0, text.length - MAX_PAGE) / NEXT_PART) * NEXT_PART)
   const rest = text.length - at - MAX_PAGE
   return { at, text: `${at ? '[The page before this part is left out. Scroll up to see it.]\n' : ''}${text.slice(at, at + MAX_PAGE)}${rest > 0 ? '\n[The page goes on. Scroll down to read the next part.]' : ''}` }
+}
+
+const REF = /\[ref=((?:f\d+)?e\d+)\]/
+export const refsOf = (text: string) => new Set([...text.matchAll(new RegExp(REF, 'g'))].map(found => found[1]!))
+
+/**
+ * What the owner sees first but a long page says last: a box that lies over the page, and what appeared since the page was last read.
+ * Only what is not in the part that is shown anyway.
+ */
+export function inFront(whole: string, shown: string, before: string, over: { says: string; refs: Set<string> } | null): string {
+  const lines = whole.split('\n'), there = refsOf(shown), known = refsOf(before), all = refsOf(whole)
+  const refAt = (at: number) => REF.exec(lines[at]!)?.[1], deep = (at: number) => lines[at]!.length - lines[at]!.trimStart().length
+  /** This line and everything that belongs to it. */
+  const end = (at: number) => { let next = at + 1; while (next < lines.length && deep(next) > deep(at)) next++; return next }
+  const pick = (wanted: (ref: string) => boolean) => {
+    const found: string[] = []
+    for (let at = 0; at < lines.length;) {
+      const ref = refAt(at)
+      if (!ref || !wanted(ref)) { at++; continue }
+      const to = end(at), inside = [...refsOf(lines.slice(at, to).join('\n'))]
+      // Mostly things that were there already, in a new wrapper: only what is new in it counts.
+      if (inside.filter(wanted).length < inside.length * 0.7) { at++; continue }
+      if (!inside.every(each => there.has(each))) found.push(...lines.slice(at, to).map(line => line.slice(deep(at))))
+      at = to
+    }
+    const text = squeeze(found.join('\n'))
+    return text.length > FRONT ? `${text.slice(0, FRONT)}\n[There is more of this.]` : text
+  }
+  const box = over ? pick(ref => over.refs.has(ref)) : ''
+  // Another page altogether is not news on this one.
+  const same = known.size && [...all].filter(ref => known.has(ref)).length > all.size * 0.4
+  const news = same ? pick(ref => !known.has(ref) && !over?.refs.has(ref)) : ''
+  return `${over ? `[This lies over the page and comes first: "${over.says}"]\n${box && `${box}\n`}` : ''}${news ? `[New on the page since you last read it:]\n${news}\n` : ''}${box || news ? '[The page itself:]\n' : ''}`
 }
 
 const USEFUL = /\b(basket|cart|trolley|bag|sign|log ?in|account|orders?|search|checkout|deliver)/i

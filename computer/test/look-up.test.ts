@@ -128,6 +128,20 @@ describe('looking something up', { timeout: 60_000 }, () => {
     assert.equal(tabs, 1, 'only the page that builds itself needs a tab')
   }))
 
+  test('a timetable read without the browser comes with a warning about the clock', () => inOffice(async (office, at) => {
+    const story = 'Every match of the season in one long list. '.repeat(20)
+    office.world.sites = {
+      'pretend-matches': () => `<main><h1>Fixtures</h1><p>Sundowns v Pirates 17:30</p><p>Chiefs v City 13:30</p><p>Milford v Gallants 16:00</p><p>${story}</p></main>`,
+      'pretend-hours': () => `<main><h1>Hours</h1><p>Open 9:00 to 18:00</p><p>${story}</p></main>`,
+    }
+    office.world.think = script({ do: [['web_read', { addresses: [at('pretend-matches')] }]] }, { do: [['web_read', { addresses: [at('pretend-hours')] }]] })
+    await office.run(office.job()).work()
+    const [matches = '', hours = ''] = results(office.world.asked.at(-1)!)
+    assert.match(matches, /may be in another time zone[^\n]+browser_open the same page/)
+    assert.match(matches, /Sundowns v Pirates 17:30/)
+    assert.doesNotMatch(hours, /time zone/)
+  }))
+
   test('a shop whose search is broken does not count as a shop that has nothing', () => inOffice(async (office, at) => {
     office.world.sites = { 'pretend-broken': path => path.startsWith('/find') ? '<h1>0 results for sandwich</h1><p>Something went wrong</p><button>Retry</button>' : '<form action="/find"><input type=search name=q></form>' }
     const look = { shops: [at('pretend-broken')], items: ['sandwich'] }

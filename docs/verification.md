@@ -3,6 +3,40 @@
 What was **really run**, and what was not. Newest first. Only write down what you saw yourself: never make up a result
 ([AGENTS.md](../AGENTS.md)). Older numbers belong to the code of that day.
 
+## One hundred real websites, before and after six fixes, 2026-12-30
+
+One everyday job on each of the 100 sites South Africans use most, typed only in the chat, while a second AI answered as the owner: yes to
+buying, no to routines, never a login or a human check. A Linux machine in a data centre **outside South Africa**, `deepseek-flash`, live sites.
+**The buttons that pay were switched off**, so nothing was ordered or paid for. The first run was on 29 December, early evening. The second was on
+30 December between 01:20 and 01:50.
+
+| | First run | After the fixes |
+| --- | --- | --- |
+| 77 look-up jobs: main answer read on the site that was named | 28 | 52 |
+| 77 look-up jobs: middle time | 14.0 s | 13.6 s |
+| Takealot, "buy me a PS5" | Another PS5 in the basket, 88 s | The right one in the basket, 47 s |
+| Ster-Kinekor, one ticket for tonight | Never reached the seats, stopped at 242 s | Seat chosen, one page before paying, 97 s |
+| Mr D, a burger | Could not see the address box | Address picked, burger opened. The restaurant was closed |
+
+What was wrong, and what it is now:
+
+- It pressed the first "Add to Cart" in the code of a page. On Takealot that is an advert. Now the button has to belong to the product.
+- It read only the first part of a page, and pop-ups stand at the end. Now what lies over the page comes first, then what is new on it.
+- It looked at the page right after typing. Now it waits a moment for the site to answer.
+- It answered from a search when a site was named. Now it reads that site first and says so when it could not.
+- One slow page closed off a whole shop for a minute. Now only that page is left alone when the shop did answer before.
+- A chat that waited for its owner kept the shop to itself. Now another chat can take the basket over after two minutes, and the first one is told.
+
+Found on the way and put right: half an emoji made the model refuse the whole message, and a timetable read without the browser was in the
+clock of the site, two hours out.
+
+**Not tested:** a real login, a real payment, and WhatsApp. Woolworths, Pick n Pay, Debonairs, KFC, Uber Eats and Mr D were closed for the night
+in the second run. Four sites (Makro, Dis-Chem, Builders, Game) ask whether a human is there, and chomiii does not answer that.
+
+| Check | Observed result |
+| --- | --- |
+| Computer | `npx tsc --noEmit` clean. 79 tests, no failures. |
+
 ## Looking things up without waiting for the browser, 2026-12-29
 
 On a home PC questions like these took 40 to 87 seconds, and three of the four ended with "my model was too slow" or "the shop search

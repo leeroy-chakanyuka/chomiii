@@ -288,6 +288,8 @@ async function around(context: Context, id: string, places: Shelf[], items: stri
   // Comparing one thing deserves a longer look than a shopping list.
   const most = jobs.length > 6 ? 6 : 15, links = items.length < 4, silent = new Map<string, string>()
   const known = (job: typeof jobs[number]) => !!context.shops.searchAddress(job.place.shop, '')
+  // Somebody who names one shop wants to know what that shop says. A search may be months behind.
+  const named = places.length === 1
   const extra = Math.max(0, jobs.filter(known).length - 4) * MORE, clock = { until: performance.now() + LATEST + extra }
   let over = false
   const live = async (job: typeof jobs[number]) => {
@@ -303,14 +305,14 @@ async function around(context: Context, id: string, places: Shelf[], items: stri
     // Some shops keep search services out. Others write about their prices.
     if (!job.hits.length) job.hits = about(job.item, job.place.shop, await context.quick(`${job.item} ${called(job.place.shop)} price`)?.catch(() => []) ?? [], true)
   }) ?? null)
-  const first = jobs.filter(job => known(job) || !asked[0]), later = jobs.filter(job => !first.includes(job))
+  const first = jobs.filter(job => named || known(job) || !asked[0]), later = jobs.filter(job => !first.includes(job))
   const all = Promise.all([each(first, SIDE, live), Promise.all(asked).then(async () => {
     // One or two shops the service knows nothing about may be opened. Six of them would take too long.
     const blank = later.filter(job => !job.hits.length)
     for (const job of blank) job.why = 'nothing about it came up in a search.'
     if (places.length <= 2) await each(blank, SIDE, live)
   })])
-  await enough(all, () => jobs.some(job => job.products?.length || job.hits.length), SOON + extra, LATEST + extra)
+  await enough(all, () => jobs.some(job => job.products?.length || (!named && job.hits.length)), SOON + extra, LATEST + extra)
   const left = clock.until - performance.now()
   over = true
   clock.until = 0
@@ -403,18 +405,23 @@ function limitOf(args: Args): Money {
 }
 const upTo = (max: Money) => `up to ${max.currency} ${max.amount.toFixed(2)} in total`
 
-/** Every chat uses the same logins, so two jobs at one shop would fill one basket. */
-function mine({ shops, job }: Context, shop: string): void {
-  if (!shops.claim(shop, job.id)) throw new Refused(`Another chat is busy with the basket at ${shop}. Tell the owner to finish or stop that one first.`)
+/** Every chat uses the same logins, so two jobs at one shop would fill one basket. Says so when another one had already begun there. */
+function mine({ shops, job, basket }: Context, shop: string): string {
+  const now = shops.claim(shop, job.id)
+  if (now === 'busy') throw new Refused(`Another chat is busy with the basket at ${shop}. Tell the owner to finish or stop that one first.`)
+  if (now === 'waiting') throw new Refused(`Another chat has just asked the owner something about its basket at ${shop}. Tell the owner to answer or stop that one first.`)
+  if (now === 'lost') {
+    basket.clear()
+    throw new Refused(`While you waited for the owner, another chat used the basket at ${shop}. Open the basket and look: take out what is not part of this order, put in what is missing, and check the total again.`)
+  }
+  return now === 'taken over' ? `Another chat had begun with the basket at ${shop} and is still waiting for the owner. Take out what is not part of this order.\n` : ''
 }
 
 /** Puts things in the basket. The pages load side by side, but the basket fills one by one, or a shop may lose some. */
 async function fill(context: Context, wanted: { name: string; address: string; quantity: number; tab?: string }[]): Promise<{ seen: Seen; lines: string[]; box: string }> {
-  mine(context, site(wanted[0]!.address))
-  const { browsers, job, tab } = context
+  const { browsers, job, tab } = context, lines = [mine(context, site(wanted[0]!.address)).trim()].filter(Boolean)
   const tabs = wanted.map((item, index) => ({ chat: job.threadId, run: item.tab ?? `${job.id}/buy${index}` }))
   await each(wanted, 6, async (item, index) => { if (!item.tab) await browsers.products(tabs[index]!, item.address, 1).catch(() => []) })
-  const lines: string[] = []
   let stuck = -1, box = ''
   const put: { name: string; address: string; quantity: number }[] = []
   for (const [index, { name, address, quantity: all }] of wanted.entries()) {
@@ -430,6 +437,8 @@ async function fill(context: Context, wanted: { name: string; address: string; q
   if (put.length) await browsers.noted(tab, { act: 'basket', items: put })
   // The basket belongs to the shop, not to a tab, so any of them can show it.
   const seen = stuck >= 0 ? await browsers.moveTo(tabs[stuck]!, tab) : await browsers.basket(tabs[0]!, tab)
+  // The shop has the last word on what is in there, not the button that was pressed.
+  if (stuck < 0) for (const name of await browsers.missing(tab, put.filter(item => context.basket.has(item.address)).map(item => item.name))) lines.push(`- NOT SEEN IN THE BASKET: ${name}. Look at the page below: the shop may have put in something else. Never go on with the wrong thing.`)
   return { seen, lines, box }
 }
 
@@ -654,7 +663,7 @@ const everyone: Tool[] = [
       if (box) return asksToSignIn(box) ? `${done}\nThe shop wants the owner to sign in first. Use hand_over now, and then basket_add again.`
         : `${done}\nThe shop wants something first: "${box}". Do that on the page below, and then add what is still missing.\n${page(seen)}`
       // Something that could not be added is for the model to look at first.
-      if (Array.isArray(args.till) && lines.every(line => /: (added|already in the basket)$/.test(line))) return `${done}\n${await toTheLastButton(context, list(args.till, 10))}`
+      if (Array.isArray(args.till) && lines.every(line => /^- .*: (added|already in the basket)$/.test(line))) return `${done}\n${await toTheLastButton(context, list(args.till, 10))}`
       return `${done}\nThe page below is the basket. Check it, then use checkout.\n${page(seen)}`
     } }),
 
@@ -678,11 +687,11 @@ const everyone: Tool[] = [
     },
     async run(args, context) {
       const { browsers, tab, shelf } = context, at = shopOf(args, 'site')
-      mine(context, at)
+      const before = mine(context, at)
       // What shop_find found goes straight into the basket. The front page would only take time.
       const here = [...shelf.values()].some(product => product.shop === at) || sameSite(site(await browsers.where(tab)), at)
       const shop = here ? '' : await browsers.goto(tab, need(args, 'site')).then(page, () => '')
-      return `The owner has the question. Do not wait for them: get the order ready now, right up to the last button. pay waits for their yes.${shop && `\nThe shop is open:\n${shop}`}`
+      return `${before}The owner has the question. Do not wait for them: get the order ready now, right up to the last button. pay waits for their yes.${shop && `\nThe shop is open:\n${shop}`}`
     } }),
   tool('buy_again', 'Repeat an order from ORDERS YOU CAN REPEAT. It asks the owner, fills the basket and pays, all by itself. Always use this when such an order fits.', {
     order: text('The id in square brackets'), question: text('One short, friendly question that says exactly what you will buy and from where'),
@@ -705,6 +714,7 @@ const everyone: Tool[] = [
       const seen = await browsers.look(tab)
       if (wrongTotal(order.total, seen.text) || order.total.amount > deal.max.amount) return `The basket is ready, but the total is not the same as last time. Check what is in it. ${rest}\n${page(seen)}`
       await saidYes(context, deal)
+      mine(context, order.site)
       deal.used = true
       context.saveDeals()
       context.basket.clear()
@@ -730,6 +740,8 @@ const everyone: Tool[] = [
       const { host, claim } = await checkTotal(args, context)
       await sameButton(context, need(args, 'ref'), id)
       const deal = await dealFor(context, host, claim)
+      // The yes may have taken a while, and another chat may have used the basket since.
+      mine(context, host)
       const { browsers, tab } = context
       const steps = await browsers.trail(tab), button = await browsers.describe(tab, need(args, 'ref'), { act: 'click' })
       // Written down before the click: after a crash it must not be spent twice.

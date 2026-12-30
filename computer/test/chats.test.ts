@@ -41,11 +41,11 @@ describe('chats side by side', { timeout: 60_000 }, () => {
     await until(() => office.world.asked.length === 2)
     office.owner = () => 'once'
     await office.run(office.job({ id: JOB(2), threadId: CHAT(2) })).work()
-    assert.match(results(office)[0]!, /Another chat is busy with the basket/)
+    assert.match(results(office)[0]!, /Another chat has just asked the owner something about its basket/)
     office.answer(office.asks[0]!, 'denied')
     await work
     await office.run(office.job({ id: JOB(3), threadId: CHAT(3) })).work()
-    assert.doesNotMatch(results(office)[0]!, /Another chat is busy/, 'the basket is free once that job is over')
+    assert.doesNotMatch(results(office)[0]!, /Another chat/, 'the basket is free once that job is over')
   }))
 
   test('every teammate has the calendar, and a time that was filled while the owner thought is noticed', () => inOffice(async office => {

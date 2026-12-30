@@ -32,6 +32,9 @@ export function shopNamed(words: string): string | null {
   return known && (!end || end === 'co.za' || (end === 'com' && known.endsWith('.com'))) ? known : null
 }
 
+/** For how long a chat that waits for the owner keeps a shop's basket to itself. */
+const PATIENCE = 120_000
+
 export interface Order { id: string; site: string; what: string; total: Money; at: string; steps: Did[]; buttons: Did[] }
 interface Book { search: Record<string, string>; orders: Order[] }
 
@@ -40,6 +43,10 @@ export class Shops {
   private readonly book: Book
   /** A basket belongs to the login, and every chat shares that, so one job at a time fills it. */
   private readonly filling = new Map<string, string>()
+  /** Jobs that are waiting for the owner, and since when. */
+  private readonly resting = new Map<string, number>()
+  /** Baskets that another job went on with while this one waited. */
+  private readonly lost = new Set<string>()
 
   constructor(store: Store) {
     this.file = path.join(store.folder('shops'), 'shops.json')
@@ -64,13 +71,24 @@ export class Shops {
   /** Keeps what a shop's own page says about searching it. */
   learnAddress(shop: string, address: string): void { this.book.search[shop] = address; this.save() }
 
-  /** Takes a shop's basket for one job. False when another job is still busy with it. */
-  claim(shop: string, job: string): boolean {
-    const holder = this.filling.get(shop) ?? job
-    this.filling.set(shop, holder)
-    return holder === job
+  /**
+   * Takes a shop's basket for one job. A job that has been waiting for the owner for a while does not keep it from the others:
+   * they take it over, and the one that waited hears about it before it does anything else there.
+   */
+  claim(shop: string, job: string): 'mine' | 'taken over' | 'lost' | 'busy' | 'waiting' {
+    const holder = this.filling.get(shop) ?? job, waits = this.resting.get(holder)
+    if (holder !== job && (waits === undefined || Date.now() - waits < PATIENCE)) return waits === undefined ? 'busy' : 'waiting'
+    this.filling.set(shop, job)
+    if (holder !== job) this.lost.add(`${holder} ${shop}`)
+    return this.lost.delete(`${job} ${shop}`) ? 'lost' : holder === job ? 'mine' : 'taken over'
   }
-  letGo(job: string): void { for (const [shop, holder] of this.filling) if (holder === job) this.filling.delete(shop) }
+  /** Says that a job is waiting for the owner, or that it goes on. */
+  rest(job: string, waits: boolean): void { if (waits) this.resting.set(job, Date.now()); else this.resting.delete(job) }
+  letGo(job: string): void {
+    for (const [shop, holder] of this.filling) if (holder === job) this.filling.delete(shop)
+    for (const each of this.lost) if (each.startsWith(`${job} `)) this.lost.delete(each)
+    this.resting.delete(job)
+  }
 
   /** The words that were typed came back in the address: that is how this site is searched. */
   learnSearch(words: string, address: string): void {
@@ -224,7 +242,10 @@ export function searchBox(): string | null {
   return null
 }
 
-/** The button that puts one product in the basket, or makes it one more. */
+/**
+ * The button that puts one product in the basket, or makes it one more. A product's page is full of other products with
+ * the same button, and those may come first. Rather none than one of theirs.
+ */
 export function basketButton({ address, more }: { address: string; more: boolean }): Element | null {
   const link = [...document.querySelectorAll<HTMLAnchorElement>('a[href]')].find(each => each.href === address)
   let card: HTMLElement | null = link ?? null
@@ -238,9 +259,50 @@ export function basketButton({ address, more }: { address: string; more: boolean
     const box = item.getBoundingClientRect()
     return box.width > 0 && box.height > 0 && wanted.test(name(item)) && !/favou?rite|wish|list/i.test(name(item)) && !(item as HTMLButtonElement).disabled
   })
-  const inCard = card ? buttons(card.matches('button, a') ? card.parentElement ?? card : card) : []
-  // On the product's own page there is one main button and no card.
-  return inCard[0] ?? (location.href === address ? buttons(document)[0] ?? null : null)
+  const here = location.href.split('#')[0] === address.split('#')[0] || (!link && location.pathname === new URL(address).pathname)
+  if (!here) return (card ? buttons(card.matches('button, a') ? card.parentElement ?? card : card) : [])[0] ?? null
+  // Products of one shop have addresses that look alike: /kettle/PLID12 and /toaster/PLID34, or /products/kettle and /products/toaster.
+  const parts = (path: string) => path.split('/').filter(Boolean)
+  /** The part of an address that is a number, like PLID95228802 or kettle-10452.html, without that number. Empty for a name. */
+  const number = (part: string) => /^(?:.*-)?([a-z_]*)\d{3,}(\.\w+)?$/i.exec(part)?.slice(1).join('0') ?? ''
+  const own = parts(location.pathname), numbered = own.some(number)
+  const another = (each: HTMLAnchorElement) => {
+    if (each.host !== location.host || each.pathname === location.pathname) return false
+    const its = parts(each.pathname)
+    if (its.length !== own.length) return false
+    if (numbered) return own.every((part, at) => number(part) === number(its[at]!))
+    return its[0] === own[0] || (own.length === 1 && (!!each.querySelector('img') || !!each.closest('h1, h2, h3, h4, h5, h6')))
+  }
+  const all = buttons(document), title = document.querySelector('h1')
+  const ranked = all.flatMap(button => {
+    // Everything around this button, up to where the next one like it begins.
+    let box: Element = button
+    while (box.parentElement && box.parentElement !== document.body && !all.some(each => each !== button && box.parentElement!.contains(each))) box = box.parentElement
+    const main = !!title && box.contains(title)
+    if (!main && [...box.querySelectorAll<HTMLAnchorElement>('a[href]')].some(another)) return []
+    return [{ button, rank: (main ? 0 : 2) + (more || /\b(basket|cart|trolley|bag)\b/i.test(name(button)) ? 0 : 1), top: button.getBoundingClientRect().top }]
+  })
+  return ranked.sort((one, two) => one.rank - two.rank || one.top - two.top)[0]?.button ?? null
+}
+
+/** What lies over the middle of the page, or calls itself a dialog: the way to it from the top of the page, and the first words in it. */
+export function onTop(): { path: string; says: string } | null {
+  const seen = (item: Element) => { const box = item.getBoundingClientRect(); return box.width > 40 && box.height > 40 && box.bottom > 0 && box.right > 0 && box.top < innerHeight && box.left < innerWidth && item.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !item.closest('[aria-hidden=true]') }
+  const words = (item: Element) => ((item as HTMLElement).innerText ?? '').replace(/\s+/g, ' ').trim()
+  const all = words(document.body).length
+  const found = [...document.querySelectorAll('dialog[open], [role=dialog], [role=alertdialog], [aria-modal=true]')].filter(seen)
+  for (const [x, y] of [[0.5, 0.5], [0.5, 0.3], [0.5, 0.7]] as const) {
+    let over: Element | null = null
+    for (let item = document.elementFromPoint(innerWidth * x, innerHeight * y); item && item !== document.body; item = item.parentElement) if (getComputedStyle(item).position === 'fixed') over = item
+    // Some sites put the whole page in such a layer.
+    if (over && words(over).length < all / 2) found.push(over)
+  }
+  // The last one that opened lies on top.
+  const top = found.filter(item => /\p{L}{2}/u.test(words(item))).at(-1)
+  if (!top) return null
+  const steps: string[] = []
+  for (let item: Element = top; item.parentElement; item = item.parentElement) steps.unshift(`${item.localName.replace(/[^\w-]/g, '')}:nth-child(${[...item.parentElement.children].indexOf(item) + 1})`)
+  return { path: `html > ${steps.join(' > ')}`, says: words(top).slice(0, 120) }
 }
 
 /** Whether a box that covers the page is about signing in. Only the owner can do that. */

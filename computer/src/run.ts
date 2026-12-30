@@ -61,7 +61,7 @@ export class Run {
       tainted: job.origin === 'teammate' || this.journal.find('result').some(entry => entry.outside),
       deals: this.journal.find('deals').at(-1)?.deals.map(deal => ({ ...deal })) ?? [],
       saveDeals: () => this.journal.write({ t: 'deals', deals: this.context.deals.map(deal => ({ ...deal })) }),
-      settled: async deal => { await desk.idle(job.id, this.open.get(deal.id) ?? Promise.resolve()); this.since = performance.now() },
+      settled: async deal => { await this.owner(this.open.get(deal.id) ?? Promise.resolve()); this.since = performance.now() },
       leaving: this.stop.signal,
       search: (words, tab) => search(words, { browsers: desk.browsers, mind: desk.model(), env: desk.env, tab, signal: this.stop.signal }),
       quick: words => { const mind = desk.model(); return mind.searches ? within(mind.search(words, this.stop.signal), QUICK, this.stop.signal).then(hits => hits ?? []) : null },
@@ -282,6 +282,12 @@ export class Run {
     }
   }
 
+  /** Waits for the owner. Meanwhile other chats may need what this one holds. */
+  private async owner<T>(reply: Promise<T>): Promise<T> {
+    this.desk.shops.rest(this.job.id, true)
+    try { return await this.desk.idle(this.job.id, reply) } finally { this.desk.shops.rest(this.job.id, false) }
+  }
+
   private async perform(item: Item, turn: number): Promise<string> {
     await this.steady()
     const { tool, args } = item
@@ -315,7 +321,7 @@ export class Run {
       let answer: Decision
       if (asked.reply instanceof Promise) {
         step('waiting')
-        answer = await this.desk.idle(this.job.id, asked.reply)
+        answer = await this.owner(asked.reply)
         this.since = performance.now()
       } else answer = asked.reply
       this.stop.signal.throwIfAborted()

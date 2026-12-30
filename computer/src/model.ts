@@ -1,5 +1,6 @@
 // One small client for any model that speaks the "chat completions" format,
 // which is nearly all of them, hosted or local.
+import { json } from './api.ts'
 import { env, type ModelSettings } from './config.ts'
 import { fetch, type Response } from './net.ts'
 import type { Hit } from './search.ts'
@@ -85,7 +86,7 @@ export class Model {
     const options = { ...(env.modelOptions ?? this.preset?.options), ...(quick ? this.preset?.quick : {}) }
     const thought = this.preset?.thought
     const told = thought ? messages.map(message => message.role === 'assistant' ? { [thought]: '', ...message } : message) : messages
-    const body = JSON.stringify({ model, messages: told, ...(tools.length ? { tools, tool_choice: 'auto' } : {}), stream: true, ...options })
+    const body = json({ model, messages: told, ...(tools.length ? { tools, tool_choice: 'auto' } : {}), stream: true, ...options })
     for (let attempt = 0; ; attempt++) {
       let response: Response
       const quiet = new AbortController()

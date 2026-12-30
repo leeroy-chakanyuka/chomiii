@@ -20,7 +20,8 @@ Every chat can use everything: the same browser and logins, files, calendar, ema
 orders. What you agreed to with *Always* counts in all of them, and a chat can look things up in your other chats.
 
 - Each chat keeps its own page open, so two chats can work side by side.
-- A basket belongs to your login, so only one chat at a time fills it at a shop. The other one says so.
+- A basket belongs to your login, so only one chat at a time fills it at a shop. The other one says so. A chat that has waited
+  for you for two minutes gives the basket up. When it goes on, it has to look at the basket again before it can pay.
 - **Teammates** are optional: the same chomiii with a job, and if you like a model, of its own. You pick one when you start
   a chat. chomiii can also hand a teammate a task by itself.
 - **People, routines and skills** have no screens. Say it in a chat: "Sam is flexible", "every weekday at 7 tell me what is on",
@@ -52,9 +53,10 @@ an ordinary laptop. So looking things up goes in this order:
 
 1. The **search service** that comes with the model is asked about every shop at once. DeepSeek has one, and it answers in a second.
 2. Meanwhile the browser looks at **live prices**, only in shops it can search by address (Takealot, Checkers, Pick n Pay and
-   any shop it has learned).
+   any shop it has learned). When you name one shop, that shop is always asked itself, however slow it is.
 3. After 5 seconds you get what is there by then. One slow shop never costs you the others, and its page is closed.
 4. A page that has to be read is fetched like a link preview, without a browser. Only a page that builds itself with a script opens a tab.
+5. When you name a site, the answer has to come from that site. If it does not let chomiii in, the answer says so first.
 
 A price from a search is marked "about". The real one is read from the shop's own page before anything is bought.
 
@@ -64,7 +66,7 @@ The common jobs are one step each, done in code:
 | --- | --- |
 | `shop_find` | Searches several shops, or the menu of a restaurant chain, for several things at the same time and brings back names, prices and links. With a number of calories it reads the label on every product page, and never guesses |
 | `web_search`, `web_read` | Several searches, or several pages, at the same time |
-| `basket_add` | Puts everything in the basket and opens it. Told your choices for the till, it goes straight on to the button that pays |
+| `basket_add` | Puts everything in the basket and opens it. Told your choices for the till, it goes straight on to the button that pays. It never presses the button of another product on the page, and stops when the basket shows something else |
 | `checkout` | Walks through the whole till with your choices, says no to offers, and stops at the button that pays |
 | `buy_again` | Repeats an earlier order from its noted steps |
 
@@ -74,7 +76,7 @@ Nothing may wait for ever:
 
 | What | Limit | Then |
 | --- | --- | --- |
-| One page | 8 seconds of silence, 4 without the browser | That site is left alone for a minute, and the answer says so |
+| One page | 8 seconds of silence, 4 without the browser | That site is left alone for a minute, and the answer says so. A site that has just worked gets 16 seconds, and only the page that did not come is left alone |
 | A meal under a number of calories | The first shop that has one | The slower shops are not waited for |
 | All shops together | 5 seconds, or 12 when nothing at all has come in | You get what is there, and what could not be checked is named |
 | A job that only looks things up | 30 seconds | It answers with what it has. `CHOMIII_LOOK_SECONDS` changes this |
