@@ -39,7 +39,7 @@ export function NewChat({ state, steps, outbox, voice, onSkip, onStarted }: {
         <span className="in-margin" />
         <div className="in-body">
           <h2 ref={title} tabIndex={-1}>What can I do for you?</h2>
-          <p>Say it in your own words, like you would to a friend.</p>
+          <p>Say it in your own words. I ask before I send, cancel or pay for anything, and I keep a record of what I do.</p>
         </div>
       </div>}
       <SetupCard steps={steps} onSkip={onSkip} />
