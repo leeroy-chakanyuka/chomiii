@@ -1,7 +1,11 @@
-/* The list of chats on the left, the chat in the middle, one panel on the right. */
+/* Ledger. The index of chats on the left, the record of one chat in the middle, one panel on the right. */
 .team { height: 100dvh; display: flex; background: var(--paper); overflow: hidden; }
 .team button:active:not(:disabled) { transform: translateY(1px); }
 
+/* ---- the record's grid: a narrow margin for the time or a mark, the words beside it ---- */
+.row { display: grid; grid-template-columns: var(--margin) minmax(0, 1fr); column-gap: var(--gap); align-items: baseline; }
+.in-margin { grid-column: 1; justify-self: end; text-align: right; font: var(--t-13) var(--mono); color: var(--soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.in-body { grid-column: 2; min-width: 0; }
 .tick { flex: none; vertical-align: -3px; color: var(--soft); }
 .tick[data-kind='now'] { color: var(--green); }
 .tick[data-kind='now'] .tick-track { stroke: var(--edge); }
@@ -57,6 +61,7 @@
 .chat-menu.asking { left: 12px; padding: 16px; gap: 12px; }
 .chat-rename { grid-column: 1 / -1; padding: 8px 0; display: grid; gap: 8px; }
 .chat-rename input { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--green); border-radius: var(--r-2); background: var(--card); }
+.chat-rename .row, .chat-menu .row, .confirm .row, .memories .row, .panel .row { display: flex; }
 .index-empty { padding: 16px 24px; color: var(--soft); }
 .chat-list footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 24px; border-top: 1px solid var(--line); font: var(--t-13) var(--sans); }
 .chat-list footer a { color: var(--ink); text-decoration: none; padding: 12px 0; }
@@ -200,8 +205,8 @@
 .stack { display: flex; flex-direction: column; gap: 16px; align-items: stretch; line-height: 1.5; font-size: 14px; }
 .stack > .outline-button, .stack > .primary-button, .stack > .text-button, details > .outline-button { align-self: flex-start; }
 .part { padding-top: 20px; margin-top: 4px; border-top: 1px solid var(--line); }
-.row { display: flex; gap: 10px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
-.row.start { justify-content: flex-start; }
+.panel .row, .confirm .row, .chat-menu .row, .chat-rename .row { gap: 12px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
+.panel .row.start, .memories .row { justify-content: flex-start; }
 .field label { display: grid; gap: 6px; }
 .field label > span, .colours legend { font-size: 13px; font-weight: 650; }
 .field small, .check small { color: var(--soft); font-size: 12.5px; line-height: 1.5; font-weight: 400; }

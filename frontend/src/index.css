@@ -18,6 +18,8 @@
   --t-13: 13px/20px; --t-15: 15px/24px; --t-17: 17px/28px; --t-21: 21px/28px; --t-28: 28px/36px; --t-40: 40px/44px;
   /* Three corners: a mark, a control, a thing that floats. */
   --r-1: 2px; --r-2: 6px; --r-3: 12px;
+  /* The margin of a record: the time or a mark stands in it, the words beside it. */
+  --margin: 64px; --gap: 24px;
 
   font: 400 var(--t-15) var(--sans);
   color: var(--ink);
