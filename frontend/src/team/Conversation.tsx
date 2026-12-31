@@ -13,6 +13,7 @@ import { Unsent } from './Unsent'
 import { ago, useAction } from './useAction'
 import type { Outbox } from './useOutbox'
 import { speak, type Voice } from './useVoice'
+import { clock } from './when'
 
 type Item = { at: number; order: number; message?: TeamMessage; run?: JobRun }
 
@@ -129,12 +130,12 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
           tall.current = scroll.current?.scrollHeight ?? null
           setOlder(current => [page, ...current])
         })}>Show earlier messages</button>}
-        {detail === undefined && !waiting.length && <p className="system-line">Opening…</p>}
+        {detail === undefined && !waiting.length && <p className="row quiet-line"><span className="in-margin" /><span className="in-body">Opening…</span></p>}
         {items.map(item => item.message ? <Message key={item.message.id} message={item.message} />
           : <Job key={item.run!.id} job={item.run!} bot={bots.get(item.run!.botId)} helper={item.run!.origin === 'teammate'} online={computer.online}
             asks={asks.filter(ask => ask.runId === item.run!.id)} onWatch={onWatch} />)}
         {loose.length > 0 && <Asks asks={loose} bot={bots.get(loose[0].botId)} onScreen={onWatch} />}
-        {saying.map(item => <article key={item.id} className="bubble" aria-busy="true" aria-live="off"><MarkdownReply content={words[item.id].text} /></article>)}
+        {saying.map(item => <article key={item.id} className="row letter" aria-busy="true" aria-live="off"><span className="in-margin" /><div className="in-body"><MarkdownReply content={words[item.id].text} /></div></article>)}
         {waiting.map(item => <Unsent key={item.key} item={item} onRetry={() => void outbox.retry(item.key)}
           onEdit={() => { setText([item.text, text].filter(Boolean).join('\n')); outbox.take(item.key); area.current?.focus() }} />)}
         {missing && <SetupCard steps={steps} onSkip={onSkip} />}
@@ -153,11 +154,19 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
 }
 
 function Message({ message }: { message: TeamMessage }) {
-  if (message.author === 'system') return <p className="system-line">{message.text}</p>
-  const mine = message.author === 'user'
-  return <article className={mine ? 'bubble mine' : 'bubble'}>
-    <span className="visually-hidden">{mine ? 'You: ' : 'chomiii: '}</span>
-    {mine ? <p>{message.text}</p> : <MarkdownReply content={message.text} />}
+  if (message.author !== 'user') return <Letter message={message} />
+  return <article className="bubble mine">
+    <span className="visually-hidden">You: </span>
+    <p>{message.text}</p>
     <time dateTime={message.at}>{ago(message.at)}</time>
+  </article>
+}
+
+/** Something that was said back: set as a short letter, with no box around it. */
+function Letter({ message }: { message: TeamMessage }) {
+  if (message.author === 'system') return <p className="row quiet-line"><span className="in-margin" /><span className="in-body">{message.text}</span></p>
+  return <article className="row letter">
+    <time className="in-margin" dateTime={message.at}>{clock(message.at)}</time>
+    <div className="in-body"><span className="visually-hidden">chomiii: </span><MarkdownReply content={message.text} /></div>
   </article>
 }
