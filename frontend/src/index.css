@@ -89,9 +89,11 @@ p { margin: 0; text-wrap: pretty; }
 .markdown code { font: 15px/24px var(--mono); background: var(--mist); border-radius: var(--r-1); padding: 0 4px; }
 .markdown pre { margin: 0 0 16px; padding: 12px 16px; overflow-x: auto; border-radius: var(--r-2); background: var(--mist); }
 .markdown pre code { background: none; padding: 0; }
-.markdown table { border-collapse: collapse; margin: 12px 0 18px; }
-.markdown th, .markdown td { border: 1px solid var(--edge); padding: 7px 12px; text-align: left; }
-.markdown th { background: var(--code-wash); }
+/* A table is a small statement: quiet labels, hairlines, figures that line up. No boxes. */
+.markdown table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 0 0 16px; font: var(--t-15) var(--sans); font-variant-numeric: tabular-nums; }
+.markdown th, .markdown td { padding: 8px 24px 8px 0; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+.markdown th { font: var(--t-13) var(--sans); color: var(--soft); border-bottom-color: var(--edge); white-space: nowrap; }
+.markdown th:last-child, .markdown td:last-child { padding-right: 0; }
 /* Words that are quoted are the thing itself: a draft, a message. A strong left edge marks them. */
 .markdown blockquote { margin: 0 0 16px; padding: 4px 0 4px 20px; border-left: 2px solid var(--ink); }
 .markdown hr { border: 0; border-top: 1px solid var(--line); margin: 24px 0; }
