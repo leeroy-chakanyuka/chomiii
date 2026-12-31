@@ -1,6 +1,7 @@
 // Works one job through to the end: think, ask if needed, act, write it down.
 import { ApiError, type Api, type Decision, type Finished, type Job, type Note, type Step } from './api.ts'
 import { help } from './helper.ts'
+import { ownUp, skipped } from './honest.ts'
 import { Journal } from './journal.ts'
 import { Friendly, type Message, type Model, type ToolCall } from './model.ts'
 import { fit, opening, spokenTime } from './prompt.ts'
@@ -127,6 +128,7 @@ export class Run {
     const replayed = this.replay()
     const { messages } = replayed
     let { turn, read } = replayed
+    let muddled = 0, pointed = false
     // Pick up a turn that was cut short.
     const last = messages.at(-1)
     if (last?.role === 'assistant') {
@@ -158,10 +160,23 @@ export class Run {
       if (!reply.tool_calls?.length && !over) for (const deal of this.context.deals) if (deal.said === 'waiting') await this.context.settled(deal)
       // Something the owner said while the model was thinking comes first.
       if (!reply.tool_calls?.length && !over && journal.find('note').length > read) continue
+      // Now and then a model writes its tool calls out as words. Nobody should get that for an answer.
+      if (!reply.tool_calls?.length && !over && muddled < 2 && this.writtenOut(reply.content ?? '')) {
+        muddled++
+        messages.push({ role: 'user', content: 'That came out as text, so no tool was called. Call the tools themselves, or answer the owner in plain words.' })
+        continue
+      }
+      // The owner pointed at a site, a search quoted it, and the site itself was never asked: that is worth one more step.
+      const past = !reply.tool_calls?.length && !over && !pointed && this.looking ? skipped(this.job.goal, messages, this.context.browsers.triedIn(this.context.tab.chat)) : null
+      if (past) {
+        pointed = true
+        messages.push({ role: 'user', content: `You have not opened ${past} itself: what a search quotes from it is second hand. Read the page there now, with web_read, then answer. If it cannot be read, begin your answer by saying so.` })
+        continue
+      }
       turn++
       journal.write({ t: 'assistant', message: reply, read })
       messages.push(reply)
-      if (!reply.tool_calls?.length || over) return { status: 'done', text: reply.content ?? 'I ran out of steps for this job.' }
+      if (!reply.tool_calls?.length || over) return { status: 'done', text: this.writtenOut(reply.content ?? '') ? this.withoutModel() : ownUp(reply.content ?? 'I ran out of steps for this job.', this.job.goal, messages) }
       const results = await this.act(turn, reply.tool_calls), waited = Math.round((performance.now() - this.since) / 1000)
       // Left alone, a model goes on checking what it already knows.
       if (this.looking && waited > NUDGE) results.at(-1)!.content += `\n[The owner has waited ${waited} seconds. If this is enough to be useful, answer now and say what is missing.]`
@@ -176,6 +191,11 @@ export class Run {
   }
 
   /** What was found, in our own words, for when the model does not manage to say it. */
+  /** Whether this is a tool call written out as words, which a model does when it loses the thread. */
+  private writtenOut(text: string): boolean {
+    return new RegExp(`^\\s*(<[|｜]?\\/?(tool|function)[_ ▁]?calls?\\b|<(invoke|${[...this.tools.keys()].join('|')})\\b)`, 'i').test(text)
+  }
+
   private withoutModel(): string {
     const shelf = [...this.context.shelf.values()].filter(item => !item.soldOut).slice(0, 8).map(item => `- [${item.name}](${item.address}), ${item.price}`)
     const pages = [...new Map(this.context.found.map(hit => [hit.address, `- [${hit.title}](${hit.address})`])).values()].slice(0, 6), found = shelf.length ? shelf : pages

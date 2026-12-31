@@ -6,7 +6,7 @@ import { describe, test } from 'node:test'
 import type { Think } from '../demo/world.ts'
 import { squeeze } from '../src/browser.ts'
 import { Model, untracked, type Message } from '../src/model.ts'
-import { pageInWords } from '../src/read.ts'
+import { pageInWords, readPlain } from '../src/read.ts'
 import type { Hit } from '../src/search.ts'
 import { shopNamed } from '../src/shops.ts'
 import { openOffice, type Office } from './office.ts'
@@ -47,6 +47,18 @@ function opened(office: Office): string[] {
     Object.assign(browsers, { [name]: (...args: unknown[]) => { pages.push(`${name} ${String(args[1])}`); return real(...args) } })
   }
   return pages
+}
+/** A PDF with one line of words on each page, as small as the format allows. */
+function pdf(pages: string[]): Uint8Array {
+  const parts = ['<< /Type /Catalog /Pages 2 0 R >>', `<< /Type /Pages /Kids [${pages.map((_line, index) => `${4 + index * 2} 0 R`).join(' ')}] /Count ${pages.length} >>`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']
+  for (const [index, line] of pages.entries()) {
+    const drawn = `BT /F1 12 Tf 72 720 Td (${line}) Tj ET`
+    parts.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + index * 2} 0 R >>`, `<< /Length ${drawn.length} >>\nstream\n${drawn}\nendstream`)
+  }
+  let file = '%PDF-1.4\n'
+  const starts = parts.map((part, index) => { const start = file.length; file += `${index + 1} 0 obj\n${part}\nendobj\n`; return start })
+  return new TextEncoder().encode(`${file}xref\n0 ${parts.length + 1}\n0000000000 65535 f \n${starts.map(start => `${String(start).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${parts.length + 1} /Root 1 0 R >>\nstartxref\n${file.length}\n%%EOF\n`)
 }
 const seconds = async (work: Promise<unknown>) => { const from = performance.now(); await work; return (performance.now() - from) / 1000 }
 
@@ -110,6 +122,50 @@ describe('looking something up', { timeout: 60_000 }, () => {
     assert.ok(took < 9, `it took ${took} s`)
   }))
 
+  test('a page that says "one moment" and sends you on by itself is waited for', () => inOffice(async (office, at) => {
+    let visits = 0
+    const story = 'The grant is paid from the fifth of the month at any post office. '.repeat(8)
+    office.world.sites = { 'pretend-moment': () => visits++ ? `<h1>Payment dates</h1><p>${story}</p>` : '<p>One moment, please...</p><script>setTimeout(() => location.reload(), 3500)</script>' }
+    office.world.think = script({ do: [['web_read', { addresses: [at('pretend-moment')] }]] })
+    await office.run(office.job()).work()
+    assert.match(results(office.world.asked.at(-1)!)[0] ?? '', /Payment dates[^]*The grant is paid from the fifth/)
+  }))
+
+  test('a long page gives up the lines that were asked for, however far down they are', () => inOffice(async (office, at) => {
+    const filler = (about: string) => Array.from({ length: 150 }, (_none, index) => `<p>${about} number ${index} has nothing to do with it and goes on for a while to fill the page.</p>`).join('')
+    office.world.sites = { 'pretend-routers': () => `<h1>Router logins</h1>${filler('Router model')}<p>Archer C6: the login is admin and the password is admin.</p>${filler('Another model')}` }
+    const addresses = [at('pretend-routers')]
+    office.world.think = script({ do: [['web_read', { addresses }]] }, { do: [['web_read', { addresses, find: 'Archer C6 password' }]] }, { do: [['web_read', { addresses, find: 'Huawei B315' }]] })
+    await office.run(office.job()).work()
+    const [plain = '', found = '', none = ''] = results(office.world.asked.at(-1)!)
+    assert.doesNotMatch(plain, /Archer C6/)
+    assert.match(found, /Router logins[^]*\[Further down the page, the lines that mention "Archer C6 password":\][^]*Archer C6: the login is admin and the password is admin\./)
+    assert.ok(found.length < 11_000, 'still cut to size')
+    assert.match(none, /Nothing further down it mentions "Huawei B315"/)
+  }))
+
+  test('a PDF is read in words, a few pages at a time, and its address says where to read on', () => inOffice(async (office, at) => {
+    const fees = pdf(['Plan A costs R100 a month for one person.', 'Plan B costs R200 a month for one person.', 'Plan C costs R300 a month for one person.'])
+    office.world.sites = { 'pretend-fees': () => ({ file: fees, type: 'application/pdf' }), 'pretend-scan': () => ({ file: pdf(['']), type: 'application/pdf' }) }
+    const address = `${at('pretend-fees')}/fees-2027.pdf`
+    office.world.think = script({ do: [['web_read', { addresses: [address, `${address}#page=3`, `${at('pretend-scan')}/scan.pdf`] }]] }, { do: [['browser_open', { url: address }]] })
+    let tabs = 0
+    const real = office.desk.browsers as unknown as { aside(tab: unknown): Promise<unknown> }, aside = real.aside.bind(real)
+    real.aside = tab => { tabs++; return aside(tab) }
+    await office.run(office.job()).work()
+    const [read = '', inBrowser = ''] = results(office.world.asked.at(-1)!)
+    const [whole = '', last = '', scan = ''] = read.split(/\n\n(?=<outside|http)/)
+    assert.match(whole, /\[Page 1 of 3\]\nPlan A costs R100[^]*\[Page 3 of 3\]\nPlan C costs R300/)
+    assert.doesNotMatch(last, /Plan A|Plan B/)
+    assert.match(last, /\[Page 3 of 3\]\nPlan C costs R300/)
+    assert.match(scan, /COULD NOT CHECK: .*gave a PDF with no words in it, only pictures/)
+    assert.match(inBrowser, /Plan A costs R100/, 'a browser nobody looks at shows a PDF as an empty page')
+    assert.equal(tabs, 0, 'no tab is needed for a PDF')
+    const first = await readPlain(address, { signal: new AbortController().signal, privateNetwork: true, most: 30 })
+    assert.doesNotMatch(first!.text, /Plan B/)
+    assert.match(first!.text, /To read on from page 2, add #page=2 to its address\.\]$/)
+  }))
+
   test('a page that says it all in its own text is read without the browser, and one that builds itself is not', () => inOffice(async (office, at) => {
     const story = 'Our kitchen is open until ten at night. '.repeat(30)
     office.world.sites = {
@@ -150,6 +206,75 @@ describe('looking something up', { timeout: 60_000 }, () => {
     const found = results(office.world.asked.at(-1)!)
     for (const text of found) assert.match(text, /COULD NOT CHECK.*pretend-broken\.localhost says that something went wrong on its side/)
     assert.equal(found.length, 2)
+  }))
+
+  test('a page that answers is not shut because its www twin hangs', () => inOffice(async (office, at) => {
+    office.world.sites = { 'pretend-twin': () => `<h1>Grant status</h1><p>${'If it was declined, you may appeal within ninety days. '.repeat(12)}</p>`, www: never }
+    const twin = at('pretend-twin')
+    office.world.think = script({ do: [['web_read', { addresses: [twin, twin.replace('//', '//www.')] }]] }, { do: [['web_read', { addresses: [`${twin}/#appeal`] }]] })
+    await office.run(office.job()).work()
+    const [both = '', again = ''] = results(office.world.asked.at(-1)!)
+    assert.match(both, /COULD NOT CHECK: pretend-twin\.localhost did not answer a quick read within/)
+    assert.match(again, /Grant status\nIf it was declined/)
+  }))
+
+  test('a page too slow for the quick read may still be opened in the browser', () => inOffice(async (office, at) => {
+    let asked = 0
+    office.world.sites = { 'pretend-heavy': () => asked++ ? '<h1>Data bundles</h1><p>One gigabyte for thirty days costs R85.</p>' : never() }
+    const page = at('pretend-heavy')
+    office.world.think = script({ do: [['web_read', { addresses: [page] }]] }, { do: [['web_read', { addresses: [page] }]] }, { do: [['browser_open', { url: page }]] })
+    await office.run(office.job()).work()
+    const [first = '', again = '', opened = ''] = results(office.world.asked.at(-1)!)
+    assert.match(first, /did not answer a quick read within 1 seconds\. browser_open may still get it/)
+    assert.match(again, /did not answer a moment ago/, 'the quick read is not repeated')
+    assert.match(opened, /One gigabyte for thirty days costs R85/)
+  }))
+
+  test('a guessed address that is not there brings back the pages the site does have', () => inOffice(async (office, at) => {
+    const front = `<h1>Pretend Mobile</h1><nav><a href="/shop/prepaid/data-bundles">Prepaid data bundles</a> <a href="/shop/contracts">Contracts</a> <a href="/help/coverage-map">Coverage map</a> <a href="/about">About us</a> <a href="/stores">Find a store</a></nav><p>${'Welcome to Pretend Mobile. '.repeat(30)}</p>`
+    office.world.sites = { 'pretend-mobile': path => path === '/' ? front : path === '/shop/prepaid/data-bundles' ? `<h1>Prepaid data bundles</h1><p>${'One gigabyte for thirty days costs R85. '.repeat(15)}</p>` : { missing: '<h1>This page no longer exists.</h1>' } }
+    const site = at('pretend-mobile')
+    office.world.think = script({ do: [['web_read', { addresses: [`${site}/home/data-bundles`] }]] }, { do: [['web_read', { addresses: [`${site}/home/roaming`] }]] })
+    await office.run(office.job()).work()
+    const [close = '', far = ''] = results(office.world.asked.at(-1)!)
+    assert.match(close, /has no such page\. Do not guess another address\. Pages it does have that come close:\n {2}- Prepaid data bundles: http:\/\/pretend-mobile\.localhost:\d+\/shop\/prepaid\/data-bundles/)
+    assert.doesNotMatch(close, /About us/)
+    assert.match(far, /Pages it does have:\n {2}- Prepaid data bundles: [^\n]+\n {2}- Contracts: /, 'nothing close, so the menu')
+  }))
+
+  test('a page that only says "not found" in words counts as not there, read plainly or in the browser', () => inOffice(async (office, at) => {
+    const menu = '<nav><a href="/cover/funeral-plans">Funeral plans</a> <a href="/cover/life">Life cover</a> <a href="/branches">Branches</a></nav>'
+    office.world.sites = {
+      'pretend-wordy': path => path.startsWith('/cover/') ? `<h1>Funeral plans</h1><p>${'Cover from R55 a month. '.repeat(30)}</p>` : `<title>Pretend Cover</title>${menu}<main><h1>Oops! That page can't be found.</h1><p>${'Try the menu, or search the site. '.repeat(20)}</p></main>`,
+      'pretend-scripted': path => path.startsWith('/cover/') ? '<h1>Funeral plans</h1>' : `${menu}<h2>This page no longer exists.</h2><script>document.title = 'Pretend Cover'</script>`,
+    }
+    office.world.think = script({ do: [['web_read', { addresses: [`${at('pretend-wordy')}/funeral-cover`, `${at('pretend-scripted')}/funeral-cover`] }]] })
+    await office.run(office.job()).work()
+    const [both = ''] = results(office.world.asked.at(-1)!)
+    assert.match(both, /pretend-wordy\.localhost has no such page\. Do not guess another address\. Pages it does have that come close:\n {2}- Funeral plans: http:\/\/pretend-wordy\.localhost:\d+\/cover\/funeral-plans\n {2}- Life cover: /)
+    assert.match(both, /pretend-scripted\.localhost has no such page\. Do not guess another address\. Pages it does have that come close:\n {2}- Funeral plans: http:\/\/pretend-scripted\.localhost:\d+\/cover\/funeral-plans/)
+  }))
+
+  test('a page that comes back empty is called empty, and one that is slow to draw itself gets a moment', () => inOffice(async (office, at) => {
+    office.world.sites = {
+      'pretend-bare': () => '<title>TAB</title><div id="app"></div>',
+      'pretend-late': () => `<title>Races</title><div id="app"></div><script>setTimeout(() => { document.getElementById('app').innerHTML = '<h1>Today at Greyville</h1><p>${'Race 4 is off at 14:55. '.repeat(12)}</p>' }, 1500)</script>`,
+    }
+    office.world.think = script({ do: [['web_read', { addresses: [at('pretend-bare'), at('pretend-late')] }]] })
+    await office.run(office.job()).work()
+    const [both = ''] = results(office.world.asked.at(-1)!)
+    assert.match(both, /COULD NOT CHECK: pretend-bare\.localhost showed an empty page here\./)
+    assert.match(both, /Today at Greyville[^]*Race 4 is off at 14:55/)
+  }))
+
+  test('on a long page that is open, the words to find bring back their lines without scrolling', () => inOffice(async (office, at) => {
+    const rows = (from: number) => Array.from({ length: 400 }, (_, index) => `<tr><td>${from + index}</td><td>Club number ${from + index}</td><td>${index % 9} points</td></tr>`).join('')
+    office.world.sites = { 'pretend-table': () => `<h1>The log</h1><table>${rows(1)}<tr><td>401</td><td>Sandton Rovers</td><td><button>87 points</button></td></tr>${rows(402)}</table>` }
+    office.world.think = script({ do: [['browser_open', { url: at('pretend-table') }]] }, { do: [['browser_read', { find: 'Sandton Rovers' }]] })
+    await office.run(office.job()).work()
+    const [first = '', second = ''] = results(office.world.asked.at(-1)!)
+    assert.doesNotMatch(first, /Sandton Rovers/, 'the page is too long for the first part to reach it')
+    assert.match(second, /lines that mention "Sandton Rovers"[^]*Sandton Rovers[^]*button "87 points" \[ref=e\d+\]/)
   }))
 
   test('a silent site is not waited for twice', () => inOffice(async (office, at) => {
@@ -276,6 +401,25 @@ describe('looking something up', { timeout: 60_000 }, () => {
     assert.equal(office.ended[0]?.text, 'White it is.')
     assert.ok(office.world.asked.at(-1)!.every(message => !message.content?.includes('time for looking')))
   }, { lookSeconds: 1 }))
+
+  test('a site the owner pointed at, that a search only quoted, is read itself before the answer', () => inOffice(async (office, at) => {
+    office.world.sites = {
+      'pretend-ads': () => `<h1>Fridges</h1><p>${'Defy 300 litre fridge, R 1,900, Randburg. '.repeat(12)}</p>`,
+      'pretend-search': () => `<ol><li><h2><a href="/go?uddg=${encodeURIComponent(`${at('pretend-ads')}/fridges`)}">Fridges for sale</a></h2><p>Second hand fridges from R 1,500</p></li></ol>`,
+    }
+    office.desk.env.searchEngines = [`${at('pretend-search')}/?q={words}`]
+    office.world.think = messages => {
+      const told = messages.some(message => message.role === 'user' && /You have not opened pretend-ads\.localhost itself/.test(message.content ?? ''))
+      if (!messages.some(message => message.role === 'assistant')) return { do: [['web_search', { queries: ['second hand fridge'] }]] }
+      return told && results(messages).length < 2 ? { do: [['web_read', { addresses: [`${at('pretend-ads')}/fridges`] }]] } : { say: told ? 'A Defy for R 1,900.' : 'From R 1,500.' }
+    }
+    await office.run(office.job({ goal: 'find me a second hand fridge on pretend ads' })).work()
+    assert.equal(office.ended.at(-1)?.text, 'A Defy for R 1,900.')
+    assert.match(results(office.world.asked.at(-1)!).at(-1)!, /Defy 300 litre fridge/)
+    // Asked without pointing at a site, the same search is answered as it is.
+    await office.run(office.job({ goal: 'find me a second hand fridge' })).work()
+    assert.equal(office.ended.at(-1)?.text, 'From R 1,500.')
+  }))
 
   test('without a search of its own, the web is searched like a person would', () => inOffice(async (office, at) => {
     office.world.sites = {

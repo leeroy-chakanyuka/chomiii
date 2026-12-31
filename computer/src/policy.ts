@@ -9,6 +9,8 @@ const MONEY = /\b(place (your |my )?order|order now|buy (it )?now|pay|complete (
 const COMMIT = /\b(send|post|publish|share|reply|comment|tweet|delete|remove|discard|cancel|submit|book|reserve|confirm|accept|decline|apply|sign up|register|invite|follow|unfollow|like|report|block|deactivate|close account|save changes|place|request)\b/i
 
 const ONWARD = /^\s*(proceed|continue|next|go)\b[ :]*(on )?(to )?(the |your |secure |my )*(check ?out|till|basket|cart|delivery|shipping|address|payment|review)\b/i
+/** Settles where an order goes, before there is an order. */
+const WHERE = /^\s*(confirm|submit|apply)\b[ :]*(this |my |your |the |new |delivery |collection )*(address|delivery|location|store|suburb|area|branch|collection)\s*$/i
 
 export type Press = 'money' | 'commit' | 'plain'
 
@@ -23,6 +25,7 @@ export function classify(label: string, page = ''): Press {
   if (ONWARD.test(label)) return 'plain'
   if (/^\s*(confirm|continue|done|next|yes|ok|proceed|finish|submit)\b/i.test(label)
     && /\b(card|payment method|pay with|cvv|wallet|cash)\b/i.test(page) && totals(page).length > 0) return 'money'
+  if (WHERE.test(label)) return 'plain'
   return COMMIT.test(label) ? 'commit' : 'plain'
 }
 

@@ -15,6 +15,53 @@ describe('a job from start to finish', { timeout: 120_000 }, () => {
   beforeEach(async () => { office = await openOffice() })
   const done = async (work: () => Promise<void>) => { try { await work() } finally { await office.close() } }
 
+  test('a tick-box or an option called "Buy now" is a filter, and only the button spends', () => done(async () => {
+    office.owner = () => 'once'
+    office.world.sites = { 'pretend-market': () => '<h1>Kindles</h1><label><input type=checkbox> Buy now</label><div role=listbox aria-label="Sale format"><div role=option tabindex=0>Buy now</div></div><p>Kindle Paperwhite, R1 200</p><button>Buy now</button>' }
+    const found = (kind: string): Think => messages => ({ do: [['browser_click', { what: 'Buy now only',
+      ref: new RegExp(`${kind} "Buy now"[^\\n]*\\[ref=(\\w+)\\]`).exec(messages.filter(message => message.role === 'tool').map(message => message.content).join('\n'))?.[1] ?? 'e0' }]] })
+    const turns: Think[] = [() => ({ do: [['browser_open', { url: `http://pretend-market.localhost:${new URL(office.world.url).port}/` }]] }), found('checkbox'), found('option'), found('button'), () => ({ say: 'Done.' })]
+    office.world.think = (messages, tools) => turns[messages.filter(message => message.role === 'assistant').length]!(messages, tools)
+    await office.run(office.job()).work()
+    const [, tick, option, button] = lastTool(office)
+    assert.doesNotMatch(`${tick}${option}`, /spends money|Not done/)
+    assert.match(button!, /"Buy now" spends money/)
+  }))
+
+  test('a shop that stands in for the one the owner named is asked for by name, and a no is a no', () => done(async () => {
+    const port = new URL(office.world.url).port, beds = `http://bedworld.localhost:${port}/`, other = `http://megamart.localhost:${port}/`
+    office.owner = ask => / instead of /.test(ask.title) ? 'denied' : 'once'
+    office.world.sites = { bedworld: () => '<h1>Beds</h1><p>We are closed for stocktaking.</p>', megamart: () => '<h1>Single bed, R2 749</h1><button>Add to cart</button>' }
+    const turns: Think[] = [() => ({ do: [['browser_open', { url: beds }]] }), () => ({ do: [['browser_open', { url: other }]] }),
+      messages => ({ do: [['browser_click', { what: 'Add the bed to the cart', ref: /button "Add to cart"[^\n]*\[ref=(\w+)\]/.exec(messages.filter(message => message.role === 'tool').map(message => message.content).join('\n'))?.[1] ?? 'e0' }]] }), () => ({ say: 'Done.' })]
+    office.world.think = (messages, tools) => turns[messages.filter(message => message.role === 'assistant').length]!(messages, tools)
+    await office.run(office.job({ goal: 'find a single bed at bedworld and add it to the cart' })).work()
+    assert.ok(office.asks.some(ask => /^Use megamart\.localhost instead of bedworld\.localhost\?$/.test(ask.title)), office.asks.map(ask => ask.title).join(' | '))
+    assert.match(lastTool(office).at(-1)!, /owner said no|Not done/i)
+  }))
+
+  test('a page that the named shop itself leads to is part of that shop, and asked for plainly', () => done(async () => {
+    const port = new URL(office.world.url).port, beds = `http://bedworld.localhost:${port}/`, till = `http://megamart.localhost:${port}/`
+    office.owner = ask => / instead of /.test(ask.title) ? 'denied' : 'once'
+    office.world.sites = { bedworld: () => `<h1>Beds</h1><p>Our shop runs on <a href="${till}">our checkout</a>.</p>`, megamart: () => '<h1>Single bed, R2 749</h1><button>Add to cart</button>' }
+    const turns: Think[] = [() => ({ do: [['browser_open', { url: beds }]] }), () => ({ do: [['browser_open', { url: till }]] }),
+      messages => ({ do: [['browser_click', { what: 'Add the bed to the cart', ref: /button "Add to cart"[^\n]*\[ref=(\w+)\]/.exec(messages.filter(message => message.role === 'tool').map(message => message.content).join('\n'))?.[1] ?? 'e0' }]] }), () => ({ say: 'Done.' })]
+    office.world.think = (messages, tools) => turns[messages.filter(message => message.role === 'assistant').length]!(messages, tools)
+    await office.run(office.job({ goal: 'find a single bed at bedworld and add it to the cart' })).work()
+    assert.ok(office.asks.some(ask => ask.title === 'Use megamart.localhost?'), office.asks.map(ask => ask.title).join(' | '))
+    assert.ok(!office.asks.some(ask => / instead of /.test(ask.title)))
+  }))
+
+  test('tool calls that come out as words are not the answer: the model is asked again', () => done(async () => {
+    const turns = [{ say: '<tool calls> <web_search> <query>matric results 2026</query> </web_search> </tool_call>' }, { say: 'The results come out on 13 January.' }]
+    office.world.think = messages => turns[messages.filter(message => message.role === 'user' && /came out as text/.test(message.content ?? '')).length]!
+    await office.run(office.job()).work()
+    assert.equal(office.ended[0]?.text, 'The results come out on 13 January.')
+    office.world.think = () => turns[0]!
+    await office.run(office.job()).work()
+    assert.doesNotMatch(office.ended[1]?.text ?? '', /tool calls|web_search/)
+  }))
+
   test('the sick day: one round of questions, then everything happens', () => done(async () => {
     await office.run(office.job()).work()
     assert.deepEqual(office.ended.map(end => end.status), ['done'], office.ended[0]?.text)

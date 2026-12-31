@@ -12,9 +12,10 @@ import { Late, toUtc, within } from './time.ts'
 import { isOwn, type Event, type Google, type Mail } from './google.ts'
 import type { McpTool } from './mcp.ts'
 import type { ToolSpec } from './model.ts'
+import { meant } from './honest.ts'
 import { buys, classify, outside, parseMoney, sameSite, site, totals, wrongTotal, type Money } from './policy.ts'
 import type { Hit } from './search.ts'
-import { asksToSignIn, packCalories, shopNamed, type Order, type Product, type Shops } from './shops.ts'
+import { aboutAddress, asksToSignIn, packCalories, shopNamed, type Box, type Order, type Product, type Shops } from './shops.ts'
 import { sendWhatsApp, WhatsAppNotLinked } from './whatsapp.ts'
 
 export type Args = Record<string, unknown>
@@ -114,6 +115,8 @@ const SIDE = Math.min(Math.max(availableParallelism(), 2), 8)
 const NO_USE = /did not answer|could not be reached|human|turned us away|went wrong on its side/
 const sentence = (error: Error) => error.message.split('\n')[0]!.slice(0, 200)
 const whyNot = (error: Error) => `  COULD NOT CHECK: ${sentence(error)}`
+/** The pages that a site names in place of one it does not have. */
+const others = (error: Error) => /has no such page/.test(error.message) ? error.message.split('\n').slice(1, 11).map(line => `\n  ${line.slice(0, 220)}`).join('') : ''
 const hitLines = (hits: Hit[]) => hits.map(hit => `  - ${hit.title}, ${hit.address}${hit.about ? `\n    ${hit.about}` : ''}`).join('\n') || '  nothing found'
 const short = (value: unknown, max = 60) => { const flat = String(value ?? '').replace(/\s+/g, ' ').trim(); return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat }
 
@@ -212,7 +215,12 @@ async function saidYes(context: Context, deal: Deal): Promise<boolean> {
 async function maySite(context: Context, on?: string): Promise<{ host: string; questions: Question[] }> {
   const host = on ?? site(await context.browsers.where(context.tab))
   if (!host) throw new Refused('Open a page first.')
-  return { host, questions: await agreedSite(context, host) ? [] : [{ key: `site:${host}`, kind: 'approval', title: `Use ${host}?`,
+  if (await agreedSite(context, host)) return { host, questions: [] }
+  // The owner named a shop and this is another one: that is theirs to decide, each time, whatever they allowed this site before.
+  const named = meant(context.job.goal, host, context.browsers.triedIn(context.tab.chat), context.browsers.shownBy(context.tab.chat, host))
+  if (named) return { host, questions: [{ key: `site:${host}`, kind: 'approval', title: `Use ${host} instead of ${named}?`,
+    detail: `You asked for ${named}. ${context.job.bot.name} wants to click and type on ${host} in its place, for: ${short(context.job.goal, 200)}\nIt still asks before it sends, deletes or pays for anything.`, canAlways: false }] }
+  return { host, questions: [{ key: `site:${host}`, kind: 'approval', title: `Use ${host}?`,
     detail: `${context.job.bot.name} wants to click and type on this site for: ${short(context.job.goal, 200)}\nIt still asks before it sends, deletes or pays for anything.`,
     ruleKey: `browser:${host}`, canAlways: true }] }
 }
@@ -418,17 +426,17 @@ function mine({ shops, job, basket }: Context, shop: string): string {
 }
 
 /** Puts things in the basket. The pages load side by side, but the basket fills one by one, or a shop may lose some. */
-async function fill(context: Context, wanted: { name: string; address: string; quantity: number; tab?: string }[]): Promise<{ seen: Seen; lines: string[]; box: string }> {
+async function fill(context: Context, wanted: { name: string; address: string; quantity: number; tab?: string }[]): Promise<{ seen: Seen; lines: string[]; box: Box | undefined }> {
   const { browsers, job, tab } = context, lines = [mine(context, site(wanted[0]!.address)).trim()].filter(Boolean)
   const tabs = wanted.map((item, index) => ({ chat: job.threadId, run: item.tab ?? `${job.id}/buy${index}` }))
   await each(wanted, 6, async (item, index) => { if (!item.tab) await browsers.products(tabs[index]!, item.address, 1).catch(() => []) })
-  let stuck = -1, box = ''
+  let stuck = -1, box: Box | undefined
   const put: { name: string; address: string; quantity: number }[] = []
   for (const [index, { name, address, quantity: all }] of wanted.entries()) {
     const have = context.basket.get(address) ?? 0, quantity = all - have
     if (quantity <= 0) { lines.push(`- ${have} x ${name}: already in the basket`); continue }
-    const { wrong, asks } = stuck >= 0 ? { wrong: 'not tried yet', asks: '' }
-      : await browsers.addToBasket(tabs[index]!, address, quantity).catch((error: Error) => ({ wrong: error.message.split('\n')[0], asks: '' }))
+    const { wrong, asks } = stuck >= 0 ? { wrong: 'not tried yet', asks: undefined }
+      : await browsers.addToBasket(tabs[index]!, address, quantity).catch((error: Error) => ({ wrong: error.message.split('\n')[0], asks: undefined }))
     if (asks) { stuck = index; box = asks }
     if (!asks && !wrong) context.basket.set(address, all)
     put.push({ name, address, quantity })
@@ -487,7 +495,7 @@ const everyone: Tool[] = [
       return `Saved ${person.name}.`
     } }),
 
-  tool('todo_add', 'Add a to-do for the owner.', { title: text('What to do'), due_at: text('Due time with offset, like 2026-12-28T10:00:00+02:00') }, ['title'], {
+  tool('todo_add', 'Add a to-do for the owner, when they ask for one. Never in place of what they asked for: a message to send is not a to-do.', { title: text('What to do'), due_at: text('Due time with offset, like 2026-12-28T10:00:00+02:00') }, ['title'], {
     label: args => `Added a to-do: ${short(args.title)}`, repeatable: true, lane: 'todo', run: async (args, { api, job, env }, id) => JSON.stringify(await api.tool(job.id, id, 'todo_add', { ...args, timezone: env.timezone })) }),
   tool('todo_list', 'List the owner\'s open to-dos.', {}, [], {
     label: () => 'Checked your to-dos', repeatable: true, lane: 'todo', run: async (_args, { api, job }, id) => JSON.stringify(await api.tool(job.id, id, 'todo_list', {})) }),
@@ -565,13 +573,14 @@ const everyone: Tool[] = [
       return outside('search', queries.map((query, index) => `${query}:\n${found[index]}`).join('\n\n'))
     } }),
   tool('web_read', 'Read several web pages at the same time, in the background. Best after web_search. You cannot click on these: use browser_open for that.', {
-    addresses: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 6, description: 'Web addresses' } }, ['addresses'], {
+    addresses: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 6, description: 'Web addresses' },
+    find: text('Optional. A few words to look for, such as "monthly fee" or a product name. From a long page you then also get the lines that mention them, however far down they are') }, ['addresses'], {
     label: args => `Read ${[...new Set(list(args.addresses, 6).map(where))].join(', ')}`, repeatable: true, looks: true, lane: 'own', outside: true,
     async run(args, context, id) {
       const addresses = list(args.addresses, 6)
       if (!addresses.length) throw new Refused('Give the addresses to read.')
       const { browsers, job, leaving } = context
-      return (await Promise.all(addresses.map((address, index) => within(browsers.peek({ chat: job.threadId, run: `${job.id}/${id}-${index}` }, address, leaving), PAGE).then(page, error => `${address}: ${whyNot(error)}`)))).join('\n\n')
+      return (await Promise.all(addresses.map((address, index) => within(browsers.peek({ chat: job.threadId, run: `${job.id}/${id}-${index}` }, address, leaving, 9_000, typeof args.find === 'string' ? args.find.slice(0, 120) : ''), PAGE).then(page, error => `${address}: ${whyNot(error)}${others(error)}`)))).join('\n\n')
     } }),
   tool('look_into', 'Send helpers to look into several bigger questions at the same time, each of which takes a few pages. They bring back only the answer. Helpers only read: they cannot click, type or sign in. For prices in shops use shop_find, and for a quick fact web_search: those are faster.', {
     questions: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 6, description: 'Each complete in itself, with web addresses if you know them: a helper sees nothing of this chat' } }, ['questions'], {
@@ -586,8 +595,10 @@ const everyone: Tool[] = [
   tool('browser_open', 'Open a web page in your own browser and read it. Elements you can use are numbered [ref=e12].', { url: text('Web address') }, ['url'], {
     label: args => `Opened ${site(String(args.url).includes('://') ? String(args.url) : `https://${String(args.url)}`) || short(args.url)}`, repeatable: true, looks: true, outside: true,
     run: async (args, { browsers, tab }) => page(await browsers.goto(tab, need(args, 'url'))) }),
-  tool('browser_read', 'Read the page you are on again.', {}, [], {
-    label: () => 'Read the page', repeatable: true, looks: true, outside: true, run: async (_args, { browsers, tab }) => page(await browsers.look(tab)) }),
+  tool('browser_read', 'Read the page you are on again. On a long page, give the words to find instead of scrolling for them.', {
+    find: text('Optional. A few words to look for, such as a name or "total". You then get the lines of the page that mention them, however far down, with their element numbers') }, [], {
+    label: () => 'Read the page', repeatable: true, looks: true, outside: true,
+    run: async (args, { browsers, tab }) => page(await browsers.look(tab, true, typeof args.find === 'string' ? args.find.slice(0, 120) : '')) }),
   tool('browser_scroll', 'Scroll the page and read what comes next. A long page is read part by part.', { direction: { type: 'string', enum: ['down', 'up'] } }, ['direction'], {
     label: args => `Scrolled ${args.direction === 'up' ? 'up' : 'down'}`, repeatable: true, looks: true, outside: true,
     run: async (args, { browsers, tab }) => page(await browsers.scroll(tab, args.direction !== 'up')) }),
@@ -600,9 +611,9 @@ const everyone: Tool[] = [
       const { host, questions } = await maySite(context)
       const label = await context.browsers.label(tab, need(args, 'ref'))
       context.seen.set(id, label)
-      const kind = classify(label, (await context.browsers.look(tab, false)).text)
+      const kind = await context.browsers.picks(tab, need(args, 'ref')) ? 'plain' : classify(label, (await context.browsers.look(tab, false)).text)
       if (kind === 'money') throw new Refused(`"${label}" spends money. Use the pay tool with the total shown on the page.`)
-      return kind === 'commit' ? [...questions, { kind: 'approval', title: `Press "${label}" on ${host}?`, detail: `For: ${short(context.job.goal, 200)}`,
+      return kind === 'commit' ? [...questions, { kind: 'approval', title: `Press "${label}" on ${host}?`, detail: `${short(need(args, 'what'), 120)}. For: ${short(context.job.goal, 200)}`,
         ruleKey: `browser.press:${host}`, canAlways: true }] : questions
     },
     async run(args, context, id) {
@@ -661,7 +672,7 @@ const everyone: Tool[] = [
     async run(args, context) {
       const { seen, lines, box } = await fill(context, chosen(args, context)), done = lines.join('\n')
       if (box) return asksToSignIn(box) ? `${done}\nThe shop wants the owner to sign in first. Use hand_over now, and then basket_add again.`
-        : `${done}\nThe shop wants something first: "${box}". Do that on the page below, and then add what is still missing.\n${page(seen)}`
+        : `${done}\nThe shop wants something first: "${box.says}". ${aboutAddress(box.says) ? 'If you do not know the full street address, get it with ask_owner. Then type it, pick it from the list' : 'Do that on the page below'}, and then add what is still missing.\n${page(seen)}`
       // Something that could not be added is for the model to look at first.
       if (Array.isArray(args.till) && lines.every(line => /^- .*: (added|already in the basket)$/.test(line))) return `${done}\n${await toTheLastButton(context, list(args.till, 10))}`
       return `${done}\nThe page below is the basket. Check it, then use checkout.\n${page(seen)}`
@@ -760,9 +771,13 @@ const everyone: Tool[] = [
       return page(seen)
     } }),
 
-  tool('hand_over', 'Ask the owner to take the screen for a moment: signing in, codes, card details, "are you human" checks, linking WhatsApp. They see your browser live.', { why: text('What they need to do, in one sentence') }, ['why'], {
+  tool('hand_over', 'Ask the owner to take the screen for a moment: signing in, codes, card details, "are you human" checks, linking WhatsApp. They see your browser live. Never for an address: get that with ask_owner and type it yourself.', { why: text('What they need to do, in one sentence') }, ['why'], {
     label: args => `Needs you: ${short(args.why)}`, repeatable: true,
-    questions: args => [{ kind: 'takeover', title: need(args, 'why').slice(0, 300), detail: '', canAlways: false }], outside: true,
+    questions: async (args, { browsers, tab }) => {
+      const why = need(args, 'why')
+      if (aboutAddress(why) && !await browsers.needsOwner(tab)) throw new Refused('Typing an address is your job, and nothing here needs the owner to sign in. If you do not know the full street address, get it with ask_owner. Then type it, pick it from the list and carry on.')
+      return [{ kind: 'takeover', title: why.slice(0, 300), detail: '', canAlways: false }]
+    }, outside: true,
     run: async (_args, { browsers, tab }) => `The owner says it is done.\n${page(await browsers.look(tab))}` }),
 
   tool('files_list', 'List the owner\'s files. All their chats share them.', {}, [], {

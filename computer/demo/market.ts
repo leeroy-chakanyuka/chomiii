@@ -39,7 +39,7 @@ export function market(sales: Sale[], pace: Pace = { page: 0, shelf: 0, add: 0, 
     ${soldOut ? '' : `<button onclick="add(${index}, this)" aria-label="Add To Basket">Add</button>`}</div>`
   const script = `<script>async function add(index, button) { button.disabled = true
       const answer = (await (await fetch('/add/' + index, { method: 'POST' })).text()).split('|')
-      if (answer[1] === 'sign-in') { document.body.insertAdjacentHTML('beforeend', '<dialog open role=dialog><h2>Welcome to a world of value</h2><p>We log you in with a One-Time Pin sent to your mobile.</p><label>Mobile number <input name=mobile></label><button>Let us go</button></dialog>'); return }
+      if (answer[1] === 'sign-in') { document.body.insertAdjacentHTML('beforeend', '<dialog open role=dialog><h2>Welcome to a world of value</h2><p>We log you in with a One-Time Pin sent to your mobile.</p><label>Mobile number <input type=tel name=mobile></label><button>Let us go</button></dialog>'); return }
       if (answer[1] === 'address') { document.body.insertAdjacentHTML('beforeend', '<dialog open role=dialog><h2>Where should we deliver?</h2><form action=/address><label>Address <input name=address></label><button>Save address</button></form></dialog>'); button.disabled = false; return }
       trolley.textContent = 'Basket ' + answer[2]; trolley.setAttribute('aria-label', 'Open Basket ' + answer[2])
       button.outerHTML = '<span>' + answer[1] + '</span> <button aria-label="Increase quantity" onclick="add(' + index + ', this)">+</button>' }</script>`

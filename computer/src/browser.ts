@@ -6,8 +6,8 @@ import { blockedHost, blockedUrl, site } from './policy.ts'
 import { readHits, type Hit } from './search.ts'
 import { tillStep } from './till.ts'
 import { after, within } from './time.ts'
-import { readPlain } from './read.ts'
-import { basketButton, covered, onTop, foodLabels, inBrowser, openBasketButton, basketIsOpen, productFacts, readProducts, searchBox, type Product } from './shops.ts'
+import { closest, cut, isPaper, notThere, readPlain } from './read.ts'
+import { basketButton, covered, onTop, foodLabels, inBrowser, onlyTheOwner, openBasketButton, basketIsOpen, productFacts, readProducts, searchBox, type Box, type Product } from './shops.ts'
 import type { Env, Store } from './config.ts'
 
 const VIEW = { width: 1280, height: 800 }
@@ -21,6 +21,8 @@ const WORKING = 600_000
 const REPLY = 1_200
 /** How much of a box that lies over the page, or of what just appeared, is put in front of the rest. */
 const FRONT = 8_000
+/** How many buttons are named from the rest of a box that is cut. The one that finishes it is nearly always among the last. */
+const LAST_BUTTONS = 12
 /** Pages that finished chats keep open, so going back to one finds it as it was. */
 const KEPT = 6
 
@@ -35,6 +37,9 @@ export type Did = { act: 'open'; url: string } | { act: 'back' }
   | { act: 'click' | 'type' | 'choose'; role: string; name: string; nth: number; near: string; text?: string; enter?: boolean }
 
 const KEYS = new Set(['Enter', 'Tab', 'Backspace', 'Delete', 'Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'])
+
+/** Which part of a long box that lies over the page is read, and the number of the last part. */
+export interface Place { url: string; box: string; at: number; last: number }
 
 /** Whose tab: each job works in its own, and the chat keeps the page when the job is over. The live screen has no job. */
 export interface Tab { chat: string; run?: string }
@@ -59,6 +64,7 @@ class Session {
   /** Each page as it was last read, and how far down. */
   readonly read = new WeakMap<Page, string>()
   readonly down = new WeakMap<Page, { url: string; at: number }>()
+  readonly over = new WeakMap<Page, Place>()
   readonly notices = new WeakMap<Page, string>()
   used = Date.now()
   constructor(context: BrowserContext, page: Page) { this.context = context; this.spare = page }
@@ -68,8 +74,29 @@ export class Browsers {
   private opening: Promise<Session> | undefined
   /** The program is stopping. Work that is still under way may not bring the browser back. */
   private closed = false
-  /** Sites, or single pages of a site that works, that stayed silent, and when. */
-  private readonly silent = new Map<string, number>()
+  /** The sites each chat has asked for. The one the owner named is among them. */
+  private readonly asks = new Map<string, Set<string>>()
+  private note(tab: Tab, url: string): void {
+    const host = site(/^[a-z][a-z0-9+.-]*:/i.test(url) ? url : `https://${url}`)
+    if (host) this.asks.set(tab.chat, (this.asks.get(tab.chat) ?? new Set()).add(host))
+  }
+  /** The sites this chat has asked for so far. */
+  triedIn(chat: string): string[] { return [...this.asks.get(chat) ?? []] }
+  /** Which sites a page of each site led to: its links, and the frames it shows as part of itself. */
+  private readonly leads = new Map<string, Map<string, Set<string>>>()
+  private showed(tab: Tab, seen: Seen): Seen {
+    const from = site(seen.url), chat = this.leads.get(tab.chat) ?? new Map<string, Set<string>>()
+    this.leads.set(tab.chat, chat)
+    for (const [, address = ''] of seen.text.matchAll(/(?:\/(?:url|baseURI): |\]\()(https?:\/\/[^\s)"]+)/g)) {
+      const to = site(address)
+      if (to && to !== from) chat.set(to, (chat.get(to) ?? new Set()).add(from))
+    }
+    return seen
+  }
+  /** The sites whose own pages, read in this chat, led to this one. */
+  shownBy(chat: string, host: string): string[] { return [...this.leads.get(chat)?.get(host) ?? []] }
+  /** Pages that stayed silent, when, and to what: the quick read without a browser gives up sooner than the browser does. */
+  private readonly silent = new Map<string, { when: number; quick: boolean }>()
   /** Sites that answered, and when. */
   private readonly answered = new Map<string, number>()
   private readonly store: Store
@@ -226,7 +253,11 @@ export class Browsers {
   // ---- what a bot does --------------------------------------------------------
 
   async goto(tab: Tab, url: string): Promise<Seen> {
+    this.note(tab, url)
     const full = await this.allowed(url)
+    // A browser nobody looks at shows a PDF as an empty page.
+    const paper = isPaper(full) ? await this.glance(full, new AbortController().signal, 9_000) : null
+    if (paper) return paper
     const session = await this.session(tab)
     await this.reach(session.page, full, { patient: true })
     note(session, tab, { act: 'open', url: full })
@@ -240,6 +271,7 @@ export class Browsers {
     try {
       const reply = await page.goto(url, { waitUntil: 'commit', timeout: seconds * 1000 })
       this.answered.set(host, Date.now())
+      this.silent.delete(pageOf(url))
       return { status: reply?.status() ?? 200 }
     } catch (error) {
       const { message } = error as Error
@@ -248,13 +280,14 @@ export class Browsers {
       if (/net::ERR_(?!ABORTED)/.test(message)) throw new Error(`${host} could not be reached.`)
       if (!/Timeout \d+ms/.test(message)) throw error
       await stopLoading(page)
-      this.silent.set(this.works(host) ? url : host, Date.now())
+      this.silent.set(pageOf(url), { when: Date.now(), quick: false })
       throw new Slow(`${host} did not answer within ${seconds} seconds.${patient && site(page.url()) === host ? ` The page you had there is still open, at ${page.url()}. Go on from that one.` : ''}`)
     }
   }
 
   /** What is on the page. After doing something to it, wait until it has settled down. */
-  async look(tab: Tab, wait = true): Promise<Seen> {
+  /** The page as it is now. With words to find, a long page gives its top and then the lines that mention them, with their numbers. */
+  async look(tab: Tab, wait = true, find = ''): Promise<Seen> {
     const session = await this.session(tab)
     const { page } = session, url = page.url()
     if (wait) await settle(page)
@@ -262,55 +295,83 @@ export class Browsers {
     const box = over && await page.locator(over.path).ariaSnapshot({ mode: 'ai', timeout: 2_000 }).catch(() => '')
     const before = session.read.get(page) ?? '', whole = await words(page)
     session.read.set(page, whole)
-    const down = session.down.get(page), { text: shown, at } = part(whole, down?.url === page.url() ? down.at : 0)
+    const down = session.down.get(page), { text: parted, at } = part(whole, down?.url === page.url() ? down.at : 0)
     session.down.set(page, { url: page.url(), at })
-    const text = `${inFront(whole, shown, before, over ? { says: over.says, refs: refsOf(box ?? '') } : null)}${shown}`
+    const shown = find && whole.length > MAX_PAGE ? cut(squeeze(whole), MAX_PAGE, find, 3) : parted
+    const place = this.placeIn(page, session.over, box)
+    const text = `${inFront(whole, shown, before, over ? { says: over.says, refs: refsOf(box ?? ''), place } : null)}${shown}`
     const notice = session.notices.get(page)
     session.notices.delete(page)
-    return { url: page.url() || url, title: await page.title().catch(() => ''), text: notice ? `[${notice}]\n${text}` : text }
+    return this.showed(tab, { url: page.url() || url, title: await page.title().catch(() => ''), text: notice ? `[${notice}]\n${text}` : text })
+  }
+
+  /** How far the box that lies over the page was read. Another box, or another page, starts at the top. */
+  private placeIn(page: Page, over: Session['over'], box: string | null): Place {
+    const url = page.url(), ref = REF.exec(box ?? '')?.[1] ?? '', had = over.get(page)
+    const place = had?.url === url && had.box === ref ? had : { url, box: ref, at: 0, last: 0 }
+    if (box) over.set(page, place)
+    else over.delete(page)
+    return place
   }
 
   /** Reads a page without a browser when its own text already says it, and in a background tab otherwise. What is for sale comes first. */
-  async peek(tab: Tab, url: string, stopped: AbortSignal, most = 9_000): Promise<Seen> {
-    const full = await this.allowed(url), plain = await this.glance(full, stopped, most)
+  async peek(tab: Tab, url: string, stopped: AbortSignal, most = 9_000, find = ''): Promise<Seen> {
+    this.note(tab, url)
+    const full = await this.allowed(url), plain = await this.glance(full, stopped, most, find)
     stopped.throwIfAborted()
-    if (plain) return plain
+    if (plain) return this.showed(tab, plain)
     const page = await this.aside(tab)
     const { status } = await this.reach(page, full)
     await settle(page, 4_000)
-    const [title, text, facts, products] = await Promise.all([page.title().catch(() => ''), words(page, 8_000),
-      page.evaluate(productFacts).catch(() => []), page.evaluate(readProducts, 20).catch(() => [])])
+    const look = () => Promise.all([page.title().catch(() => ''), words(page, 8_000), page.evaluate(productFacts).catch(() => []), page.evaluate(readProducts, 20).catch(() => [])])
+    let [title, text, facts, products] = await look()
+    const bare = () => spoken(text).replace(/[^\p{L}\p{N}]/gu, '').length < 8 && !facts.length && !products.length
+    // A page that is still drawing itself says nothing yet. It gets one more moment, once.
+    if (bare()) { await page.waitForTimeout(2_500); [title, text, facts, products] = await look() }
     const wall = turnedAway(status, title, text)
     if (wall) throw new Error(`${site(full)} ${wall}`)
+    // An empty page is not something that was read. Saying so beats handing back a title and nothing else.
+    if (bare()) throw new Error(`${site(full)} showed an empty page here. browser_open may still get it.`)
     const said = squeeze(text.replace(/ \[ref=(f\d+)?e\d+\]/g, ''))
+    // A guessed address: the page that says it is not there still has the site's menu, and so the real addresses.
+    if (status === 404 || notThere(page.url(), title, [...said.matchAll(/heading "([^"]{0,90})"/g)].slice(0, 6).map(([, words]) => words).join('\n'))) {
+      const links = await page.evaluate(() => [...document.links].map(link => ({ words: (link.innerText || link.getAttribute('aria-label') || '').trim(), href: link.href }))).catch(() => [])
+      throw new Error(`${site(full)} has no such page.${closest(links, full, find)}`)
+    }
     const shelf = products.length > 1 ? `Products on this page:\n${products.map(item => `- ${item.name}, ${item.price}${item.soldOut ? ', SOLD OUT' : ''}, ${item.address}`).join('\n')}\n` : ''
-    return { url: page.url(), title, text: `${facts.length ? `For sale here: ${facts.join(' | ')}\n` : ''}${shelf}${said.length > most ? `${said.slice(0, most)}\n[The page goes on.]` : said}` }
+    return this.showed(tab, { url: page.url(), title, text: `${facts.length ? `For sale here: ${facts.join(' | ')}\n` : ''}${shelf}${cut(said, most, find)}` })
   }
 
   /** One request instead of a whole browser tab. Null when the page needs the browser after all. */
-  private async glance(url: string, stopped: AbortSignal, most: number): Promise<Seen | null> {
+  private async glance(url: string, stopped: AbortSignal, most: number, find = ''): Promise<Seen | null> {
     const host = site(url)
-    if (inBrowser(host)) return null
-    this.asked(url)
-    const seconds = Math.min(this.env.pageSeconds, 4), signal = after(seconds * 1000)
+    if (inBrowser(host) && !isPaper(url)) return null
+    this.asked(url, true)
+    // A document is fetched whole before it can be read, which takes longer than the top of a page. A site that has just answered is worth the longer wait too.
+    const seconds = isPaper(url) || this.works(host) ? this.env.pageSeconds : Math.min(this.env.pageSeconds, 4), signal = after(seconds * 1000)
     try {
-      const plain = await readPlain(url, { signal: AbortSignal.any([signal, stopped]), privateNetwork: this.env.privateNetwork, most })
-      if (plain) this.answered.set(host, Date.now())
+      const plain = await readPlain(url, { signal: AbortSignal.any([signal, stopped]), privateNetwork: this.env.privateNetwork, most, find })
+      if (plain) { this.answered.set(host, Date.now()); this.silent.delete(pageOf(url)) }
       return plain && !turnedAway(plain.status, plain.title, plain.text) ? { url: plain.url, title: plain.title, text: `${clocks(plain.text)}${plain.facts.length ? `For sale here: ${plain.facts.join(' | ')}\n` : ''}${plain.text}` } : null
     } catch (error) {
       stopped.throwIfAborted()
-      if (signal.aborted) { this.silent.set(this.works(host) ? url : host, Date.now()); throw new Slow(`${host} did not answer within ${seconds} seconds.`) }
-      if (/no such page|private network|sending us on/.test((error as Error).message)) throw error
+      if (signal.aborted) { this.silent.set(pageOf(url), { when: Date.now(), quick: true }); throw new Slow(`${host} did not answer a quick read within ${seconds} seconds. browser_open may still get it.`) }
+      if (/no such page|private network|sending us on|gave a PDF/.test((error as Error).message)) throw error
       return null
     }
   }
 
   private works(host: string): boolean { return Date.now() - (this.answered.get(host) ?? 0) < WORKING }
 
-  /** A site that said nothing a moment ago is not waited for again. One that works is only spared the page that did not come. */
-  private asked(url: string): void {
-    const host = site(url)
-    if (Date.now() - (this.silent.get(this.works(host) ? url : host) ?? 0) < SILENT) throw new Slow(`${host} did not answer a moment ago, so it was not tried again.`)
+  /**
+   * A page that said nothing a moment ago is not waited for again. One slow page says little about the others, so the whole
+   * site is only left alone once a second page of it stayed silent too, and never when it works. A page that was too slow
+   * for the quick read may still be opened in the browser, which waits longer.
+   */
+  private asked(url: string, quick = false): void {
+    const host = site(url), quiet = [...this.silent].filter(([page, was]) => site(`http://${page}`) === host && Date.now() - was.when < SILENT && (quick || !was.quick)).map(([page]) => page)
+    const whole = quiet.length > 1 && !this.works(host)
+    if (whole || quiet.includes(pageOf(url))) throw new Slow(`${whole ? '' : 'This page of '}${host} did not answer a moment ago, so it was not tried again.`)
   }
 
   private async allowed(url: string): Promise<string> {
@@ -327,6 +388,16 @@ export class Browsers {
   }
 
   /** The words on a numbered element, exactly as the page has them now. */
+  /** Whether this is something one ticks or picks: a filter, an option, a tab. Whatever it is called, that sends nothing off. */
+  async picks(tab: Tab, ref: string): Promise<boolean> {
+    return (await this.element(tab, ref)).evaluate(node => {
+      const pick = (node as HTMLElement).closest<HTMLElement>('[role=checkbox], [role=radio], [role=option], [role=switch], [role=tab], [role=menuitemcheckbox], [role=menuitemradio], option, select, input[type=checkbox], input[type=radio], label')
+      const press = (node as HTMLElement).closest('button, a[href], [role=button], [role=link], input[type=submit], input[type=button]')
+      if (!pick || (press && press !== pick && pick.contains(press))) return false
+      return !(pick instanceof HTMLLabelElement) || /^(checkbox|radio)$/i.test(pick.control?.getAttribute('type') ?? '')
+    })
+  }
+
   async label(tab: Tab, ref: string): Promise<string> {
     const found = (await this.element(tab, ref))
     return found.evaluate(node => {
@@ -343,6 +414,17 @@ export class Browsers {
   async isSecret(tab: Tab, ref: string): Promise<boolean> {
     return (await this.element(tab, ref)).evaluate(node => (node as Element).matches(
       'input[type=password], input[autocomplete^="cc-"], input[autocomplete="one-time-code"], input[autocomplete*="password"]'))
+  }
+
+  /** Whether the page has something that only the owner may fill in. When it cannot be read, the owner had better look. */
+  async needsOwner(tab: Tab): Promise<boolean> {
+    const { page } = await this.session(tab)
+    // Sign-ins and cards often sit in a page within the page.
+    const found = await within(Promise.all(page.frames().map(async frame => {
+      if (frame === page.mainFrame()) return frame.evaluate(onlyTheOwner)
+      return await (await frame.frameElement()).isVisible() && frame.evaluate(onlyTheOwner)
+    }).map((each, index) => index ? each.catch(() => false) : each)), 2_000).catch(() => [true])
+    return found.includes(true)
   }
 
   /** In a chat box Enter sends; in a search box it only searches. */
@@ -367,8 +449,8 @@ export class Browsers {
     // Shops draw their own round buttons and hide the real ones, which then cannot be clicked the usual way.
     if (did && 'role' in did && /^(radio|checkbox)$/.test(did.role)) await button.click({ timeout: 1_500 }).catch(() => button.evaluate(node => (node as HTMLElement).click()))
     else await button.click({ timeout: 4_000 }).catch(async (error: unknown) => {
-      const over = await within((await this.session(tab)).page.evaluate(covered), 1_000).catch(() => '')
-      if (over) throw new Error(`Something lies over the page and comes first: "${over}". browser_read shows it.`)
+      const over = await within((await this.session(tab)).page.evaluate(covered), 1_000).catch(() => null)
+      if (over) throw new Error(`Something lies over the page and comes first: "${over.says}". browser_read shows it.`)
       await button.click({ timeout: 6_000 }).catch(() => { throw error })
     })
     const seen = await this.look(tab)
@@ -399,12 +481,14 @@ export class Browsers {
     return this.look(tab)
   }
 
-  /** Moves the picture, and also the words: a long page is read one part after the other. */
+  /** Moves the picture, and also the words: a long page is read one part after the other, and a long box that lies over it goes first. */
   async scroll(tab: Tab, down: boolean): Promise<Seen> {
     const session = await this.session(tab), { page } = session
     await page.mouse.move(VIEW.width / 2, VIEW.height / 2)
     await page.mouse.wheel(0, down ? 650 : -650)
-    session.down.set(page, { url: page.url(), at: Math.max(0, (session.down.get(page)?.at ?? 0) + (down ? NEXT_PART : -NEXT_PART)) })
+    const place = session.over.get(page), next = (place?.at ?? 0) + (down ? 1 : -1)
+    if (place?.url === page.url() && next >= 0 && next <= place.last) place.at = next
+    else session.down.set(page, { url: page.url(), at: Math.max(0, (session.down.get(page)?.at ?? 0) + (down ? NEXT_PART : -NEXT_PART)) })
     return this.look(tab)
   }
 
@@ -490,6 +574,7 @@ export class Browsers {
 
   /** Opens a page nobody needs to look at, so without its pictures, and lists the products on it. */
   async products(tab: Tab, address: string, most = 6): Promise<Product[]> {
+    this.note(tab, address)
     await this.allowed(address)
     const page = await this.aside(tab)
     const { status } = await this.reach(page, address)
@@ -529,6 +614,7 @@ export class Browsers {
 
   /** How a shop's home page says it can be searched, as an address with {words} in it. */
   async searchedAt(tab: Tab, home: string): Promise<string | null> {
+    this.note(tab, home)
     await this.allowed(home)
     const page = await this.aside(tab)
     await this.reach(page, home)
@@ -537,7 +623,7 @@ export class Browsers {
   }
 
   /** Puts one product in the basket. Says what went wrong, or what the page wants first. */
-  async addToBasket(tab: Tab, address: string, quantity: number): Promise<{ wrong?: string; asks?: string }> {
+  async addToBasket(tab: Tab, address: string, quantity: number): Promise<{ wrong?: string; asks?: Box }> {
     const page = await this.aside(tab)
     await page.bringToFront()
     const find = async (more: boolean) => (await page.evaluateHandle(basketButton, { address, more })).asElement()
@@ -634,6 +720,9 @@ export class Browsers {
     await (await this.opening?.catch(() => null))?.context.close().catch(() => {})
   }
 }
+
+/** One page, however its address is written. */
+const pageOf = (url: string) => { const { host, pathname, search } = new URL(url); return `${host}${pathname}${search}` }
 
 /** A site that did not answer in time. Asking it again at once would only cost the same wait again. */
 export class Slow extends Error {}
@@ -766,6 +855,9 @@ function still({ calm, most }: { calm: number; most: number }): Promise<void> {
 }
 
 /** Everything on the page in words, with secrets blanked out. */
+/** What a page says, without the names of its parts: next to nothing for a page that has not drawn itself. */
+export const spoken = (text: string): string => text.replace(/\[[^\]]*\]/g, '').replace(/^\s*- (?:\/url:.*|[a-z]+\b:?)/gm, '').replace(/["':]/g, ' ').replace(/\s+/g, ' ').trim()
+
 async function words(page: Page, most = 15_000): Promise<string> {
   let text = await page.ariaSnapshot({ mode: 'ai', timeout: most })
   for (const secret of await within(secrets(page), most)) text = text.replaceAll(secret, '••••')
@@ -785,9 +877,9 @@ export const refsOf = (text: string) => new Set([...text.matchAll(new RegExp(REF
 
 /**
  * What the owner sees first but a long page says last: a box that lies over the page, and what appeared since the page was last read.
- * Only what is not in the part that is shown anyway.
+ * Only what is not in the part that is shown anyway. A box too long for one go is read part by part, and `place` keeps where we are.
  */
-export function inFront(whole: string, shown: string, before: string, over: { says: string; refs: Set<string> } | null): string {
+export function inFront(whole: string, shown: string, before: string, over: { says: string; refs: Set<string>; place?: Place } | null): string {
   const lines = whole.split('\n'), there = refsOf(shown), known = refsOf(before), all = refsOf(whole)
   const refAt = (at: number) => REF.exec(lines[at]!)?.[1], deep = (at: number) => lines[at]!.length - lines[at]!.trimStart().length
   /** This line and everything that belongs to it. */
@@ -803,14 +895,33 @@ export function inFront(whole: string, shown: string, before: string, over: { sa
       if (!inside.every(each => there.has(each))) found.push(...lines.slice(at, to).map(line => line.slice(deep(at))))
       at = to
     }
-    const text = squeeze(found.join('\n'))
-    return text.length > FRONT ? `${text.slice(0, FRONT)}\n[There is more of this.]` : text
+    return squeeze(found.join('\n'))
   }
-  const box = over ? pick(ref => over.refs.has(ref)) : ''
+  const box = over ? partOfBox(pick(ref => over.refs.has(ref)), over.place) : ''
   // Another page altogether is not news on this one.
   const same = known.size && [...all].filter(ref => known.has(ref)).length > all.size * 0.4
-  const news = same ? pick(ref => !known.has(ref) && !over?.refs.has(ref)) : ''
+  const fresh = same ? pick(ref => !known.has(ref) && !over?.refs.has(ref)) : ''
+  const news = fresh.length > FRONT ? `${fresh.slice(0, FRONT)}\n[There is more of this.]` : fresh
   return `${over ? `[This lies over the page and comes first: "${over.says}"]\n${box && `${box}\n`}` : ''}${news ? `[New on the page since you last read it:]\n${news}\n` : ''}${box || news ? '[The page itself:]\n' : ''}`
+}
+
+/** One part of a box that is too long to read at once, and the buttons in what comes after it: "Add to cart" is often the very last thing. */
+function partOfBox(text: string, place: Place = { url: '', box: '', at: 0, last: 0 }): string {
+  const parts: string[] = []
+  let rest = text
+  while (rest.length > FRONT) {
+    // Cut between two lines, so that nothing loses its number.
+    const line = rest.lastIndexOf('\n', FRONT), to = line > 0 ? line : FRONT
+    parts.push(rest.slice(0, to))
+    rest = rest.slice(line > 0 ? to + 1 : to)
+  }
+  parts.push(rest)
+  place.last = parts.length - 1
+  place.at = Math.min(place.at, place.last)
+  const later = parts.slice(place.at + 1).join('\n')
+  const buttons = [...later.matchAll(/^\s*- '?(button "(?:[^"\\]|\\.)+".*?\[ref=\w+\])/gm)].slice(-LAST_BUTTONS).map(found => `- ${found[1]}`)
+  return `${place.at ? '[The part of this box before this one is left out. Scroll up to see it.]\n' : ''}${parts[place.at]}${
+    later ? `\n[This box goes on. Scroll down to read the next part of it.${buttons.length ? ' The last buttons in it:' : ''}]${buttons.map(button => `\n${button}`).join('')}` : ''}`
 }
 
 const USEFUL = /\b(basket|cart|trolley|bag|sign|log ?in|account|orders?|search|checkout|deliver)/i
@@ -844,7 +955,7 @@ export function squeeze(text: string, keep = 8): string {
 }
 
 /** Sites that think a program is asking show a page that looks like an answer but is not one. */
-function turnedAway(status: number, title: string, text: string): string | null {
+export function turnedAway(status: number, title: string, text: string): string | null {
   if (/just a moment|attention required|access denied|are you (a )?(human|robot)|pardon our interruption|unusual traffic|security check/i.test(title)
     || (text.length < 6_000 && /unusual traffic|verify (that )?you are (a )?human|captcha|press (and|&) hold|enable javascript and cookies/i.test(text))) return 'wants to check that we are human, so it could not be read here.'
   return status >= 400 && status !== 404 ? `turned us away (error ${status}).` : null

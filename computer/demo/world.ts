@@ -10,7 +10,7 @@ export type Think = (messages: Message[], tools: string[]) => { say?: string; do
 
 export interface Letter { id: string; from: string; to?: string; subject: string; body: string; date?: string }
 /** One more website in the pretend world. Returns the page, or an address to go on to. */
-export type Page = string | { goTo: string }
+export type Page = string | { goTo: string } | { file: Uint8Array; type: string } | { missing: string }
 export type Site = (path: string, method: string, form: URLSearchParams) => Page | Promise<Page>
 
 export interface World {
@@ -65,6 +65,8 @@ async function serve(world: World, zone: string, request: IncomingMessage, respo
   const extra = world.sites[url.hostname.split('.')[0]!]
   if (extra) {
     const page = await extra(url.pathname + url.search, request.method ?? 'GET', new URLSearchParams(raw))
+    if (typeof page !== 'string' && 'file' in page) return void response.writeHead(200, { 'content-type': page.type }).end(page.file)
+    if (typeof page !== 'string' && 'missing' in page) return void response.writeHead(404, { 'content-type': 'text/html; charset=utf-8' }).end(page.missing)
     return void (typeof page === 'string' ? html(page) : response.writeHead(303, { location: page.goTo }).end())
   }
   if (world.down.has('whatsapp') && url.hostname.startsWith('pretend-chat')) return void response.writeHead(503).end()

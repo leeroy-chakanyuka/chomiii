@@ -11,6 +11,11 @@ test('buttons are sorted by what pressing them does', () => {
     assert.equal(classify(label), 'plain', label)
   }
   assert.equal(classify('Continue', 'Total R189.00\nPayment method Visa'), 'money')
+  // Saying where an order goes orders nothing, until the page is the one that takes the money.
+  for (const label of ['Confirm address', 'CONFIRM DELIVERY', 'Confirm your location', 'Confirm store']) assert.equal(classify(label), 'plain', label)
+  assert.equal(classify('Confirm delivery', 'Total R189.00\nPayment method Visa'), 'money')
+  assert.equal(classify('Confirm delivery and pay'), 'money')
+  assert.equal(classify('Confirm'), 'commit')
   assert.equal(classify('Continue', 'Pick a burger'), 'plain')
 })
 

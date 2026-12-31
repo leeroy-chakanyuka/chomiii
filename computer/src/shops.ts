@@ -305,16 +305,46 @@ export function onTop(): { path: string; says: string } | null {
   return { path: `html > ${steps.join(' > ')}`, says: words(top).slice(0, 120) }
 }
 
-/** Whether a box that covers the page is about signing in. Only the owner can do that. */
-export const asksToSignIn = (box: string) => /\b(sign(ing)?|log(ging)?|logged)[ -]?(you )?in\b|\bone[ -]time (pin|password|code)\b|\botp\b|\bpassword\b/i.test(box)
+/** Something that covers the page: its first words, and whether it has somewhere to type who you are. */
+export interface Box { says: string; whoAreYou: boolean }
+
+/** Whether a box that covers the page is there to sign in. Only the owner can do that. One that only has a link to it among other ways on is not. */
+export const asksToSignIn = ({ says, whoAreYou }: Box) => whoAreYou && /\b(sign(ing)?|log(ging)?|logged)[ -]?(you )?in\b|\bone[ -]time (pin|password|code)\b|\botp\b|\bpassword\b/i.test(says)
+
+/** Whether this is about where the owner lives. The bot can ask for that and type it, unlike a card, a code or an are-you-human check. */
+export const aboutAddress = (says: string) => /\b(address(es)?|suburb|street|post(al)? ?code|zip code|location|delivery (details|area)|where (you|they) live)\b/i.test(says.replace(/\b(e-?mail|web) address(es)?\b/gi, ''))
+  && !/captcha|\bhuman\b|\brobot\b|\bcard (details|number)\b|\bone[ -]time\b|\botp\b|\bverification code\b/i.test(says)
+
+/** Whether there is something here that only the owner may fill in: a sign-in, a code or a card. What lies behind a box does not count. */
+export function onlyTheOwner(): boolean {
+  const signIn = /\b(sign(ing)?|log(ging)?|logged)[ -]?(you )?in\b/i
+  // Out of sight on a long page, the middle of the screen tells whether a box lies over it all.
+  const free = (item: Element | null) => {
+    const size = item?.getBoundingClientRect()
+    const inView = size && size.bottom > 0 && size.right > 0 && size.top < innerHeight && size.left < innerWidth
+    let over = inView ? document.elementFromPoint(size.x + size.width / 2, size.y + size.height / 2) : document.elementFromPoint(innerWidth / 2, innerHeight / 2)
+    for (; over && !over.contains(item ?? document.body); over = over.parentElement) if (getComputedStyle(over).position === 'fixed' || over.matches('dialog, [role=dialog], [role=alertdialog], [aria-modal=true]')) return false
+    return true
+  }
+  const fields = [...document.querySelectorAll<HTMLInputElement>('input:is([type=password], [type=email], [type=tel], [autocomplete~=username i], [autocomplete*=password i], [autocomplete~=one-time-code i], [autocomplete^=cc- i], [name*=username i], [name*=login i])')]
+    .filter(item => { const size = item.getBoundingClientRect(); return size.width > 0 && size.height > 0 && getComputedStyle(item).visibility !== 'hidden' && free(item) })
+  // An email or a number is also asked for the newsletter and the driver.
+  return fields.some(item => !item.matches('[type=email], [type=tel]') || item.matches('[autocomplete~=username i], [autocomplete~=one-time-code i], [autocomplete^=cc- i], [name*=username i], [name*=login i]')
+    || (!item.closest('footer') && signIn.test((item.closest<HTMLElement>('form, dialog, [role=dialog], [role=alertdialog], [aria-modal=true], main') ?? document.body).innerText)))
+    // Some sign-in pages only have buttons.
+    || (/\b(log|sign)[-_]?in\b/i.test(location.pathname) && free(null))
+}
 
 /** Something that covers the page, such as "sign in first" or "where do you live?". */
-export function covered(): string {
-  const box = [...document.querySelectorAll<HTMLElement>('dialog[open], [role=dialog], [role=alertdialog], [aria-modal=true]')].find(item => {
+export function covered(): Box | null {
+  const seen = (item: Element) => {
     const size = item.getBoundingClientRect()
     return size.width > 0 && size.height > 0 && getComputedStyle(item).visibility !== 'hidden'
-  })
-  return (box?.innerText ?? '').replace(/\s+/g, ' ').trim().slice(0, 200)
+  }
+  const box = [...document.querySelectorAll<HTMLElement>('dialog[open], [role=dialog], [role=alertdialog], [aria-modal=true]')].find(seen)
+  const says = (box?.innerText ?? '').replace(/\s+/g, ' ').trim().slice(0, 200)
+  const who = 'input:is([type=password], [type=email], [type=tel], [autocomplete~=username i], [autocomplete~=current-password i], [autocomplete~=one-time-code i])'
+  return box && says ? { says, whoAreYou: [...box.querySelectorAll(who)].some(seen) } : null
 }
 
 export function openBasketButton(turn: number): Element | null {
