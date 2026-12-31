@@ -245,16 +245,17 @@ button.figure-frame:hover { border-color: var(--edge); }
 .part { padding-top: 24px; margin-top: 8px; border-top: 1px solid var(--line); }
 .panel .row, .confirm .row, .chat-menu .row, .chat-rename .row { gap: 12px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
 .panel .row.start, .memories .row { justify-content: flex-start; }
-.field label { display: grid; gap: 6px; }
-.field label > span, .colours legend { font-size: 13px; font-weight: 650; }
-.field small, .check small { color: var(--soft); font-size: 12.5px; line-height: 1.5; font-weight: 400; }
-.field small { display: block; margin-top: 6px; }
-.field input, .field select, .field textarea, .address input, .slip-typed input, .rows textarea { width: 100%; border: 1px solid var(--edge); border-radius: 10px; background: var(--card); color: inherit; padding: 10px 12px; min-height: 44px; }
-.field textarea, .rows textarea { line-height: 1.5; resize: vertical; }
-.check { display: flex; gap: 11px; align-items: flex-start; cursor: pointer; }
-.check > input { width: 19px; height: 19px; accent-color: var(--green); flex: none; margin: 1px 0 0; }
-.check > span { display: grid; gap: 2px; font-weight: 600; }
-.stack .good { color: var(--good); font-weight: 600; overflow-wrap: anywhere; }
+.field label { display: grid; gap: 4px; }
+.field label > span, .colours legend { font: 600 var(--t-13) var(--sans); }
+.field small, .check small { display: block; color: var(--soft); font: 400 var(--t-13) var(--sans); }
+.field small { margin-top: 4px; }
+.field input, .field select, .field textarea, .address input, .slip-typed input, .rows textarea { width: 100%; min-height: 44px; padding: 9px 12px; border: 1px solid var(--edge); border-radius: var(--r-2); background: var(--card); font: var(--t-15) var(--sans); }
+.field input:focus-visible, .field select:focus-visible, .field textarea:focus-visible, .address input:focus-visible, .slip-typed input:focus-visible, .rows textarea:focus-visible, .chat-rename input:focus-visible, .who select:focus-visible { outline: 1px solid var(--green); outline-offset: 0; border-color: var(--green); }
+.field textarea, .rows textarea { resize: vertical; }
+.check { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+.check > input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--green); }
+.check > span { display: grid; gap: 4px; font-weight: 600; }
+.stack .good { color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
 .confirm { border: 1px solid var(--danger); border-radius: 12px; padding: 14px; display: grid; gap: 12px; font-size: 14px; line-height: 1.5; }
 .next { background: var(--tint); border-radius: 14px; padding: 16px; display: grid; gap: 12px; font-size: 15px; }
 details > summary { cursor: pointer; color: var(--link); font-size: 13px; padding: 4px 0; border-radius: 6px; }
@@ -390,7 +391,7 @@ details[open] > * { margin-top: 10px; }
   .panel-body { padding: 16px 16px 32px; }
   .tabs { justify-content: space-between; margin-inline: -12px; gap: 0; }
   .tabs a { padding: 12px 5px; }
-  .team input, .team textarea, .team select, .chat-rename input { font-size: 16px; }
+  .team input, .team textarea, .team select, .chat-rename input { font-size: 17px; }
   .address { flex-wrap: wrap; }
   .address input { flex: 1 1 60%; }
   .viewer > header { padding-left: 16px; gap: 8px; }
