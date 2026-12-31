@@ -41,6 +41,7 @@ export function ChatList({ state, threads, more, current, fresh, isUnseen, onOld
         setTimeout(() => { const all = links(); (all[all.indexOf(last!) + 1] ?? last)?.focus() })
       })}>{busy ? 'Loading…' : 'Show older chats'}</button>}
       {notice}
+      {!threads.length && <p className="index-empty">No chats yet. Each thing you ask for gets its own chat, and they are listed here.</p>}
     </nav>
     <footer>
       <a href="#/settings/connections" className="computer-line" data-online={computer.online}><i aria-hidden="true" />
