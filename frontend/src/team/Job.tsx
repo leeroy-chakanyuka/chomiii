@@ -83,7 +83,7 @@ export function Job({ job, bot, helper, online, asks, onWatch }: { job: JobRun; 
     {shown.length > 0 && <ol className="trail">{shown.flatMap(line => [
       heads.has(line.key) && <li key="all" className="slips-top"><SlipsHead name={name} count={permits(line.ask!.batchId).length} busy={asking.busy} onAll={() => decide(permits(line.ask!.batchId).map(ask => ask.id), 'once')} /></li>,
       <li key={line.key}>
-        {line.ask?.status === 'pending' ? <SlipRow ask={line.ask} busy={asking.busy} decide={decide} onScreen={onWatch} timed={timed(line.ask)} />
+        {line.ask?.status === 'pending' ? <SlipRow ask={line.ask} busy={asking.busy} decide={decide} onScreen={onWatch} shared={permits(line.ask.batchId).length > 1} timed={timed(line.ask)} />
           : <TrailLine line={line} whole={open} busy={asking.busy} decide={decide} onScreen={onWatch} />}
       </li>,
     ])}</ol>}

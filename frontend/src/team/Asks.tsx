@@ -35,8 +35,8 @@ function Rows({ rows }: { rows: Row[] }) {
  * One thing that needs an answer, laid out like the thing itself, with the answer right under it.
  * Once answered it stays as it was, with what was said in the place of the buttons.
  */
-export function Slip({ ask, busy, decide, onScreen, kept = false }: {
-  ask: Ask; busy: boolean; decide: Decide; onScreen: () => void; /** It stands under a line that already says what was answered. */ kept?: boolean
+export function Slip({ ask, busy, decide, onScreen, shared = false, kept = false }: {
+  ask: Ask; busy: boolean; decide: Decide; onScreen: () => void; /** Other things in this round can be settled together. */ shared?: boolean; /** It stands under a line that already says what was answered. */ kept?: boolean
 }) {
   const [answer, setAnswer] = useState('')
   const [all, setAll] = useState(false)
@@ -53,6 +53,7 @@ export function Slip({ ask, busy, decide, onScreen, kept = false }: {
     {words && <p className={long && !all ? 'slip-words short' : 'slip-words'}>{words}</p>}
     {long && <button type="button" className="text-button" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show less' : 'Show all'}</button>}
     {(shape.kind === 'plain' || shape.kind === 'order') && shape.notes.map(note => <p key={note} className="slip-note">{note}</p>)}
+    {shape.kind === 'order' && shared && pending && <p className="slip-note">Buying always gets its own yes.</p>}
     {!pending ? !kept && <Said ask={ask} />
       : ask.kind === 'question' ? <form className="slip-answer" onSubmit={event => { event.preventDefault(); if (answer.trim()) say('answered', answer.trim()) }}>
         {ask.choices.length > 0 && <div className="choices" data-columns={inColumns ? inColumns[0].length : undefined}>
@@ -70,7 +71,7 @@ export function Slip({ ask, busy, decide, onScreen, kept = false }: {
           <button type="button" className="text-button" disabled={busy} onClick={() => say('denied')}>Skip this</button>
         </div>
           : <div className="slip-buttons">
-            <button type="button" className="primary-button" disabled={busy} onClick={() => say('once')}>{ask.kind === 'spend' ? 'Yes, buy it' : 'Yes'}</button>
+            <button type="button" className={shared && ask.kind !== 'spend' ? 'outline-button yes' : 'primary-button'} disabled={busy} onClick={() => say('once')}>{ask.kind === 'spend' ? 'Yes, buy it' : 'Yes'}</button>
             <button type="button" className="outline-button" disabled={busy} onClick={() => say('denied')}>No</button>
             {ask.canAlways && <button type="button" className="text-button" disabled={busy} onClick={() => say('always')}>Always allow</button>}
           </div>}
@@ -78,12 +79,12 @@ export function Slip({ ask, busy, decide, onScreen, kept = false }: {
 }
 
 /** A slip in its place in the record: the time it was asked in the margin, the slip beside it. */
-export function SlipRow({ ask, busy, decide, onScreen, timed = true }: {
-  ask: Ask; busy: boolean; decide: Decide; onScreen: () => void; /** The slip above was asked in another minute, so this one says when. */ timed?: boolean
+export function SlipRow({ ask, busy, decide, onScreen, shared, timed = true }: {
+  ask: Ask; busy: boolean; decide: Decide; onScreen: () => void; shared?: boolean; /** The slip above was asked in another minute, so this one says when. */ timed?: boolean
 }) {
   return <div className="row slip-row" data-needs-you={ask.status === 'pending' || undefined}>
     {timed ? <time className="in-margin" dateTime={ask.createdAt}>{clock(ask.createdAt)}</time> : <span className="in-margin" />}
-    <Slip ask={ask} busy={busy} decide={decide} onScreen={onScreen} />
+    <Slip ask={ask} busy={busy} decide={decide} onScreen={onScreen} shared={shared} />
   </div>
 }
 
@@ -95,7 +96,7 @@ export function Asks({ asks, bot, onScreen }: { asks: Ask[]; bot?: Bot; onScreen
   if (!asks.length) return null
   return <section className="slips" aria-label={`${bot?.name ?? 'chomiii'} is asking`}>
     {permits.length > 1 && <SlipsHead name={bot?.name ?? 'chomiii'} count={permits.length} busy={busy} onAll={() => decide(permits.map(ask => ask.id), 'once')} />}
-    {asks.map((ask, index) => <SlipRow key={ask.id} ask={ask} busy={busy} decide={decide} onScreen={onScreen} timed={!index || clock(asks[index - 1].createdAt) !== clock(ask.createdAt)} />)}
+    {asks.map((ask, index) => <SlipRow key={ask.id} ask={ask} busy={busy} decide={decide} onScreen={onScreen} shared={permits.length > 1} timed={!index || clock(asks[index - 1].createdAt) !== clock(ask.createdAt)} />)}
     {notice}
   </section>
 }

@@ -66,6 +66,8 @@ p { margin: 0; text-wrap: pretty; }
 .primary-button:disabled { background: var(--hover); color: var(--faint); opacity: 1; }
 .outline-button { border-color: var(--edge); background: var(--card); color: var(--ink); }
 .outline-button:hover:not(:disabled) { border-color: var(--edge-strong); }
+.outline-button.yes { border-color: var(--edge-strong); color: var(--link); }
+.outline-button.yes:hover:not(:disabled) { background: var(--tint); }
 .outline-button.danger, .text-button.danger { color: var(--danger); }
 .danger-button { background: var(--danger-fill); color: #fff; }
 .danger-button:hover:not(:disabled) { filter: brightness(1.1); }
