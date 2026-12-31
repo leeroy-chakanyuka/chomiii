@@ -3,6 +3,7 @@ import type { TeamState, Thread } from './api'
 import { dayGroups } from './chats'
 import { Icon } from './parts'
 import { useAction } from './useAction'
+import { Wordmark } from './Logo'
 
 /** Every chat, newest first. `current` is the one on the screen, or null. */
 export function ChatList({ state, threads, more, current, fresh, isUnseen, onOlder, onRename, onRemove }: {
@@ -21,7 +22,7 @@ export function ChatList({ state, threads, more, current, fresh, isUnseen, onOld
     next?.focus()
   }
   return <aside className="chat-list" aria-label="Your chats">
-    <header><h1 className="wordmark">chom<span className="threes">iii</span></h1></header>
+    <header><h1 className="wordmark"><Wordmark /></h1></header>
     <a ref={start} className="new-chat" href="#/new" aria-current={fresh ? 'page' : undefined}><Icon name="plus" size={18} />New chat</a>
     <nav ref={list} aria-label="Chats">
       {dayGroups(threads).map(group => <section key={group.name} aria-labelledby={`chats-${group.name}`}>
