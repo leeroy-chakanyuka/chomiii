@@ -6,6 +6,15 @@ const A_DAY = 24 * 60 * 60_000
 /** 11:08. Always two digits and 24 hours, so every time is as wide as the next. */
 export const clock = (at: string): string => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 
+export const sameDay = (a: string, b: string): boolean => day(new Date(a)) === day(new Date(b))
+
+/** The line that starts a day in a record: "Today, Thursday 31 December". */
+export function dayLine(at: string, now = new Date()): string {
+  const then = new Date(at), gap = Math.round((day(now) - day(then)) / A_DAY)
+  const date = then.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: then.getFullYear() === now.getFullYear() ? undefined : 'numeric' }).replace(',', '')
+  return gap === 0 ? `Today, ${date}` : gap === 1 ? `Yesterday, ${date}` : date
+}
+
 /** For the index: the time for today and yesterday (the group above already says which), the date before that. */
 export function indexTime(at: string, now = new Date()): string {
   const then = new Date(at)

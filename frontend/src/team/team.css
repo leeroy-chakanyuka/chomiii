@@ -91,6 +91,7 @@
 
 /* An entry: what was asked, what was done, what was answered. A hairline between one and the next. */
 .entry + .entry, .entry + .slips, .entry + .setup { margin-top: 48px; padding-top: 48px; border-top: 1px solid var(--line); }
+.day { margin-bottom: 8px; font: var(--t-13) var(--sans); color: var(--soft); }
 .request { margin-bottom: 24px; }
 .request h3 { max-width: 40rem; font: 600 var(--t-28) var(--sans); letter-spacing: -.01em; white-space: pre-wrap; overflow-wrap: anywhere; text-wrap: pretty; }
 .request[data-long] h3 { font: 600 var(--t-17) var(--sans); letter-spacing: 0; }

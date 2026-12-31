@@ -13,7 +13,7 @@ import { Unsent } from './Unsent'
 import { useAction } from './useAction'
 import type { Outbox } from './useOutbox'
 import { speak, type Voice } from './useVoice'
-import { clock } from './when'
+import { clock, dayLine, sameDay } from './when'
 
 type Item = { at: number; order: number; message?: TeamMessage; run?: JobRun }
 /** One thing that was asked and everything that came of it. The record of a chat is a row of these. */
@@ -140,7 +140,8 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
           setOlder(current => [page, ...current])
         })}>Show earlier messages</button>}
         {detail === undefined && !waiting.length && <p className="row quiet-line"><span className="in-margin" /><span className="in-body">Opening…</span></p>}
-        {entries.map(entry => <section key={entry.key} className="entry">
+        {entries.map((entry, index) => <section key={entry.key} className="entry">
+          {(index === 0 || !sameDay(entries[index - 1].at, entry.at)) && <p className="row day"><span className="in-margin" /><span className="in-body">{dayLine(entry.at)}</span></p>}
           {entry.request && <Request message={entry.request} />}
           {entry.items.map(item => item.run ? <Job key={item.run.id} job={item.run} bot={bots.get(item.run.botId)} helper={item.run.origin === 'teammate'} online={computer.online}
             asks={asks.filter(ask => ask.runId === item.run!.id)} onWatch={onWatch} />
