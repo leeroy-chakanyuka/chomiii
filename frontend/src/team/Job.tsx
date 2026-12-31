@@ -22,12 +22,25 @@ const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? '
 /** One line of the record: a step, a question, or a step that was asked about first. */
 interface Line { key: string; step?: Step; ask?: Ask }
 
-/** The steps that were done, then what was asked along the way. */
+/**
+ * Every question was asked about one step. The server numbers both by the turn they came in ("turn-3", steps 300 and up),
+ * so they can be put together, and the record can say "you said yes" on the very line that was done.
+ * When the numbers do not fit, nothing is guessed: those questions follow the steps.
+ */
 function record(job: JobRun, asks: Ask[]): Line[] {
+  const asked = new Map<number, Ask>()
+  for (const id of new Set(asks.map(ask => ask.batchId))) {
+    const turn = /^turn-(\d+)$/.exec(id)?.[1]
+    const batch = asks.filter(ask => ask.batchId === id)
+    const steps = turn ? job.steps.filter(step => Math.floor(step.seq / 100) === Number(turn)) : []
+    if (steps.length === batch.length) batch.forEach((ask, index) => asked.set(steps[index].seq, ask))
+  }
+  const placed = new Set(asked.values())
   return [
-    // A step that waits for a yes has not happened. Its question stands for it.
-    ...job.steps.flatMap((step): Line[] => step.state === 'waiting' ? [] : [{ key: `s${step.seq}`, step }]),
-    ...asks.map(ask => ({ key: `a${ask.id}`, ask })),
+    ...job.steps.flatMap((step): Line[] => asked.has(step.seq) ? [{ key: `s${step.seq}`, step, ask: asked.get(step.seq) }]
+      // A step that waits for a yes has not happened. Its question stands for it.
+      : step.state === 'waiting' ? [] : [{ key: `s${step.seq}`, step }]),
+    ...asks.filter(ask => !placed.has(ask)).map(ask => ({ key: `a${ask.id}`, ask })),
   ]
 }
 
