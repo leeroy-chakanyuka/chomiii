@@ -54,7 +54,6 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
   const asks = detail?.asks ?? []
   const open = asks.filter(ask => ask.status === 'pending')
   const loose = open.filter(ask => !runs.some(item => item.id === ask.runId))
-  const saying = runs.filter(item => item.status === 'running' && words[item.id]?.text)
   const title = thread?.title ?? detail?.thread.title ?? mine[0]?.text ?? 'Chat'
   const owner = bots.get((thread ?? detail?.thread)?.botId ?? '')
   const { computer } = state
@@ -131,6 +130,16 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
     <a className="primary-button" href="#/new">Start a new chat</a>
   </div></section>
 
+  /** What a run led to: its answer, also while it is still being written. */
+  const answerOf = (job: JobRun, entry: Entry) => {
+    const said = entry.items.flatMap(item => item.message?.runId === job.id && item.message.author === 'bot' ? [item.message] : [])
+    const now = job.status === 'running' ? words[job.id]?.text : ''
+    return <>
+      {said.map(message => <Letter key={message.id} message={message} />)}
+      {now && <article className="row letter" aria-busy="true" aria-live="off"><span className="in-margin" /><div className="in-body"><MarkdownReply content={now} /></div></article>}
+    </>
+  }
+
   return frame(<>
     <div className="thread-scroll" ref={scroll} onScroll={event => {
       const box = event.currentTarget
@@ -148,11 +157,11 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
           {(index === 0 || !sameDay(entries[index - 1].at, entry.at)) && <p className="row day"><span className="in-margin" /><span className="in-body">{dayLine(entry.at)}</span></p>}
           {entry.request && <Request message={entry.request} />}
           {entry.items.map(item => item.run ? <Job key={item.run.id} job={item.run} bot={bots.get(item.run.botId)} helper={item.run.origin === 'teammate'} online={computer.online}
-            asks={asks.filter(ask => ask.runId === item.run!.id)} onWatch={onWatch} />
-            : <Letter key={item.message!.id} message={item.message!} />)}
+            asks={asks.filter(ask => ask.runId === item.run!.id)} writing={!!words[item.run.id]?.text} answer={answerOf(item.run, entry)} onWatch={onWatch} />
+            // An answer stands with the work it came from. Anything else that was said stands on its own.
+            : item.message!.runId && entry.items.some(other => other.run?.id === item.message!.runId) ? null : <Letter key={item.message!.id} message={item.message!} />)}
         </section>)}
         {loose.length > 0 && <Asks asks={loose} bot={bots.get(loose[0].botId)} onScreen={onWatch} />}
-        {saying.map(item => <article key={item.id} className="row letter" aria-busy="true" aria-live="off"><span className="in-margin" /><div className="in-body"><MarkdownReply content={words[item.id].text} /></div></article>)}
         {waiting.map(item => <section key={item.key} className="entry"><Unsent item={item} onRetry={() => void outbox.retry(item.key)}
           onEdit={() => { setText([item.text, text].filter(Boolean).join('\n')); outbox.take(item.key); area.current?.focus() }} /></section>)}
         {missing && <SetupCard steps={steps} onSkip={onSkip} />}

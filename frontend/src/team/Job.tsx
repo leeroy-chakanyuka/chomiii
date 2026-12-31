@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { team, type Ask, type Bot, type JobRun, type Step } from './api'
 import { Slip, SlipRow, SlipsHead, type Decide } from './Asks'
 import { Icon, Tick, type TickKind } from './parts'
@@ -53,9 +53,12 @@ function sum(job: JobRun, asks: Ask[]): string {
 
 /**
  * What was done for one request, line by line. While it works the newest lines show and the last one moves.
- * Once done it folds to one line.
+ * Once done it folds to one line, the answer follows, and the picked pages follow the answer.
  */
-export function Job({ job, bot, helper, online, asks, onWatch }: { job: JobRun; bot?: Bot; helper: boolean; online: boolean; asks: Ask[]; onWatch: () => void }) {
+export function Job({ job, bot, helper, online, asks, writing, answer, onWatch }: {
+  job: JobRun; bot?: Bot; helper: boolean; online: boolean; asks: Ask[]
+  /** The answer is being written right now. */ writing: boolean; /** The answer, once there is one. */ answer?: ReactNode; onWatch: () => void
+}) {
   const active = BUSY.includes(job.status)
   const done = job.status === 'done'
   const [open, setOpen] = useState(false)
@@ -81,12 +84,12 @@ export function Job({ job, bot, helper, online, asks, onWatch }: { job: JobRun; 
 
   // A job can still say it waits for a moment after the last yes. Then it is not waiting for anyone.
   const forYou = job.status === 'waiting' && waiting.length > 0
-  const now = going.length ? atWork(going[going.length - 1].label) : job.status === 'queued' ? (online ? 'Up next' : 'Waiting for your computer') : forYou ? 'Waiting for you' : job.status === 'waiting' ? 'Carrying on…' : 'Thinking…'
+  const now = going.length ? atWork(going[going.length - 1].label) : job.status === 'queued' ? (online ? 'Up next' : 'Waiting for your computer') : forYou ? 'Waiting for you' : writing ? 'Writing to you…' : job.status === 'waiting' ? 'Carrying on…' : 'Thinking…'
   const moving = going.length > 0 || (job.status !== 'queued' && !forYou)
   const stop = active && <button type="button" className="outline-button stop" disabled={stopping.busy} onClick={() => void stopping.run(() => team.stop(job.id))}>Stop</button>
   const head = done ? sum(job, asks) : open ? 'Fewer steps' : `${plural(hidden, 'earlier step')}`
 
-  if (!active && !job.steps.length && !asks.length) return null
+  if (!active && !job.steps.length && !asks.length) return <>{answer}</>
   return <div className="job" role="group" aria-label={`${name}’s work`} data-active={active || undefined}>
     {helper && <p className="row job-who"><span className="in-margin" /><span className="in-body">{bot?.name ?? 'A teammate'} helped</span></p>}
     {(done ? settled.length > 0 : hidden > 0) && <div className="row trail-fold">
@@ -108,6 +111,7 @@ export function Job({ job, bot, helper, online, asks, onWatch }: { job: JobRun; 
     {job.status === 'failed' && <p className="row ended" data-status="failed"><span className="in-margin"><Tick kind="failed" /></span><span className="in-body">Did not finish</span></p>}
     {job.status === 'cancelled' && <p className="row ended"><span className="in-margin"><Tick kind="stopped" /></span><span className="in-body">You stopped this</span></p>}
     {stopping.notice}
+    {answer}
     <Shots job={job} online={online} />
   </div>
 }
