@@ -34,6 +34,8 @@ export interface Desk extends Pick<Context, 'api' | 'browsers' | 'google' | 'env
   readonly leaving: AbortSignal
 }
 
+/** The steps that change what the job's own page shows. Each of them leaves a picture for the owner's chat. */
+const PICTURED = /^(browser_(open|scroll|back|click|type|choose)|basket_add|checkout|buy_again|pay|hand_over)$/
 interface Item { id: string; seq: number; tool?: Tool; name: string; args: Args; asked?: { id: string; ask: string; reply: Decision | Promise<Decision> }[]; error?: Error }
 
 export class Run {
@@ -383,6 +385,8 @@ export class Run {
       const running = this.clock(item.name.slice(0, 40), tool!.run(args, this.context, item.id))
       // Looking around is dropped when the time is up or the owner stops the job. Anything else is allowed to end, so we know how it ended.
       const result = await (tool!.looks ? within(running, Math.max(this.left(), 1_000), this.stop.signal) : running)
+      // The picture is for the owner to look at. A page that is slow to draw is not waited for, and a picture that fails is no problem of the job's.
+      if (PICTURED.test(item.name)) await within((async () => this.context.browsers.picture(this.context.tab, item.seq))(), 1_500).catch(() => {})
       return end(deal?.said === 'waiting' ? 'waiting' : 'done', result || 'Done.', tool!.outside)
     } catch (error) {
       await this.steady()
