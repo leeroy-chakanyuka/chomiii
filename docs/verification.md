@@ -3,6 +3,16 @@
 What was **really run**, and what was not. Newest first. Only write down what you saw yourself: never make up a result
 ([AGENTS.md](../AGENTS.md)). Older numbers belong to the code of that day.
 
+## Planning the full shop cost and routines, 2026-12-31
+
+From a live Checkers Sixty60 checkout: the basket needs R150 before checkout and delivery was about R37 more. The system prompt now carries those figures (and says to check the shop's own pages), tells the model to plan the whole job and full cost first, and sets repeat jobs up with `routine_add`.
+
+| Check | Result |
+| --- | --- |
+| Computer typecheck | `node node_modules/typescript/bin/tsc --noEmit` clean. |
+| Prompt tests | `node --test test/prompt.test.ts`: 2 passed, none failed. |
+| Full computer suite on this Windows PC | Not green locally: browser tests in `shops`, `look-up` and `real-shops` hit their 60 s limit with Edge. CI is the clean check. |
+
 ## Five hundred real websites, 2026-12-30
 
 One everyday job on each of 500 sites South Africans use (403 to look something up, 97 to do something: a basket, a booking, a form), typed

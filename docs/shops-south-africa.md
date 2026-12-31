@@ -34,6 +34,7 @@ Some of these prices are weeks or months old. So they are good for comparing, ar
 - Searching needs no login: `https://www.checkers.co.za/search?Search=oat%20milk`. Every product has a card with its price and an *Add To Basket* button.
 - Signing in is a mobile number and a one-time code. So the first time, the bot hands you its screen. After that the login stays in the bot's own browser.
 - The amount is taken at checkout. If weighed items or swaps cost more, the difference [is taken later](https://www.checkers.co.za/help-me/help-and-support/fees-and-payment-how-does-payment-work). So the total on the page is not always the last word, and a limit should leave some room.
+- Seen at checkout on 31 December 2026: the basket needs at least **R150** before it will check out, and delivery was about **R37** more. A delivered order therefore came to about **R190 or more**. The system prompt carries these figures so a spend limit covers the whole order the first time.
 - Its [terms](https://www.shopriteholdings.co.za/docs/sh-ch-websites-apps-terms.pdf) (28 January 2026) ask for personal use, 18 and older, and no getting around security. They say nothing about assistants.
 
 ### "Order me a meal under 1000 cals", on the live site
