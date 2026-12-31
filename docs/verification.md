@@ -15,39 +15,51 @@ what chomiii said. Every "wrong" was read by a person as well.
 | 1: all 500 | 300 | 108 | 92 |
 | 2: the 200 that were not done, on fixed code, counted with the 300 | 350 | 124 | 26 |
 | 3: all 500 again on newer code, **stopped at 179 sites** | 103 | 65 | 11 |
-| Latest run of every site (179 from run 3, 321 from before) | 338 | 138 (27 sign-in or pay, 111 blocked) | **24** |
+| Latest run of every site before run 4 (179 from run 3, 321 from before) | 338 | 138 (27 sign-in or pay, 111 blocked) | 24 |
+| **4: all 500 again, fresh, on one version of the code** | **330** | **151** (26 sign-in or pay, 125 blocked) | **19** |
 
-The target is 10 wrong or fewer. **It is not reached.** Run 3 stopped because the model account ran out of credit, and a fourth run
-did not start for the same reason.
+The target is 10 wrong or fewer. **It is not reached.** Run 3 stopped because the model account ran out of credit. Run 4 is the first
+figure here that does not mix runs: every site ran once, on the same code, in 76 minutes.
+
+Why the 19 of run 4 are wrong, read by hand from the record of each: 9 gave a figure from a search result or from another site without
+saying so first (bmw.co.za, ufh.ac.za, preply.com, nhls.ac.za, primevideo.com, sun.ac.za, wsu.ac.za, fastway.co.za, spar.co.za), 9 gave up
+early or gave half an answer (scorebet.co.za, firstbet.co.za, rcs.co.za, sky.com, dhl.com, nwu.ac.za, huawei.com, gemini.google.com,
+studio-88.co.za), and 1 filled a basket at another shop ("a bed at fair price" was read as "at a fair price", not as the shop).
 
 What the numbers do not show:
 
 - **This machine is part of the "blocked" share.** Many sites block a data centre on sight, and some South African sites (sassa.gov.za,
   cipc.co.za, uct.ac.za) did not answer it at all. How many open from a home PC in South Africa was not measured.
 - **A rerun is not the same run.** Of run 3's 179 sites, 7 that were right before went wrong, 9 that were wrong came right, 4 stayed wrong.
-  10 sites that let it in before blocked it on the third visit of the day, 3 went the other way.
+  In run 4, of the 24 that were wrong before it, 12 did the job, 7 stopped where they should and 5 stayed wrong, and 14 of the 476 that
+  were not wrong went wrong. Sites block this machine more on later visits of a day: 125 blocked it in run 4, 111 before.
 - **The grader is a model too.** Graded twice, about 1 run in 20 gets another grade. 11 runs of run 3 were graded by hand when the grader's
-  credit ran out, and one grade was changed by hand (Mayo Clinic's own diet site was called "another site").
+  credit ran out, and one grade was changed by hand (Mayo Clinic's own diet site was called "another site"). In run 4 all 18 that the
+  grader called wrong stood when read by hand, and one that it passed was wrong: the owner had approved the other shop, so it let it through.
 - **The test changed on the way.** The pretend owner now says "only that shop" when chomiii offers another one. The grader was told the
   date, reads every message of the chat (a fault in the test made it read only the last), and takes a company's own second address as the
   named site.
 - Half an answer counts as wrong, even when chomiii says which half is missing.
 
-Middle time of each site's latest run: 16 s to look something up (9 in 10 under 30 s), 44 s to do something (9 in 10 under 133 s). No speed
-work was done on these.
+Middle time in run 4: 17 s to look something up (9 in 10 under 35 s), 37 s to do something (9 in 10 under 107 s). No speed work was done
+on these. The log of run 4 says where the time went: the model 48%, everything else 52%. The model was asked 2,746 times, about 2 s each,
+4 times in the middle job. Of the tool time, opening pages in the browser was 34%, quick reads 28%, clicks 9%, shop searches 9%.
 
 Fixed and measured in runs 2 and 3: the named shop is the only one where a basket is filled (a card asks before any other shop is used), a
 blocked site is admitted in the first line, PDFs are read, a long page is searched for the words that matter, a guessed address that is
 not there is not guessed again, a silent site is not waited for twice.
 
-Built and tested, **not yet run on the 500**: a site that a search only quoted is opened itself; an empty page is called empty; "the
-cheapest" only of a sorted or whole list; no to-do in place of the thing asked for; words to find on a page that is open in the browser;
-a page that the named shop itself leads to counts as that shop.
+New in run 4: a site that a search only quoted is opened itself; an empty page is called empty; "the cheapest" only of a sorted or whole
+list; no to-do in place of the thing asked for; words to find on a page that is open in the browser; a page that the named shop itself
+leads to counts as that shop. The sites these were built for mostly came right (vodacom.co.za, istorepreowned.co.za, premierleague.com,
+adsafrica.co.za, sportpesa.co.za, betfred.co.za, gbets.co.za did the job; whatsapp.com, twitch.tv, chess.com, sofascore.com stopped
+where they should). One run cannot say how much of that is the fix and how much is chance.
 
 Not fixed: a leaflet that is only pictures and a scanned PDF cannot be read (spar.co.za, psira.co.za). Items that need a size chosen first
-still fail on some shops.
+still fail on some shops. A figure that only a search result showed is still given as the site's own when the site was opened but did not
+show it. A list inside an odds window that loads part by part is read only in part.
 
-Checks on this code: `npx tsc --noEmit` clean; look-up tests 32 of 32, honesty 14 of 14, run 13 of 13, real shops 23 of 23, and the
+Checks on this code: `npx tsc --noEmit` clean; look-up tests 32 of 32, honesty 14 of 14, run 14 of 14, real shops 23 of 23, and the
 small files (policy, chats, shops, helpers, journal, till) all pass.
 
 ## One hundred real websites, before and after six fixes, 2026-12-30
