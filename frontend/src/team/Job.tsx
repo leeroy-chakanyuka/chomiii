@@ -133,7 +133,7 @@ export function Job({ job, bot, helper, online, computer, asks, writing, answer,
     {!done && !active && others}
     {expected && !online && <p className="row quiet-line"><span className="in-margin" /><span className="in-body">The pictures of this are kept on {computer ?? 'your computer'}. They show when it is back on.</span></p>}
     {expected && online && listed && done && !pictures.length && <p className="row quiet-line"><span className="in-margin" /><span className="in-body">The pictures of this are gone. Your computer keeps them for three days.</span></p>}
-    {at !== null && pictures.length > 0 && <Viewer pictures={pictures} at={at} onAt={setAt} onClose={() => setAt(null)} />}
+    {at !== null && pictures.length > 0 && <Viewer pictures={pictures} at={at} by={name} onAt={setAt} onClose={() => setAt(null)} />}
   </div>
 }
 

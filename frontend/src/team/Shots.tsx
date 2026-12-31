@@ -13,7 +13,7 @@ export function Figure({ picture, number, onOpen }: { picture: Picture; /** Its 
 }
 
 /** Every picture of a job, one at a time, as large as the window allows. */
-export function Viewer({ pictures, at, onAt, onClose }: { pictures: Picture[]; at: number; onAt: (seq: number) => void; onClose: () => void }) {
+export function Viewer({ pictures, at, by, onAt, onClose }: { pictures: Picture[]; at: number; /** Who picked the picked ones. */ by: string; onAt: (seq: number) => void; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const stage = useRef<HTMLDivElement>(null)
   const strip = useRef<HTMLUListElement>(null)
@@ -37,8 +37,8 @@ export function Viewer({ pictures, at, onAt, onClose }: { pictures: Picture[]; a
       else if (event.key === 'End') go(pictures.length - 1)
     }}>
     <header>
-      <p>{picture.caption}</p>
-      <span>{index + 1} of {pictures.length}</span>
+      <span className="viewer-count">{index + 1} of {pictures.length}</span>
+      <p>{picture.caption}{picture.picked && <small>Picked by {by}</small>}</p>
       <button type="button" className="outline-button" aria-pressed={full} onClick={() => setFull(!full)}>{full ? 'Fit to window' : 'Full size'}</button>
       <button type="button" className="icon-button" aria-label="Close the pictures" onClick={onClose}><Icon name="close" /></button>
     </header>

@@ -216,10 +216,6 @@ button.figure-frame:hover { border-color: var(--edge); }
 .setup li[data-state='later'] strong, .setup li[data-state='done'] strong { color: var(--soft); font-weight: 400; }
 .setup-buttons { display: flex; align-items: center; gap: 24px; margin-top: 8px; }
 
-.viewer > header { flex: none; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px 8px 20px; border-bottom: 1px solid var(--line); }
-.viewer > header p { flex: 1; min-width: 0; margin: 0; font-weight: 600; overflow-wrap: anywhere; }
-.viewer > header span { color: var(--soft); font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-
 /* composer */
 .thread-foot { flex: none; padding: 10px 24px 18px; max-width: 808px; width: 100%; margin: 0 auto; }
 .team-composer { display: flex; align-items: flex-end; gap: 6px; border: 1px solid var(--edge); background: var(--card); border-radius: 18px; padding: 7px; }
@@ -315,6 +311,10 @@ details[open] > * { margin-top: 10px; }
 /* ---- the viewer: one picture as large as the window allows ---- */
 .viewer { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--paper); color: var(--ink); flex-direction: column; }
 .viewer[open] { display: flex; }
+.viewer > header { flex: none; display: flex; align-items: center; gap: 16px; min-height: 56px; padding: 4px 8px 4px 24px; border-bottom: 1px solid var(--line); }
+.viewer-count { flex: none; min-width: 4em; font: var(--t-13) var(--mono); color: var(--soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.viewer > header p { flex: 1; min-width: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 16px; font: 600 var(--t-17) var(--sans); overflow-wrap: anywhere; }
+.viewer > header small { font: 400 var(--t-13) var(--sans); color: var(--soft); white-space: nowrap; }
 .viewer > header .outline-button { min-height: 36px; padding: 0 12px; font: 600 var(--t-13) var(--sans); }
 .viewer-body { flex: 1; min-height: 0; display: flex; background: var(--mist); }
 .viewer-turn { flex: none; width: 64px; display: grid; place-items: center; border: 0; background: none; color: var(--ink); }
@@ -390,6 +390,7 @@ details[open] > * { margin-top: 10px; }
   .team input, .team textarea, .team select, .chat-rename input { font-size: 16px; }
   .address { flex-wrap: wrap; }
   .address input { flex: 1 1 60%; }
+  .viewer > header { padding-left: 16px; gap: 8px; }
   .viewer-turn { width: 44px; }
   .viewer > nav { padding-inline: 12px; }
 }
