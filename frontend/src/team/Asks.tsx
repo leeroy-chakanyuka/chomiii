@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { team, type Ask, type Bot } from './api'
 import { Tick, type TickKind } from './parts'
-import { said } from './slip'
+import { said, shapeOf, type Row } from './slip'
 import { useAction } from './useAction'
 import { clock } from './when'
 
@@ -14,21 +14,31 @@ export function Said({ ask }: { ask: Ask }) {
   return <p className="said" data-status={ask.status}><Tick kind={mark(ask)} />{said(ask)}</p>
 }
 
+function Rows({ rows }: { rows: Row[] }) {
+  const change = rows.some(row => row.label === 'Now') && rows.some(row => row.label === 'New')
+  return <dl className="slip-rows">{rows.map(row => <div key={row.label} data-was={change && row.label === 'Now' || undefined} data-will={change && row.label === 'New' || undefined}>
+    <dt>{row.label}</dt><dd className={row.exact ? 'exact' : undefined}>{row.value}</dd></div>)}</dl>
+}
+
 /**
- * One thing that needs an answer, with the answer right under it.
+ * One thing that needs an answer, laid out like the thing itself, with the answer right under it.
  * Once answered it stays as it was, with what was said in the place of the buttons.
  */
 export function Slip({ ask, busy, decide, onScreen }: { ask: Ask; busy: boolean; decide: Decide; onScreen: () => void }) {
   const [answer, setAnswer] = useState('')
   const [all, setAll] = useState(false)
-  const words = ask.detail
+  const shape = shapeOf(ask)
+  const words = shape.kind === 'email' || shape.kind === 'message' ? shape.words : ''
   const long = words.length > 500 || words.split('\n').length > 10
   const say = (decision: string, text?: string) => decide([ask.id], decision, text)
   const pending = ask.status === 'pending'
-  return <div className="slip" data-ask={ask.kind} data-state={pending ? 'open' : 'said'}>
-    <p className="slip-title">{ask.title}</p>
+  return <div className="slip" data-kind={shape.kind} data-ask={ask.kind} data-state={pending ? 'open' : 'said'}>
+    <p className="slip-title">{shape.title}</p>
+    {shape.kind !== 'message' && shape.rows.length > 0 && <Rows rows={shape.rows} />}
+    {shape.kind === 'order' && shape.upTo && <p className="slip-total"><span>You agree to pay up to</span><strong>{shape.upTo.replace(/^([A-Z]{3}|R)\s?/, '$1\u00a0')}</strong></p>}
     {words && <p className={long && !all ? 'slip-words short' : 'slip-words'}>{words}</p>}
     {long && <button type="button" className="text-button" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show less' : 'Show all'}</button>}
+    {(shape.kind === 'plain' || shape.kind === 'order') && shape.notes.map(note => <p key={note} className="slip-note">{note}</p>)}
     {!pending ? <Said ask={ask} />
       : ask.kind === 'question' ? <form className="slip-answer" onSubmit={event => { event.preventDefault(); if (answer.trim()) say('answered', answer.trim()) }}>
         {ask.choices.length > 0 && <div className="choices">
