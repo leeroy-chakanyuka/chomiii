@@ -13,6 +13,8 @@ function chat(params: Params): { chat: string } {
   if (typeof params.threadId !== 'string' || !ID.test(params.threadId)) throw new Friendly('Which chat?')
   return { chat: params.threadId }
 }
+/** Which job's pictures. A name that is no job's has none. */
+const job = (params: Params) => typeof params.runId === 'string' ? params.runId : ''
 const text = (params: Params, name: string) => typeof params[name] === 'string' ? (params[name] as string).trim() : ''
 
 export async function answerCall(method: string, params: Params, office: Office): Promise<unknown> {
@@ -30,6 +32,13 @@ export async function answerCall(method: string, params: Params, office: Office)
     case 'screen': return browsers.screen(chat(params))
     case 'input': await browsers.input(chat(params), params.input as Input); return {}
     case 'open': await browsers.input(chat(params), { type: 'goto', url: text(params, 'url') }); return {}
+    // The pictures of a job's steps. They are kept here and go to the owner's page one at a time, when it asks.
+    case 'shots': return { shots: browsers.shots.list(job(params)) }
+    case 'shot': {
+      const image = browsers.shots.read(job(params), Number(params.seq))
+      if (!image) throw new Friendly('That picture is not on this computer any more.')
+      return { image }
+    }
     case 'files.list': return { files: await listFiles(files()) }
     case 'files.read': return { content: await readText(files(), text(params, 'path')) }
     case 'files.write': await writeText(files(), text(params, 'path'), String(params.content ?? '')); return {}
