@@ -8,10 +8,20 @@
   --good: #306f43; --good-dot: #2f9164; --danger: #a32f2b; --danger-fill: #a32f2b; --danger-wash: #fff2ef;
   --code: #19352e; --code-ink: #f0f8f2; --code-wash: #eaf2ed;
   --shade: rgba(24, 40, 33, .5); --lift: 0 10px 30px -14px rgba(24, 40, 33, .4); --ring: #197e70;
-  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  /* Two faces. Sans for words, mono for times, amounts and addresses. */
+  --sans: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
+  /* Six sizes, each with its own line height. */
+  --t-13: 13px/20px; --t-15: 15px/24px; --t-17: 17px/28px; --t-21: 21px/28px; --t-28: 28px/36px; --t-40: 40px/44px;
+
+  font: 400 var(--t-15) var(--sans);
   color: var(--ink);
   background: var(--paper);
   font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -32,6 +42,7 @@ button, input, select, textarea { font: inherit; }
 button { cursor: pointer; color: inherit; }
 button:disabled { cursor: not-allowed; opacity: .55; }
 a { color: var(--link); text-underline-offset: 3px; }
+strong, b { font-weight: 600; }
 :focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
