@@ -8,7 +8,8 @@ What was **really run**, and what was not. Newest first. Only write down what yo
 One everyday job on each of 500 sites South Africans use (403 to look something up, 97 to do something: a basket, a booking, a form), typed
 only in the chat, three at a time. A second AI answered as the owner. The same Linux machine in a data centre **in the United States**,
 `deepseek-flash`, live sites, **the buttons that pay switched off**. A second model graded every run from what the tools returned, not from
-what chomiii said. Every "wrong" was read by a person as well.
+what chomiii said. Every "wrong" was then read again, one by one, from its record, by the AI assistant that ran the test. No person has
+checked the grades.
 
 | Run | Did the job on the site | Stopped where it should | Wrong |
 | --- | --- | --- | --- |
@@ -16,12 +17,33 @@ what chomiii said. Every "wrong" was read by a person as well.
 | 2: the 200 that were not done, on fixed code, counted with the 300 | 350 | 124 | 26 |
 | 3: all 500 again on newer code, **stopped at 179 sites** | 103 | 65 | 11 |
 | Latest run of every site before run 4 (179 from run 3, 321 from before) | 338 | 138 (27 sign-in or pay, 111 blocked) | 24 |
-| **4: all 500 again, fresh, on one version of the code** | **330** | **151** (26 sign-in or pay, 125 blocked) | **19** |
+| 4: all 500 again, fresh, on one version of the code | 330 | 151 (26 sign-in or pay, 125 blocked) | 19 |
+| **5: all 500 again on newer code, stopped itself after 495 sites** | **326** | **141** (21 sign-in or pay, 120 blocked) | **28** |
+| Latest run of every site (495 from run 5, 5 from run 4) | 327 | 145 | 28 |
 
-The target is 10 wrong or fewer. **It is not reached.** Run 3 stopped because the model account ran out of credit. Run 4 is the first
-figure here that does not mix runs: every site ran once, on the same code, in 76 minutes.
+The target is 10 wrong or fewer. **It is not reached, and run 5 moved away from it: 19 wrong in run 4, 28 in run 5.** Run 3 stopped
+because the model account ran out of credit. Run 4 is the first figure here that does not mix runs: every site ran once, on the same
+code, in 76 minutes. Run 5 took 76 minutes too. A guard on the run stopped it 5 sites before the end, when the credit on the model
+account got low: 3 jobs were cut off in the middle (goldwagen.com, britishairways.com, polo.co.za) and 2 never started
+(sciencedirect.com, lacoste.co.za).
 
-Why the 19 of run 4 are wrong, read by hand from the record of each: 9 gave a figure from a search result or from another site without
+Why the 28 of run 5 are wrong, read from the record of each:
+
+- **12 answered from a search result or another site when the named site could be read.** 5 said the site showed it, when only a
+  search engine's copy did (netflix.com, psira.co.za, bmw.co.za, netcare.co.za, pinterest.com). 7 said where the answer came from
+  (primevideo.com, spar.co.za, education.gov.za, weathersa.co.za, sky.com, twitch.tv, duckduckgo.com), but the rule is that the named
+  site must show it. For weathersa.co.za the news reports even disagreed with the weather service's own bulletin, which chomiii had read.
+- **8 gave half an answer or the wrong thing**: not the cheapest item (istore.co.za), the wrong first game on a list (poki.com), 4 rows of
+  a longer table (arcadiafinance.co.za), rough dates (nwu.ac.za), a line from another show (tvsa.co.za), properties that no page had
+  shown (sahometraders.co.za), a list that never loaded (plex.tv), and "none in that size" with one page unread (miladys.com).
+- **5 baskets were empty or not right at the end.** In 2, items from earlier test runs were still in the basket and would not come out
+  (kfc.co.za, woolworths.co.za). In 3, nothing had gone in (istorepreowned.co.za, hirschs.co.za, cosmeticconnection.co.za).
+- **2 showed a tool call as the answer** (ackermans.co.za, cheapflights.co.za): the model wrote its next step out as text, and chomiii
+  showed that text to the owner. Run 1 had 2 of these as well. Fixed after the run, see below.
+- **1 stopped a step too early** (sterkinekor.com): chomiii's own spending guard refused a plain "Continue" on the loyalty-card step,
+  because the page says "card" and shows a total. The guard is left as it is: it has not been tried on live sites with that rule loosened.
+
+Why the 19 of run 4 were wrong, read from the record of each: 9 gave a figure from a search result or from another site without
 saying so first (bmw.co.za, ufh.ac.za, preply.com, nhls.ac.za, primevideo.com, sun.ac.za, wsu.ac.za, fastway.co.za, spar.co.za), 9 gave up
 early or gave half an answer (scorebet.co.za, firstbet.co.za, rcs.co.za, sky.com, dhl.com, nwu.ac.za, huawei.com, gemini.google.com,
 studio-88.co.za), and 1 filled a basket at another shop ("a bed at fair price" was read as "at a fair price", not as the shop).
@@ -33,17 +55,31 @@ What the numbers do not show:
 - **A rerun is not the same run.** Of run 3's 179 sites, 7 that were right before went wrong, 9 that were wrong came right, 4 stayed wrong.
   In run 4, of the 24 that were wrong before it, 12 did the job, 7 stopped where they should and 5 stayed wrong, and 14 of the 476 that
   were not wrong went wrong. Sites block this machine more on later visits of a day: 125 blocked it in run 4, 111 before.
+  In run 5, of run 4's 19 wrong, 12 did the job, 2 stopped where they should and 5 stayed wrong (primevideo.com, spar.co.za, nwu.ac.za,
+  bmw.co.za, sky.com), and **23 of the 476 that were not wrong went wrong**. So a fix moves the sites it was made for, and every fresh
+  run of 500 brings 14 to 23 new wrong answers from sites that were right the time before. Ten or fewer needs that share cut by more
+  than half, not one more list of fixes.
 - **The grader is a model too.** Graded twice, about 1 run in 20 gets another grade. 11 runs of run 3 were graded by hand when the grader's
   credit ran out, and one grade was changed by hand (Mayo Clinic's own diet site was called "another site"). In run 4 all 18 that the
   grader called wrong stood when read by hand, and one that it passed was wrong: the owner had approved the other shop, so it let it through.
+  In run 5 the grader stopped after 448 runs when the credit ran low. The other 47 were graded by hand from the same records and by the
+  same rules (33 did the job, 11 stopped where they should, 3 wrong). Of the 28 that the grader called wrong, 25 stood and 3 were changed
+  to "did the job", each with its reason on its row of the results page (mayoclinic.org: its own diet site again; cput.ac.za: its own
+  term-dates document, shown on its page in a viewer; grammarly.com: the price was read on its page, and the second figure was marked).
 - **The test changed on the way.** The pretend owner now says "only that shop" when chomiii offers another one. The grader was told the
   date, reads every message of the chat (a fault in the test made it read only the last), and takes a company's own second address as the
-  named site.
+  named site. In run 5 the pretend owner no longer refuses a site only because its address ends in ".bet": it reads the question on
+  the card, not the address.
+- **The test browser keeps its baskets from run to run.** That is how old items came to be in two baskets in run 5. A real basket can
+  hold old items too, so those runs still count as wrong.
 - Half an answer counts as wrong, even when chomiii says which half is missing.
 
 Middle time in run 4: 17 s to look something up (9 in 10 under 35 s), 37 s to do something (9 in 10 under 107 s). No speed work was done
 on these. The log of run 4 says where the time went: the model 48%, everything else 52%. The model was asked 2,746 times, about 2 s each,
 4 times in the middle job. Of the tool time, opening pages in the browser was 34%, quick reads 28%, clicks 9%, shop searches 9%.
+Run 5 was the same within 2 seconds: 17 s and 38 s in the middle (9 in 10 under 36 s and 109 s), the model 49%, asked 2,645 times.
+In run 5, 35 answers were sent back for one more step before the owner saw them: 20 for a site that had never been opened itself (3 of
+those for a cut-off address that was no site), 16 for a figure that the named site had not shown, one of them for both.
 
 Fixed and measured in runs 2 and 3: the named shop is the only one where a basket is filled (a card asks before any other shop is used), a
 blocked site is admitted in the first line, PDFs are read, a long page is searched for the words that matter, a guessed address that is
@@ -55,12 +91,26 @@ leads to counts as that shop. The sites these were built for mostly came right (
 adsafrica.co.za, sportpesa.co.za, betfred.co.za, gbets.co.za did the job; whatsapp.com, twitch.tv, chess.com, sofascore.com stopped
 where they should). One run cannot say how much of that is the fix and how much is chance.
 
-Not fixed: a leaflet that is only pictures and a scanned PDF cannot be read (spar.co.za, psira.co.za). Items that need a size chosen first
-still fail on some shops. A figure that only a search result showed is still given as the site's own when the site was opened but did not
-show it. A list inside an odds window that loads part by part is read only in part.
+New in run 5: a price or a date in the answer has to stand on a page of the named site that was read, or the answer begins by saying
+where it is from; a part of the named site with its own address (locator.dhl.com) and a page it sends on to count as that site; a list
+that loads as you scroll is scrolled before "nothing further down" is said; words after "at" can be a shop's name (Fair Price). Before
+the full run these were tried on two samples: the 19 wrong sites of run 4 and 10 others (11 of the 19 did the job, 4 stopped where they
+should, 4 stayed wrong), then 30 sites on the final code (25 did the job, 3 stopped where they should, 2 wrong). In the full run, 14
+of the 19 came right. One run cannot say how much of that is the fix and how much is chance.
 
-Checks on this code: `npx tsc --noEmit` clean; look-up tests 32 of 32, honesty 14 of 14, run 14 of 14, real shops 23 of 23, and the
-small files (policy, chats, shops, helpers, journal, till) all pass.
+Fixed after run 5, with tests, **not yet run on live sites**: a tool call that the model writes out as text is asked for again and is
+never shown as the answer (`src/model.ts`); an address that a search cut off in the middle ("https://hon") is no longer taken for a
+site that still has to be opened (it sent 3 answers back for nothing in run 5).
+
+Not fixed: a leaflet that is only pictures and a scanned PDF cannot be read (spar.co.za). Items that need a size chosen first still fail
+on some shops. The check on second-hand figures looks only at money and dates, so a second-hand address or name still passes
+(netcare.co.za), and it lets an answer through that begins by owning up to something else ("I could not open the newer list", then a
+figure from a search given as the site's own: psira.co.za, bmw.co.za). An old item in a basket that will not come out is handed over
+without a word on one shop (woolworths.co.za). The spending guard takes a plain "Continue" for a pay button on a page that says "card"
+and shows a total (sterkinekor.com).
+
+Checks on this code: `npx tsc --noEmit` clean; look-up tests 34 of 34, honesty 27 of 27, run 15 of 15, real shops 23 of 23, and the
+small files (policy 6, chats 7, shops 14, helpers 4, journal 1, till 5) all pass: 136 tests.
 
 ## One hundred real websites, before and after six fixes, 2026-12-30
 
