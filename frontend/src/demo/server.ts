@@ -1,6 +1,10 @@
 // The demo: the whole page with no server, no computer and no model. `npm run demo` starts it.
 // What it says was kept from a real run of the pretend demo (computer/demo), so every shape here is the real one.
 // Any new chat plays that run again at a pace a person can follow, and waits for your yes where the real one did.
+//
+// Add to the address to see other situations:  ?demo=states   one chat for every state a chat can be in
+//   ?demo=empty   no chats yet     ?demo=offline   the computer is off     ?demo=unpaired   no computer connected
+//   ?demo=signin  the sign-in page     &pace=40   how long each moment of the story stays, in milliseconds
 import type { Ask, Bot, Computer, JobRun, TeamMessage, TeamState, ThreadDetail, Words } from '../team/api'
 import recorded from './story.json'
 
@@ -131,6 +135,24 @@ function begin(chat: string, text: string): void {
   plays.set(chat, play)
   chats.set(chat, play.frames[0])
   void tell(chat, play)
+}
+
+/** The story stopped at a moment of your choosing, for looking at one state at a time. */
+function still(title: string, minutes: number, pick: (frame: ThreadDetail) => boolean): void {
+  const chat = uuid()
+  const frame = copy(chat, null, Date.now() - minutes * 60_000).find(pick)!
+  frame.thread.title = title
+  chats.set(chat, frame)
+  plays.set(chat, { frames: [frame], at: 0, said: new Map(), over: true, wake: () => {} })
+}
+
+if (wishes.has('states')) {
+  still('Working: steps going by', 1, frame => frame.runs[0].status === 'running' && frame.runs[0].steps.length >= 4 && frame.runs[0].steps.some(step => step.state === 'running'))
+  still('Waiting: four yeses and one buy', 3, frame => frame.asks.filter(ask => ask.status === 'pending').length === 5 && frame.runs[0].steps.length >= 9)
+  still('Waiting: yes to buy', 5, frame => frame.asks.filter(ask => ask.status === 'pending').length === 1 && frame.runs[0].steps.length >= 10)
+  still('Done: two pictures picked', 8, frame => frame.runs[0].status === 'done')
+} else if (!wishes.has('empty')) {
+  still('Hey chomiii, feeling bad today. Check my calendar and move…', 6, frame => frame.runs[0].status === 'done')
 }
 
 // ---- answers -----------------------------------------------------------------------
