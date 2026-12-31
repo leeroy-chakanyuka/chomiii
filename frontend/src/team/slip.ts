@@ -52,6 +52,12 @@ export function shapeOf(ask: Pick<Ask, 'kind' | 'title' | 'detail'>): Shape {
   return { kind: 'plain', title, rows, notes: notes(rest) }
 }
 
+/** Choices that are all built the same way ("Name, 08:00, R650") can be set in columns that line up. */
+export function columns(choices: string[]): string[][] | null {
+  const split = choices.map(choice => choice.split(', '))
+  return choices.length > 1 && split[0].length > 1 && split.every(parts => parts.length === split[0].length) ? split : null
+}
+
 /** What the owner said to a question, as it stands in the record. */
 export function said(ask: Pick<Ask, 'kind' | 'status' | 'answer'>): string {
   if (ask.kind === 'question' && ask.answer) return `You said: ${ask.answer}`

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { team, type Ask, type Bot } from './api'
 import { Tick, type TickKind } from './parts'
-import { said, shapeOf, type Row } from './slip'
+import { columns, said, shapeOf, type Row } from './slip'
 import { useAction } from './useAction'
 import { clock } from './when'
 
@@ -32,6 +32,7 @@ export function Slip({ ask, busy, decide, onScreen }: { ask: Ask; busy: boolean;
   const long = words.length > 500 || words.split('\n').length > 10
   const say = (decision: string, text?: string) => decide([ask.id], decision, text)
   const pending = ask.status === 'pending'
+  const inColumns = columns(ask.choices)
   return <div className="slip" data-kind={shape.kind} data-ask={ask.kind} data-state={pending ? 'open' : 'said'}>
     <p className="slip-title">{shape.title}</p>
     {shape.kind !== 'message' && shape.rows.length > 0 && <Rows rows={shape.rows} />}
@@ -41,8 +42,9 @@ export function Slip({ ask, busy, decide, onScreen }: { ask: Ask; busy: boolean;
     {(shape.kind === 'plain' || shape.kind === 'order') && shape.notes.map(note => <p key={note} className="slip-note">{note}</p>)}
     {!pending ? <Said ask={ask} />
       : ask.kind === 'question' ? <form className="slip-answer" onSubmit={event => { event.preventDefault(); if (answer.trim()) say('answered', answer.trim()) }}>
-        {ask.choices.length > 0 && <div className="choices">
-          {ask.choices.map(choice => <button type="button" key={choice} disabled={busy} onClick={() => say('answered', choice)}><span>{choice}</span></button>)}
+        {ask.choices.length > 0 && <div className="choices" data-columns={inColumns ? inColumns[0].length : undefined}>
+          {ask.choices.map((choice, index) => <button type="button" key={choice} aria-label={choice} disabled={busy} onClick={() => say('answered', choice)}>
+            {inColumns ? inColumns[index].map((part, place) => <span key={place}>{part}</span>) : <span>{choice}</span>}</button>)}
         </div>}
         <div className="slip-typed">
           <input aria-label="Your answer" placeholder={ask.choices.length ? 'Or type an answer' : 'Type an answer'} value={answer} onChange={event => setAnswer(event.target.value)} />
