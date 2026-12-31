@@ -5,7 +5,7 @@
 // Add to the address to see other situations:  ?demo=states   one chat for every state a chat can be in
 //   ?demo=empty   no chats yet     ?demo=offline   the computer is off     ?demo=unpaired   no computer connected
 //   ?demo=signin  the sign-in page     &pace=40   how long each moment of the story stays, in milliseconds
-import type { Ask, Bot, Computer, JobRun, TeamMessage, TeamState, ThreadDetail, Words } from '../team/api'
+import type { Ask, Bot, Computer, JobRun, Step, TeamMessage, TeamState, ThreadDetail, Words } from '../team/api'
 import recorded from './story.json'
 
 interface Story { bot: Bot; status: object; memories: Memory[]; threadId: string; frames: ThreadDetail[]; pictures: Record<string, string>; screen: { width: number; height: number } }
@@ -146,13 +146,64 @@ function still(title: string, minutes: number, pick: (frame: ThreadDetail) => bo
   plays.set(chat, { frames: [frame], at: 0, said: new Map(), over: true, wake: () => {} })
 }
 
+// ---- chats written by hand, for the states the story does not reach ----------------
+
+type Wrote = [tool: string, label: string, state?: Step['state']]
+interface Turn { you: string; steps?: Wrote[]; status?: string; says?: string; ask?: Pick<Ask, 'kind' | 'title' | 'detail'> & { choices?: string[] } }
+function made(title: string, minutes: number, turns: Turn[]): void {
+  const chat = uuid()
+  const detail: ThreadDetail = { thread: { id: chat, title, botId: bot.id, last: null, activity: null }, messages: [], runs: [], asks: [], more: false }
+  turns.forEach((turn, index) => {
+    const at = (plus: number) => ago(minutes - index * 2 - plus / 60)
+    const run: JobRun = { id: uuid(), botId: bot.id, origin: 'message', status: turn.status ?? 'done', goal: turn.you, createdAt: at(1),
+      steps: (turn.steps ?? []).map(([tool, label, state = 'done'], step) => ({ seq: 100 * (step + 1), tool, label, state })) }
+    detail.messages.push({ id: uuid(), seq: detail.messages.length + 1, author: 'user', botId: null, runId: null, text: turn.you, at: at(0) })
+    detail.runs.push(run)
+    if (turn.ask) detail.asks.push({ id: uuid(), runId: run.id, botId: bot.id, threadId: chat, batchId: `turn-${index}`, choices: [], canAlways: false, status: 'pending', answer: null, createdAt: at(20), ...turn.ask })
+    if (turn.says) detail.messages.push({ id: uuid(), seq: detail.messages.length + 1, author: 'bot', botId: bot.id, runId: run.id, text: turn.says, at: at(40) })
+    const last = detail.messages.at(-1)!
+    detail.thread = { ...detail.thread, last: { author: last.author, text: brief(last.text, 120), at: last.at }, activity: run.status === 'done' || run.status === 'failed' || run.status === 'cancelled' ? null : run.status as 'running' | 'waiting' }
+  })
+  chats.set(chat, detail)
+}
+
+const PLUMBER: Turn = { you: 'Find a plumber who can come on Saturday morning. The kitchen tap is leaking.', status: 'waiting',
+  steps: [['web_search', 'Searched the web for "plumber Saturday morning near me"'], ['web_read', 'Read pretend-plumbing.localhost, made-up-drains.localhost'], ['file_write', 'Saved plumbers.md'], ['ask_owner', 'Asked: Two plumbers can come on Saturday. Which one?', 'waiting']],
+  ask: { kind: 'question', title: 'Two plumbers can come on Saturday. Which one?', detail: 'Both fix taps. Pretend Plumbing is nearer. Made-up Drains is cheaper.', choices: ['Pretend Plumbing, 08:00, R650', 'Made-up Drains, 10:30, R480'] } }
+const LICENCE: Turn = { you: 'Renew my car licence disc online.', status: 'waiting',
+  steps: [['browser_open', 'Opened pretend-licences.localhost'], ['browser_click', 'Clicked Renew a licence disc'], ['hand_over', 'Needs you: sign in to the licence site', 'waiting']],
+  ask: { kind: 'takeover', title: 'Sign in to the licence site', detail: 'It asks for your ID number and a one-time code. I never type those. Open the screen, sign in, and tell me to carry on.' } }
+const WEATHER: Turn[] = [{ you: 'What will the weather be in Durban this weekend?', steps: [['web_search', 'Searched the web for "Durban weather weekend"'], ['web_read', 'Read pretend-weather.localhost']],
+  says: 'Durban looks good for the weekend.\n\n| Day | Weather | High | Rain |\n|---|---|---|---|\n| Saturday | Sunny, light wind | 27 °C | 10% |\n| Sunday | Cloudy by noon | 25 °C | 40% |\n\n**Best beach time:** Saturday before 11:00, while the wind is low.\n\nThis is from the pretend weather office. The numbers are made up for this demo.' },
+{ you: 'And Cape Town?', steps: [['web_read', 'Read pretend-weather.localhost']],
+  says: 'Cape Town is the windy one:\n\n- **Saturday:** clear, 24 °C, a strong south-easter from noon\n- **Sunday:** clear, 26 °C, calm until late afternoon\n\nIf you want the beach there, Sunday morning is the better pick.' }]
+const TABLE: Turn = { you: 'Book a table for four at the harbour on Friday, around 19:00.', status: 'failed',
+  steps: [['web_search', 'Searched the web for "harbour restaurant table Friday"'], ['browser_open', 'Opened pretend-tables.localhost'], ['browser_click', 'Clicked Friday 19:00', 'failed']],
+  says: 'I could not finish this one. The booking page stopped answering after I picked Friday 19:00, so nothing was booked. Ask me again in a while, or name another place.' }
+const NOTE: Turn = { you: 'Draft a thank-you note to Mandla for Tuesday. Keep it short.', steps: [['file_write', 'Saved thank-you-mandla.md']],
+  says: 'Here is a draft. It is also saved in your files.\n\n> Dear Mandla,\n>\n> Thank you for making time on Tuesday. Your notes on the board pack saved me a week.\n>\n> Lunch is on me next time.\n\nWant it warmer, or shorter?' }
+const CAN: Turn = { you: 'What can you do?',
+  says: 'Most things you would do in a browser or your calendar, on your own computer:\n\n- **Look things up** and tell you what the site itself says\n- **Order and book**, and stop for your yes before any money moves\n- **Move your day around**: calendar, email, WhatsApp\n- **Remember** people and what you like\n\nTell me what you need in plain words.' }
+
 if (wishes.has('states')) {
   still('Working: steps going by', 1, frame => frame.runs[0].status === 'running' && frame.runs[0].steps.length >= 4 && frame.runs[0].steps.some(step => step.state === 'running'))
   still('Waiting: four yeses and one buy', 3, frame => frame.asks.filter(ask => ask.status === 'pending').length === 5 && frame.runs[0].steps.length >= 9)
   still('Waiting: yes to buy', 5, frame => frame.asks.filter(ask => ask.status === 'pending').length === 1 && frame.runs[0].steps.length >= 10)
   still('Done: two pictures picked', 8, frame => frame.runs[0].status === 'done')
+  made('A question with choices', 12, [PLUMBER])
+  made('Needs you: take over the screen', 15, [LICENCE])
+  made('Did not finish', 20, [TABLE])
+  made('Stopped by you', 25, [{ ...TABLE, status: 'cancelled', steps: TABLE.steps!.slice(0, 2), says: undefined }])
+  made('A long answer: table, list, two turns', 30, WEATHER)
+  made('A quoted draft', 35, [NOTE])
 } else if (!wishes.has('empty')) {
   still('Hey chomiii, feeling bad today. Check my calendar and move…', 6, frame => frame.runs[0].status === 'done')
+  made('Find a plumber who can come on Saturday morning. The kitchen…', 40, [PLUMBER])
+  made('Renew my car licence disc online.', 60 * 26, [LICENCE])
+  made('What will the weather be in Durban this weekend?', 60 * 28, WEATHER)
+  made('Book a table for four at the harbour on Friday, around 19:00.', 60 * 31, [TABLE])
+  made('Draft a thank-you note to Mandla for Tuesday. Keep it short.', 60 * 24 * 4, [NOTE])
+  made('What can you do?', 60 * 24 * 6, [CAN])
 }
 
 // ---- answers -----------------------------------------------------------------------
@@ -171,6 +222,7 @@ function decide(ids: string[], decision: string, answer?: string): void {
       chats.set(chat, with_(play, play.frames[Math.min(play.at, play.frames.length - 2)]))
       play.wake()
     } else {
+      // A chat written by hand: the answer closes it with a line of thanks.
       const ask = detail.asks.find(each => each.id === id)!
       const run = detail.runs.find(each => each.id === ask.runId)!
       const text = status === 'denied' ? 'All right, I left it there.' : answer ? `Thanks. I will go with “${answer}”.` : 'Thanks. I carried on from where you left it, and it is done.'
