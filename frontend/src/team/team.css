@@ -107,6 +107,29 @@
 .letter { margin-top: 24px; }
 .letter:first-child { margin-top: 0; }
 
+/* A slip: the thing that needs your yes, laid out like the thing itself. One strong left edge, no box. */
+.slip-row { padding: 24px 0 8px; }
+.slips > .slip-row:first-child { padding-top: 0; }
+.slip { grid-column: 2; min-width: 0; max-width: 38rem; padding-left: 20px; border-left: 3px solid var(--warn); }
+.slip[data-state='said'] { border-left-color: var(--edge); }
+.slip-title { font: 600 var(--t-17) var(--sans); color: var(--ink); overflow-wrap: anywhere; }
+.slip-words { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font: var(--t-17) var(--sans); color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.slip-words.short { display: -webkit-box; -webkit-line-clamp: 9; -webkit-box-orient: vertical; overflow: hidden; }
+.slip-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 16px; }
+.slip-buttons .primary-button { min-width: 88px; }
+.slip-buttons .text-button { margin-left: 8px; }
+.slip > .text-button { margin-top: 8px; }
+.said { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 16px; font: 600 var(--t-15) var(--sans); color: var(--ink); }
+.slips > .error, .job > .error { margin: 8px 0 8px calc(var(--margin) + var(--gap)); max-width: 38rem; }
+/* Choices: each one a line you can press, its parts in columns that line up. */
+.slip-answer { margin-top: 16px; display: grid; gap: 8px; }
+.choices { display: grid; gap: 8px; }
+.choices button { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: baseline; column-gap: 24px; min-height: 44px; padding: 10px 16px; border: 1px solid var(--edge); border-radius: var(--r-2); background: var(--card); text-align: left; font-variant-numeric: tabular-nums; }
+.choices button:hover:not(:disabled) { border-color: var(--edge-strong); }
+.choices span:first-child { font-weight: 600; color: var(--link); }
+.slip-typed { display: flex; gap: 8px; }
+.slip-typed input { flex: 1; min-width: 0; }
+
 /* ---- an empty chat: a blank record ---- */
 .blank { min-height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 48px; }
 .hello h2 { font: 600 var(--t-40) var(--sans); letter-spacing: -.02em; }
@@ -164,25 +187,8 @@
 .shot img { width: 100%; height: 100%; display: block; object-fit: cover; object-position: top; }
 
 /* questions */
-.asks { border: 1px solid var(--line); border-radius: 18px; background: var(--card); overflow: clip; margin: 8px 0; }
-.asks.open { border-color: var(--edge-strong); box-shadow: var(--lift); }
 .asks-all { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 18px; background: var(--tint); flex-wrap: wrap; }
 .asks-all strong { font-size: 15px; }
-.ask { padding: 15px 18px; border-top: 1px solid var(--line); }
-.ask:first-child { border-top: 0; }
-.ask[data-kind='spend'] { background: var(--warm); }
-.ask-title { margin: 0; font-weight: 650; font-size: 15px; line-height: 1.4; }
-.ask-detail { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--soft); line-height: 1.5; }
-.ask-detail.short { display: -webkit-box; -webkit-line-clamp: 9; -webkit-box-orient: vertical; overflow: hidden; }
-.ask-said { margin: 8px 0 0; color: var(--good); font-size: 13px; font-weight: 600; }
-.ask-said[data-status='denied'], .ask-said[data-status='closed'] { color: var(--soft); }
-.ask-buttons, .ask-answer { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
-.ask-buttons button, .ask-answer button { min-height: 42px; border-radius: 10px; border: 1px solid var(--edge); background: var(--card); color: var(--link); padding: 8px 16px; font-weight: 640; }
-.ask-buttons .yes, .ask-answer .yes { background: var(--green); border-color: var(--green); color: var(--on-green); }
-.ask-buttons .quiet { border-color: transparent; background: none; font-weight: 500; padding-inline: 8px; }
-.ask-buttons button:hover:not(:disabled), .ask-answer button:hover:not(:disabled) { border-color: var(--edge-strong); }
-.ask-answer input { flex: 1 1 180px; }
-.asks > .error { margin: 0 18px 14px; }
 
 /* composer */
 .thread-foot { flex: none; padding: 10px 24px 18px; max-width: 808px; width: 100%; margin: 0 auto; }
@@ -214,7 +220,7 @@
 .field label > span, .colours legend { font-size: 13px; font-weight: 650; }
 .field small, .check small { color: var(--soft); font-size: 12.5px; line-height: 1.5; font-weight: 400; }
 .field small { display: block; margin-top: 6px; }
-.field input, .field select, .field textarea, .address input, .ask-answer input, .rows textarea { width: 100%; border: 1px solid var(--edge); border-radius: 10px; background: var(--card); color: inherit; padding: 10px 12px; min-height: 44px; }
+.field input, .field select, .field textarea, .address input, .slip-typed input, .rows textarea { width: 100%; border: 1px solid var(--edge); border-radius: 10px; background: var(--card); color: inherit; padding: 10px 12px; min-height: 44px; }
 .field textarea, .rows textarea { line-height: 1.5; resize: vertical; }
 .check { display: flex; gap: 11px; align-items: flex-start; cursor: pointer; }
 .check > input { width: 19px; height: 19px; accent-color: var(--green); flex: none; margin: 1px 0 0; }

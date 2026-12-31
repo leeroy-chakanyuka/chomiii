@@ -87,17 +87,21 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
   const held = useRef(false)
   useLayoutEffect(() => {
     // Questions that do not fit start at the first one, so nobody says yes to what they have not seen.
-    const box = scroll.current, card = box?.querySelector('.asks.open')
-    if (batch && box && card && follow.current && card.clientHeight > box.clientHeight) {
-      box.scrollTop += card.getBoundingClientRect().top - box.getBoundingClientRect().top
-      follow.current = false
-      held.current = true
+    const box = scroll.current, first = box?.querySelector('[data-needs-you]')
+    if (batch && box && first && follow.current && !held.current) {
+      const above = box.querySelector<HTMLElement>('.asks-all')?.offsetHeight ?? 0
+      const from = first.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - above - 16
+      if (box.scrollHeight - from > box.clientHeight) {
+        box.scrollTop = from
+        follow.current = false
+        held.current = true
+      }
     } else if (!batch && held.current) {
       held.current = false
       follow.current = true
       toEnd()
     }
-  }, [batch])
+  }, [batch, open.length])
   useLayoutEffect(() => {
     // Earlier messages appear above. Keep what was being read where it was.
     const box = scroll.current

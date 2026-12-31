@@ -1,50 +1,72 @@
 import { useState } from 'react'
 import { team, type Ask, type Bot } from './api'
 import { useAction } from './useAction'
+import { clock } from './when'
+
+export type Decide = (ids: string[], decision: string, answer?: string) => void
 
 const SAID: Record<Ask['status'], string> = { pending: '', once: 'You said yes', always: 'Allowed from now on', denied: 'You said no', answered: 'Done', closed: 'No longer needed' }
+
+/**
+ * One thing that needs an answer, with the answer right under it.
+ * Once answered it stays as it was, with what was said in the place of the buttons.
+ */
+export function Slip({ ask, busy, decide, onScreen }: { ask: Ask; busy: boolean; decide: Decide; onScreen: () => void }) {
+  const [answer, setAnswer] = useState('')
+  const [all, setAll] = useState(false)
+  const words = ask.detail
+  const long = words.length > 500 || words.split('\n').length > 10
+  const say = (decision: string, text?: string) => decide([ask.id], decision, text)
+  const pending = ask.status === 'pending'
+  return <div className="slip" data-ask={ask.kind} data-state={pending ? 'open' : 'said'}>
+    <p className="slip-title">{ask.title}</p>
+    {words && <p className={long && !all ? 'slip-words short' : 'slip-words'}>{words}</p>}
+    {long && <button type="button" className="text-button" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show less' : 'Show all'}</button>}
+    {!pending ? <p className="said" data-status={ask.status}>{ask.kind === 'question' && ask.answer ? `You said: ${ask.answer}` : SAID[ask.status]}</p>
+      : ask.kind === 'question' ? <form className="slip-answer" onSubmit={event => { event.preventDefault(); if (answer.trim()) say('answered', answer.trim()) }}>
+        {ask.choices.length > 0 && <div className="choices">
+          {ask.choices.map(choice => <button type="button" key={choice} disabled={busy} onClick={() => say('answered', choice)}><span>{choice}</span></button>)}
+        </div>}
+        <div className="slip-typed">
+          <input aria-label="Your answer" placeholder={ask.choices.length ? 'Or type an answer' : 'Type an answer'} value={answer} onChange={event => setAnswer(event.target.value)} />
+          <button type="submit" className="outline-button" disabled={busy || !answer.trim()}>Answer</button>
+        </div>
+      </form>
+        : ask.kind === 'takeover' ? <div className="slip-buttons">
+          <button type="button" className="primary-button" disabled={busy} onClick={onScreen}>Open the screen</button>
+          <button type="button" className="outline-button" disabled={busy} onClick={() => say('answered')}>I’m done, carry on</button>
+          <button type="button" className="text-button" disabled={busy} onClick={() => say('denied')}>Skip this</button>
+        </div>
+          : <div className="slip-buttons">
+            <button type="button" className="primary-button" disabled={busy} onClick={() => say('once')}>{ask.kind === 'spend' ? 'Yes, buy it' : 'Yes'}</button>
+            <button type="button" className="outline-button" disabled={busy} onClick={() => say('denied')}>No</button>
+            {ask.canAlways && <button type="button" className="text-button" disabled={busy} onClick={() => say('always')}>Always allow</button>}
+          </div>}
+  </div>
+}
+
+/** A slip in its place in the record: the time it was asked in the margin, the slip beside it. */
+export function SlipRow({ ask, busy, decide, onScreen, timed = true }: {
+  ask: Ask; busy: boolean; decide: Decide; onScreen: () => void; /** The slip above was asked in another minute, so this one says when. */ timed?: boolean
+}) {
+  return <div className="row slip-row" data-needs-you={ask.status === 'pending' || undefined}>
+    {timed ? <time className="in-margin" dateTime={ask.createdAt}>{clock(ask.createdAt)}</time> : <span className="in-margin" />}
+    <Slip ask={ask} busy={busy} decide={decide} onScreen={onScreen} />
+  </div>
+}
 
 /** Everything that was asked in one go, so it can be settled in one go. */
 export function Asks({ asks, bot, onScreen }: { asks: Ask[]; bot?: Bot; onScreen: () => void }) {
   const { busy, notice, run } = useAction()
-  const open = asks.filter(ask => ask.status === 'pending')
-  const permits = open.filter(ask => ask.kind === 'approval')
-  const decide = (ids: string[], decision: string, answer?: string) => void run(() => team.decide(ids, decision, answer))
+  const permits = asks.filter(ask => ask.status === 'pending' && ask.kind === 'approval')
+  const decide: Decide = (ids, decision, answer) => void run(() => team.decide(ids, decision, answer))
   if (!asks.length) return null
-  return <section className={open.length ? 'asks open' : 'asks'} aria-label={`${bot?.name ?? 'chomiii'} is asking`}>
+  return <section className="slips" aria-label={`${bot?.name ?? 'chomiii'} is asking`}>
     {permits.length > 1 && <div className="asks-all">
       <strong>{bot?.name ?? 'chomiii'} needs your yes for {permits.length} things</strong>
       <button type="button" className="primary-button" disabled={busy} onClick={() => decide(permits.map(ask => ask.id), 'once')}>Yes to all {permits.length}</button>
     </div>}
-    {asks.map(ask => <AskRow key={ask.id} ask={ask} busy={busy} decide={decide} onScreen={onScreen} />)}
+    {asks.map((ask, index) => <SlipRow key={ask.id} ask={ask} busy={busy} decide={decide} onScreen={onScreen} timed={!index || clock(asks[index - 1].createdAt) !== clock(ask.createdAt)} />)}
     {notice}
   </section>
-}
-
-function AskRow({ ask, busy, decide, onScreen }: { ask: Ask; busy: boolean; decide: (ids: string[], decision: string, answer?: string) => void; onScreen: () => void }) {
-  const [answer, setAnswer] = useState('')
-  const [open, setOpen] = useState(false)
-  const long = ask.detail.length > 500 || ask.detail.split('\n').length > 10
-  const say = (decision: string, words?: string) => decide([ask.id], decision, words)
-  return <div className="ask" data-kind={ask.kind}>
-    <p className="ask-title">{ask.title}</p>
-    {ask.detail && <p className={long && !open ? 'ask-detail short' : 'ask-detail'}>{ask.detail}</p>}
-    {long && <button type="button" className="text-button" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Show less' : 'Show all'}</button>}
-    {ask.status !== 'pending' ? <p className="ask-said" data-status={ask.status}>{ask.kind === 'question' && ask.answer ? `You said: ${ask.answer}` : SAID[ask.status]}</p>
-      : ask.kind === 'question' ? <form className="ask-answer" onSubmit={event => { event.preventDefault(); if (answer.trim()) say('answered', answer.trim()) }}>
-        {ask.choices.map(choice => <button type="button" key={choice} disabled={busy} onClick={() => say('answered', choice)}>{choice}</button>)}
-        <input aria-label="Your answer" placeholder={ask.choices.length ? 'Or type an answer' : 'Type an answer'} value={answer} onChange={event => setAnswer(event.target.value)} />
-        <button type="submit" className="yes" disabled={busy || !answer.trim()}>Answer</button>
-      </form>
-        : ask.kind === 'takeover' ? <div className="ask-buttons">
-          <button type="button" className="yes" disabled={busy} onClick={onScreen}>Open the screen</button>
-          <button type="button" disabled={busy} onClick={() => say('answered')}>I’m done, carry on</button>
-          <button type="button" disabled={busy} onClick={() => say('denied')}>Skip this</button>
-        </div>
-          : <div className="ask-buttons">
-            <button type="button" className="yes" disabled={busy} onClick={() => say('once')}>{ask.kind === 'spend' ? 'Yes, buy it' : 'Yes'}</button>
-            <button type="button" disabled={busy} onClick={() => say('denied')}>No</button>
-            {ask.canAlways && <button type="button" className="quiet" disabled={busy} onClick={() => say('always')}>Always allow</button>}
-          </div>}
-  </div>
 }
