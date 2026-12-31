@@ -37,12 +37,13 @@ function caption(step: Step | undefined): string {
  * The pictures of a job, oldest first. They come from your computer once `box` is in view.
  * The ones the teammate picked are always fetched, and the newest few of the rest. `all` fetches every one.
  */
-export function useShots(job: JobRun, online: boolean): { box: RefObject<HTMLDivElement>; expected: boolean; pictures: Picture[]; all: () => void } {
+export function useShots(job: JobRun, online: boolean): { box: RefObject<HTMLDivElement>; expected: boolean; /** Your computer has said which pictures it has. */ listed: boolean; pictures: Picture[]; all: () => void } {
   const steps = job.steps.filter(step => PICTURED.test(step.tool) && (step.state === 'done' || step.state === 'waiting')).length
   const expected = steps > 0
   const picked = new Set(job.steps.filter(step => step.tool === PICKED).map(step => step.seq))
   const [seqs, setSeqs] = useState<number[]>([])
   const [every, setEvery] = useState(false)
+  const [listed, setListed] = useState(false)
   const [, draw] = useState(0)
   const [seen, setSeen] = useState(typeof IntersectionObserver === 'undefined')
   const box = useRef<HTMLDivElement>(null)
@@ -59,7 +60,7 @@ export function useShots(job: JobRun, online: boolean): { box: RefObject<HTMLDiv
     if (!seen || !online || !steps) return
     let over = false
     inLine(async () => over ? undefined : team.ask<{ shots?: unknown }>('shots', { runId: job.id })).then(found => {
-      if (!over && Array.isArray(found?.shots)) setSeqs(found.shots.filter((seq): seq is number => typeof seq === 'number'))
+      if (!over && Array.isArray(found?.shots)) { setSeqs(found.shots.filter((seq): seq is number => typeof seq === 'number')); setListed(true) }
     }, () => {})
     return () => { over = true }
   }, [seen, online, steps, job.id, job.status])
@@ -87,6 +88,6 @@ export function useShots(job: JobRun, online: boolean): { box: RefObject<HTMLDiv
     const image = fetched.get(named(job.id, seq))
     return { seq, caption: caption(job.steps.find(step => step.seq === seq)), picked: picked.has(seq), src: image ? `data:image/jpeg;base64,${image}` : null }
   })
-  return { box, expected, pictures, all: () => setEvery(true) }
+  return { box, expected, listed, pictures, all: () => setEvery(true) }
 }
 

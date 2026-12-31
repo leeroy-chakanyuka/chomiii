@@ -58,8 +58,8 @@ function sum(job: JobRun, asks: Ask[]): string {
  * What was done for one request, line by line. While it works the newest lines show and the last one moves.
  * Once done it folds to one line, the answer follows, and the picked pages follow the answer.
  */
-export function Job({ job, bot, helper, online, asks, writing, answer, onWatch }: {
-  job: JobRun; bot?: Bot; helper: boolean; online: boolean; asks: Ask[]
+export function Job({ job, bot, helper, online, computer, asks, writing, answer, onWatch }: {
+  job: JobRun; bot?: Bot; helper: boolean; online: boolean; /** The name of the computer the pictures are on. */ computer: string | null; asks: Ask[]
   /** The answer is being written right now. */ writing: boolean; /** The answer, once there is one. */ answer?: ReactNode; onWatch: () => void
 }) {
   const active = BUSY.includes(job.status)
@@ -68,7 +68,7 @@ export function Job({ job, bot, helper, online, asks, writing, answer, onWatch }
   const [at, setAt] = useState<number | null>(null)
   const stopping = useAction()
   const asking = useAction()
-  const { box, pictures, all } = useShots(job, online)
+  const { box, expected, listed, pictures, all } = useShots(job, online)
   const name = bot?.name ?? 'chomiii'
   const decide: Decide = (ids, decision, text) => void asking.run(() => team.decide(ids, decision, text))
 
@@ -131,6 +131,8 @@ export function Job({ job, bot, helper, online, asks, writing, answer, onWatch }
     {done && figures.map(picture => <Figure key={picture.seq} picture={picture} number={number(picture.seq)} onOpen={() => look(picture.seq)} />)}
     {done && others}
     {!done && !active && others}
+    {expected && !online && <p className="row quiet-line"><span className="in-margin" /><span className="in-body">The pictures of this are kept on {computer ?? 'your computer'}. They show when it is back on.</span></p>}
+    {expected && online && listed && done && !pictures.length && <p className="row quiet-line"><span className="in-margin" /><span className="in-body">The pictures of this are gone. Your computer keeps them for three days.</span></p>}
     {at !== null && pictures.length > 0 && <Viewer pictures={pictures} at={at} onAt={setAt} onClose={() => setAt(null)} />}
   </div>
 }

@@ -171,7 +171,7 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
         {entries.map((entry, index) => <section key={entry.key} className="entry" data-entry>
           {(index === 0 || !sameDay(entries[index - 1].at, entry.at)) && <p className="row day"><span className="in-margin" /><span className="in-body">{dayLine(entry.at)}</span></p>}
           {entry.request && <Request message={entry.request} />}
-          {entry.items.map(item => item.run ? <Job key={item.run.id} job={item.run} bot={bots.get(item.run.botId)} helper={item.run.origin === 'teammate'} online={computer.online}
+          {entry.items.map(item => item.run ? <Job key={item.run.id} job={item.run} bot={bots.get(item.run.botId)} helper={item.run.origin === 'teammate'} online={computer.online} computer={computer.name}
             asks={asks.filter(ask => ask.runId === item.run!.id)} writing={!!words[item.run.id]?.text} answer={answerOf(item.run, entry)} onWatch={onWatch} />
             // An answer stands with the work it came from. Anything else that was said stands on its own.
             : item.message!.runId && entry.items.some(other => other.run?.id === item.message!.runId) ? null : <Letter key={item.message!.id} message={item.message!} />)}
