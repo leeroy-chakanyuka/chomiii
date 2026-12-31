@@ -8,6 +8,8 @@
   --good: #306f43; --good-dot: #2f9164; --danger: #a32f2b; --danger-fill: #a32f2b; --danger-wash: #fff2ef;
   --code: #19352e; --code-ink: #f0f8f2; --code-wash: #eaf2ed;
   --shade: rgba(24, 40, 33, .5); --lift: 0 10px 30px -14px rgba(24, 40, 33, .4); --ring: #197e70;
+  /* The one shadow, for the few things that sit above something else. */
+  --float: 0 1px 2px rgba(24, 40, 33, .06), 0 12px 32px -12px rgba(24, 40, 33, .22);
 
   /* Two faces. Sans for words, mono for times, amounts and addresses. */
   --sans: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
@@ -35,6 +37,7 @@
     --good: #8acb9c; --good-dot: #4fb583; --danger: #f2a199; --danger-fill: #b4403b; --danger-wash: #3a201d;
     --code: #0c1210; --code-ink: #dcebe4; --code-wash: #24312c;
     --shade: rgba(0, 0, 0, .6); --lift: 0 12px 30px -12px rgba(0, 0, 0, .8); --ring: #5fb8a5;
+    --float: 0 1px 2px rgba(0, 0, 0, .4), 0 12px 32px -12px rgba(0, 0, 0, .8);
   }
 }
 

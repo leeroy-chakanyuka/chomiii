@@ -22,8 +22,8 @@ export function ChatList({ state, threads, more, current, fresh, isUnseen, onOld
     next?.focus()
   }
   return <aside className="chat-list" aria-label="Your chats">
-    <header><h1 className="wordmark"><Wordmark /></h1></header>
-    <a ref={start} className="new-chat" href="#/new" aria-current={fresh ? 'page' : undefined}><Icon name="plus" size={18} />New chat</a>
+    <header><h1 className="wordmark"><Wordmark height={32} /></h1></header>
+    <a ref={start} className="new-chat" href="#/new" aria-current={fresh ? 'page' : undefined}><Icon name="plus" size={16} />New chat</a>
     <nav ref={list} aria-label="Chats">
       {dayGroups(threads).map(group => <section key={group.name} aria-labelledby={`chats-${group.name}`}>
         <h2 id={`chats-${group.name}`}>{group.name}</h2>
