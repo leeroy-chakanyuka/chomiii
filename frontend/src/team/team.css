@@ -218,7 +218,6 @@ details[open] > * { margin-top: 10px; }
 .rows .one-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .memories li { display: grid; gap: 4px; }
 .memories li > .row { display: flex; }
-.memories li .text-button:first-child { padding-left: 0; }
 .memories li p { overflow-wrap: anywhere; }
 .memories li[data-status='superseded'] p { color: var(--soft); }
 .memories li[data-status='suggested'] { background: var(--warm); border-radius: 12px; padding: 14px; border-top: 0; }

@@ -14,6 +14,8 @@
   --mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
   /* Six sizes, each with its own line height. */
   --t-13: 13px/20px; --t-15: 15px/24px; --t-17: 17px/28px; --t-21: 21px/28px; --t-28: 28px/36px; --t-40: 40px/44px;
+  /* Three corners: a mark, a control, a thing that floats. */
+  --r-1: 2px; --r-2: 6px; --r-3: 12px;
 
   font: 400 var(--t-15) var(--sans);
   color: var(--ink);
@@ -38,8 +40,8 @@
 
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 320px; }
-button, input, select, textarea { font: inherit; }
-button { cursor: pointer; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: .55; }
 a { color: var(--link); text-underline-offset: 3px; }
 strong, b { font-weight: 600; }
@@ -51,18 +53,23 @@ p { margin: 0; text-wrap: pretty; }
 .wordmark { margin: 0; line-height: 0; }
 .wordmark-art { display: block; width: auto; }
 
-.primary-button, .outline-button, .danger-button { display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; min-height: 44px; padding: 9px 18px; font-size: 14px; font-weight: 640; text-decoration: none; white-space: nowrap; }
-.primary-button { background: var(--green); color: var(--on-green); border: 1px solid var(--green); }
-.primary-button:hover:not(:disabled) { background: var(--green-deep); color: var(--on-green); text-decoration: none; }
-.outline-button { border: 1px solid var(--edge); background: var(--card); color: var(--link); }
-.outline-button:hover:not(:disabled) { border-color: var(--edge-strong); color: var(--link); text-decoration: none; }
+/* Buttons. Green is the one you are meant to press. */
+.primary-button, .outline-button, .danger-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px; border: 1px solid transparent; border-radius: var(--r-2); font: 600 var(--t-15) var(--sans); text-decoration: none; white-space: nowrap; }
+.primary-button { background: var(--green); color: var(--on-green); }
+.primary-button:hover:not(:disabled) { background: var(--green-deep); }
+/* Nothing to send yet: the button is there, and quiet. */
+.primary-button:disabled { background: var(--hover); color: var(--faint); opacity: 1; }
+.outline-button { border-color: var(--edge); background: var(--card); color: var(--ink); }
+.outline-button:hover:not(:disabled) { border-color: var(--edge-strong); }
 .outline-button.danger, .text-button.danger { color: var(--danger); }
-.danger-button { border: 1px solid var(--danger-fill); background: var(--danger-fill); color: #fff; }
+.danger-button { background: var(--danger-fill); color: #fff; }
 .danger-button:hover:not(:disabled) { filter: brightness(1.1); }
-.text-button { border: none; background: none; padding: 6px; color: var(--link); font-size: 13px; border-radius: 7px; }
-.text-button:hover:not(:disabled) { text-decoration: underline; }
-.text-button.strong { font-weight: 680; }
-.error { margin: 8px 0; color: var(--danger); background: var(--danger-wash); padding: 10px 12px; border-radius: 8px; font-size: 13px; line-height: 1.4; }
+/* A button that is only words. It is as tall as a line, and easy to hit all the same. */
+.text-button { position: relative; border: 0; background: none; padding: 0; color: var(--link); font: 600 var(--t-15) var(--sans); border-radius: var(--r-1); text-align: left; }
+.text-button::after { content: ''; position: absolute; inset: -10px -8px; }
+.text-button:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
+.text-button.strong { font-weight: 600; }
+.error { color: var(--danger); background: var(--danger-wash); padding: 8px 12px; border-radius: var(--r-2); font: var(--t-15) var(--sans); }
 
 .markdown { max-width: 100%; overflow-x: auto; overflow-y: hidden; line-height: 1.6; overflow-wrap: anywhere; }
 .markdown p { margin: 0 0 13px; }
