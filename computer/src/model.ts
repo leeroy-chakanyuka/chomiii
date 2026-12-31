@@ -40,6 +40,8 @@ const TRANSIENT = new Set([408, 409, 429, 500, 502, 503, 504, 529])
 const SILENCE = 120_000
 /** Providers need these back word for word to continue a chain of tool calls. */
 const KEEP = ['reasoning_content', 'reasoning_details', 'reasoning', 'extra_content', 'thinking_blocks']
+/** A tool call that the model wrote out as words in place of making it. Nothing was done, and it is no answer for the owner. */
+const SPILLED = /^\s*<[^<>\n]{0,20}(?:tool_calls?|function_calls?|invoke)\b[^<>\n]{0,60}>|<[｜|]+\s*DSML\s*[｜|]+/i
 
 export class Model {
   private readonly settings: ModelSettings
@@ -97,8 +99,9 @@ export class Model {
         response = await fetch(`${this.settings.baseUrl}/chat/completions`, { method: 'POST', headers: this.headers(), body, signal: AbortSignal.any([signal, quiet.signal]) })
         if (response.ok) {
           const message = await read(response, alive, speak)
-          if (message.content || message.tool_calls?.length) return message
-          if (attempt >= 2) throw new Friendly('Your model sent back an empty answer three times. Try again, or pick another model in Settings.')
+          const spilled = !message.tool_calls?.length && SPILLED.test(message.content ?? '')
+          if (!spilled && (message.content || message.tool_calls?.length)) return message
+          if (attempt >= 2) throw new Friendly(spilled ? 'Your model wrote its next step out as text three times, in place of doing it. Try again, or pick another model in Settings.' : 'Your model sent back an empty answer three times. Try again, or pick another model in Settings.')
           await this.pause(500)
           continue
         }
@@ -142,7 +145,7 @@ async function read(response: Response, alive: () => void, speak?: (words: strin
   if (!response.headers.get('content-type')?.includes('event-stream')) {
     const whole = await response.json() as Piece
     const message = whole.choices?.[0]?.message
-    if (message?.content) speak?.(message.content)
+    if (message?.content && !SPILLED.test(message.content)) speak?.(message.content)
     return clean(message ?? { role: 'assistant', content: null })
   }
   const message: Message = { role: 'assistant', content: null }
@@ -155,7 +158,7 @@ async function read(response: Response, alive: () => void, speak?: (words: strin
     if (piece.error) throw new Error(piece.error.message ?? 'The model stopped in the middle.')
     const delta = piece.choices?.[0]?.delta
     if (!delta) return
-    if (delta.content) { message.content = (message.content ?? '') + delta.content; speak?.(message.content) }
+    if (delta.content) { message.content = (message.content ?? '') + delta.content; if (!SPILLED.test(message.content)) speak?.(message.content) }
     for (const key of KEEP) if (delta[key]) message[key] = joined(message[key], delta[key])
     for (const part of delta.tool_calls ?? []) {
       // Most providers number the calls. Some send each one whole and number them all zero.

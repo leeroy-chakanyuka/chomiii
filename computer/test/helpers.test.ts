@@ -61,6 +61,30 @@ test('the backup model steps in when the first one has no credit', async () => {
   } finally { server.close() }
 })
 
+test('a tool call that the model writes out as words is asked for again, and the owner never sees it', async () => {
+  const spilled = '<｜｜DSML｜｜ calls> <｜｜DSML｜｜ invoke name="browser_read"> <｜｜DSML｜｜ parameter name="find" string="true">ZNZ 3:20</｜｜DSML｜｜ parameter> </｜｜DSML｜｜ invoke> </｜｜DSML｜｜ calls>'
+  const stream = (words: string) => words.match(/.{1,9}/gs)!.map(piece => `data: ${JSON.stringify({ choices: [{ delta: { content: piece } }] })}\n\n`).join('') + 'data: [DONE]\n\n'
+  let asked = 0, always = false
+  const server = createServer(async (request, response) => {
+    for await (const _ of request) { /* read to the end */ }
+    asked++
+    response.writeHead(200, { 'content-type': 'text/event-stream' }).end(stream(always || asked === 1 ? spilled : 'The cheapest is R6 573.'))
+  })
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  try {
+    const model = new Model({ provider: 'custom', apiKey: '', baseUrl: `http://127.0.0.1:${(server.address() as { port: number }).port}`, model: 'm' })
+    const heard: string[] = []
+    const reply = await model.next([{ role: 'user', content: 'Cheapest flight?' }], [], new AbortController().signal, undefined, words => heard.push(words))
+    assert.equal(reply.content, 'The cheapest is R6 573.')
+    assert.equal(asked, 2, 'asked once more')
+    assert.ok(!heard.some(words => words.includes('DSML')), 'the owner never saw the tool call')
+    assert.equal(heard.at(-1), 'The cheapest is R6 573.')
+    // An answer may speak of such a tag further down. Only one that begins with it, or uses the model's own marks, is a spilled call.
+    always = true
+    await assert.rejects(model.next([{ role: 'user', content: 'Cheapest flight?' }], [], new AbortController().signal), /wrote its next step out as text/)
+  } finally { server.close() }
+})
+
 test('a turn that was written without thinking does not stop a model that thinks', async () => {
   const bodies: { thinking: { type: string }; messages: Message[] }[] = []
   const server = createServer(async (request, response) => {

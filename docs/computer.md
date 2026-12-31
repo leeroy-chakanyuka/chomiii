@@ -68,6 +68,7 @@ an ordinary laptop. So looking things up goes in this order:
    line. When the model leaves that line out, the code adds it (`src/honest.ts`). "I didn't sign you up" does not count as
    saying so. When the answer admits a blocked site only further down, that one sentence is moved to the top.
    A site you pointed at ("on X", "according to X") that a search only quoted is opened itself before the answer, once.
+   An address that the search cut off in the middle ("https://hon") is not a site, and is left alone.
    A price or a date in the first lines of the answer has to be on a page of that site that was read. If only a search result or
    another site showed it, chomiii takes one more step: it reads the page on the named site, or it begins the answer by saying
    that the site itself did not show it and where it is from (`secondHand` in `src/honest.ts`). The same holds for a site named
@@ -135,6 +136,9 @@ well and speaks for itself, such as a list of meals with their calories. `CHOMII
 
 A **backup model** takes over when the first one is down, out of credit or refuses the key: set `CHOMIII_BACKUP_MODEL`,
 `CHOMIII_BACKUP_MODEL_URL` and `CHOMIII_BACKUP_MODEL_KEY` before you start the computer.
+
+Now and then a model writes its next tool call out as text instead of making it (DeepSeek marks these with `DSML`). Nothing was
+done, so that text is no answer: chomiii does not show it, and asks the model again, up to three times (`src/model.ts`).
 
 The numbers behind the advice to start with `deepseek-flash` are in [the scenarios](scenarios.md).
 

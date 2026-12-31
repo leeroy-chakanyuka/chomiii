@@ -75,7 +75,8 @@ export function skipped(goal: string, messages: Message[], tried: string[]): str
   for (const { role, content } of messages) if (role === 'tool' && content) for (const [address] of content.matchAll(/https?:\/\/[^\s"<>)\]]+/g)) seen.add(site(address))
   return [...seen].find(host => {
     const name = called(host)
-    if (name.length < 3 || asked.has(name)) return false
+    // A search often cuts an address off in the middle: "https://hon" is no site, though "honor" holds it.
+    if (!host.includes('.') || name.length < 3 || asked.has(name)) return false
     return low.includes(host) || new RegExp(`\\b(on|at|from|according to|via|using|check|open|does|do)\\s+(the\\s+|my\\s+)?${written(name)}(?![a-z0-9])|(?<![a-z0-9])${written(name)}(['’]s)?\\s+(site|website|app|page)\\b`, 'i').test(goal)
   }) ?? null
 }

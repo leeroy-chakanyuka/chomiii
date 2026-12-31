@@ -100,6 +100,12 @@ describe('a site that was pointed at and never opened', () => {
     assert.equal(skipped('find me a second hand fridge on ads africa', [found], ['adsafrica.co.za']), null, 'it was asked itself')
     assert.equal(skipped('find me a second hand fridge on ads africa', [], []), null, 'no search has named it')
   })
+  test('an address that a search cut off in the middle is not a site', () => {
+    const cut = tool('<outside source="search">\nhonor:\n  - HONOR 400, https://www.honor.com/za/phones/honor-400/\n    Launch offer, see https://hon\n  - TP-Link, https://tp-\n</outside>')
+    assert.equal(skipped('when does honor launch its next phone in south africa', [cut], ['honor.com']), null, '"hon" is inside "honor", and is no site')
+    assert.equal(skipped('what does a tp-link deco cost', [cut], []), null)
+    assert.equal(skipped('when does honor launch its next phone, check honor.com', [cut], []), 'honor.com', 'the whole address still counts')
+  })
   test('a word that only happens to be a site is not pointed at', () => {
     assert.equal(skipped('what is the weather in durban tomorrow', [found], []), null)
     assert.equal(skipped("who's the most watched streamer on twitch right now", [found], []), null, 'twitchtracker is not twitch')
