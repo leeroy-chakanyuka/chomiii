@@ -1,26 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
-import type { JobRun } from './api'
+import { useEffect, useRef } from 'react'
 import { Icon } from './parts'
-import { useShots, type Picture } from './useShots'
+import type { Picture } from './useShots'
 
-/** The pages your teammate picked for you, full size in the chat. Every other picture is one tap away. */
-export function Shots({ job, online }: { job: JobRun; online: boolean }) {
-  const { box, expected, pictures, all } = useShots(job, online)
-  const [open, setOpen] = useState<number | null>(null)
-  if (!expected) return null
-  const ready = pictures.filter(picture => picture.src)
-  const picked = ready.filter(picture => picture.picked)
-  // Nothing was picked: the newest page is the one worth seeing.
-  const shown = picked.length ? picked : ready.slice(-1)
-  const look = (seq: number) => { all(); setOpen(seq) }
-  return <div className="shots" ref={box}>
-    {shown.map(picture => <figure key={picture.seq} className="shot-full">
-      <button type="button" aria-label={`See it larger: ${picture.caption}`} onClick={() => look(picture.seq)}><img src={picture.src!} alt={`The page: ${picture.caption}`} draggable={false} /></button>
-      <figcaption>{picture.caption}</figcaption>
-    </figure>)}
-    {pictures.length > shown.length && shown.length > 0 && <button type="button" className="text-button" onClick={() => look(shown[shown.length - 1].seq)}>All {pictures.length} pictures</button>}
-    {open !== null && pictures.length > 0 && <Viewer pictures={pictures} at={open} onAt={setOpen} onClose={() => setOpen(null)} />}
-  </div>
+/** One page your teammate picked for you: as wide as the record, with its number and what it shows underneath. */
+export function Figure({ picture, number, onOpen }: { picture: Picture; /** Its place among the picked ones. Missing for a page nobody picked. */ number?: number; onOpen: () => void }) {
+  return <figure className="figure">
+    {picture.src
+      ? <button type="button" className="figure-frame" aria-label={`See it larger: ${picture.caption}`} onClick={onOpen}><img src={picture.src} alt={`The page: ${picture.caption}`} draggable={false} /></button>
+      : <div className="figure-frame"><p>Fetching this picture from your computer…</p></div>}
+    <figcaption className="row"><span className="in-margin">{number ? `Fig. ${number}` : ''}</span><span className="in-body">{picture.caption}</span></figcaption>
+  </figure>
 }
 
 /** Every picture of a job, one at a time, as large as the window allows. */
