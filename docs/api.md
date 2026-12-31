@@ -75,7 +75,7 @@ In these addresses a chat is called a `thread`, a job is a `run`, and a teammate
 | `GET /api/team/rules`, `DELETE /api/team/rules/{id}` | | What you said *always* to, and taking it back |
 | `POST /api/team/computer/pair` | `{ code }` | Accepts a computer by the code on its screen |
 | `DELETE /api/team/computer` | | Disconnects it. Its key stops working |
-| `POST /api/team/computer/ask` | `{ method, params }` | Passed straight to the computer and back: its screen, files, model settings, Google sign-in. Not stored or logged. Unknown methods are refused |
+| `POST /api/team/computer/ask` | `{ method, params }` | Passed straight to the computer and back: its screen, the pictures of a job's steps (`shots`, `shot`), files, model settings, Google sign-in. Not stored or logged. Unknown methods are refused |
 
 People, routines and skills have no calls of their own. A chat looks after them, with the tools below.
 
