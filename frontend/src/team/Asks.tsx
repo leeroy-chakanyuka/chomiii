@@ -1,11 +1,18 @@
 import { useState } from 'react'
 import { team, type Ask, type Bot } from './api'
+import { Tick, type TickKind } from './parts'
+import { said } from './slip'
 import { useAction } from './useAction'
 import { clock } from './when'
 
 export type Decide = (ids: string[], decision: string, answer?: string) => void
 
-const SAID: Record<Ask['status'], string> = { pending: '', once: 'You said yes', always: 'Allowed from now on', denied: 'You said no', answered: 'Done', closed: 'No longer needed' }
+const mark = (ask: Ask): TickKind => ask.status === 'denied' || ask.status === 'closed' ? 'no' : 'done'
+
+/** What was said to a question, in the same place the buttons were. */
+export function Said({ ask }: { ask: Ask }) {
+  return <p className="said" data-status={ask.status}><Tick kind={mark(ask)} />{said(ask)}</p>
+}
 
 /**
  * One thing that needs an answer, with the answer right under it.
@@ -22,7 +29,7 @@ export function Slip({ ask, busy, decide, onScreen }: { ask: Ask; busy: boolean;
     <p className="slip-title">{ask.title}</p>
     {words && <p className={long && !all ? 'slip-words short' : 'slip-words'}>{words}</p>}
     {long && <button type="button" className="text-button" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show less' : 'Show all'}</button>}
-    {!pending ? <p className="said" data-status={ask.status}>{ask.kind === 'question' && ask.answer ? `You said: ${ask.answer}` : SAID[ask.status]}</p>
+    {!pending ? <Said ask={ask} />
       : ask.kind === 'question' ? <form className="slip-answer" onSubmit={event => { event.preventDefault(); if (answer.trim()) say('answered', answer.trim()) }}>
         {ask.choices.length > 0 && <div className="choices">
           {ask.choices.map(choice => <button type="button" key={choice} disabled={busy} onClick={() => say('answered', choice)}><span>{choice}</span></button>)}
