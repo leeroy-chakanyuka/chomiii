@@ -34,21 +34,25 @@ export function NewChat({ state, steps, outbox, voice, onSkip, onStarted }: {
 
   return <section className="thread" aria-label="New chat">
     <header className="thread-head only-phone"><a className="back" href="#/chats" aria-label="All chats"><Icon name="back" size={24} /></a><strong>New chat</strong></header>
-    <div className="thread-scroll"><div className="thread-column fresh">
-      {!mine.length && <div className="hello">
-        <h2 ref={title} tabIndex={-1}>What can I do for you?</h2>
-        <p>Say it in your own words, like you would to a friend.</p>
+    <div className="thread-scroll"><div className="record blank">
+      {!mine.length && <div className="row hello">
+        <span className="in-margin" />
+        <div className="in-body">
+          <h2 ref={title} tabIndex={-1}>What can I do for you?</h2>
+          <p>Say it in your own words, like you would to a friend.</p>
+        </div>
       </div>}
       <SetupCard steps={steps} onSkip={onSkip} />
       {!mine.length && <div className="ideas" role="group" aria-label="Things you can ask">
-        <p>Things you can ask</p>
-        {IDEAS.map(idea => <button type="button" key={idea} onClick={() => {
-          setText(text.trim() && !IDEAS.includes(text) ? `${text}\n${idea}` : idea)
-          area.current?.focus()
-        }}>{idea}</button>)}
+        <p className="row"><span className="in-margin" /><span className="in-body">Things you can ask</span></p>
+        <ul>{IDEAS.map(idea => <li key={idea} className="row"><span className="in-margin" />
+          <button type="button" className="in-body" onClick={() => {
+            setText(text.trim() && !IDEAS.includes(text) ? `${text}\n${idea}` : idea)
+            area.current?.focus()
+          }}>{idea}</button></li>)}</ul>
       </div>}
-      {mine.map(item => <Unsent key={item.key} item={item} onRetry={() => void go(outbox.retry(item.key))}
-        onEdit={() => { setText([item.text, text].filter(Boolean).join('\n')); outbox.take(item.key); area.current?.focus() }} />)}
+      {mine.map(item => <section key={item.key} className="entry"><Unsent item={item} onRetry={() => void go(outbox.retry(item.key))}
+        onEdit={() => { setText([item.text, text].filter(Boolean).join('\n')); outbox.take(item.key); area.current?.focus() }} /></section>)}
     </div></div>
     <div className="thread-foot">
       {!computer.paired ? <p className="quiet-note">You can write now. chomiii starts once your computer is connected.</p>

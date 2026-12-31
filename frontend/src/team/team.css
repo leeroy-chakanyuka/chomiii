@@ -85,7 +85,6 @@
 .thread-buttons .outline-button { min-height: 40px; padding: 7px 14px; }
 .back { display: none; }
 .thread-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-.thread-column { max-width: 760px; margin: 0 auto; padding: 28px 24px 20px; display: flex; flex-direction: column; gap: 14px; }
 .record { max-width: 944px; margin: 0 auto; padding: 32px 32px 48px; }
 .older { display: block; margin: 0 0 24px calc(var(--margin) + var(--gap)); }
 .chat-list .older { margin: 16px 24px 0; }
@@ -107,14 +106,16 @@
 .letter { margin-top: 24px; }
 .letter:first-child { margin-top: 0; }
 
-/* a new chat */
-.fresh { min-height: 100%; justify-content: center; gap: 22px; }
-.hello h2 { font-size: clamp(26px, 4vw, 34px); line-height: 1.15; letter-spacing: -.04em; font-weight: 680; }
-.hello p { margin: 8px 0 0; color: var(--soft); font-size: 16px; line-height: 1.5; }
-.ideas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.ideas p { grid-column: 1 / -1; margin: 0; color: var(--soft); font-size: 13px; }
-.ideas button { border: 1px solid var(--edge); background: var(--card); color: var(--link); border-radius: 14px; padding: 13px 15px; text-align: left; font-size: 14px; line-height: 1.4; }
-.ideas button:hover { border-color: var(--edge-strong); }
+/* ---- an empty chat: a blank record ---- */
+.blank { min-height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 48px; }
+.hello h2 { font: 600 var(--t-40) var(--sans); letter-spacing: -.02em; }
+.hello p { margin-top: 16px; max-width: 32rem; color: var(--soft); font: var(--t-17) var(--sans); }
+.ideas > p { margin-bottom: 8px; color: var(--soft); font: var(--t-13) var(--sans); }
+.ideas ul { list-style: none; margin: 0; padding: 0; }
+.ideas li { align-items: center; }
+.ideas button { justify-self: start; max-width: 38rem; width: 100%; min-height: 44px; padding: 10px 0; border: 0; border-top: 1px solid var(--line); background: none; color: var(--link); text-align: left; font: var(--t-17) var(--sans); }
+.ideas li:last-child button { border-bottom: 1px solid var(--line); }
+.ideas button:hover { color: var(--green-deep); text-decoration: underline; text-underline-offset: 3px; }
 .who { display: flex; align-items: center; gap: 8px; margin: 9px 6px 0; color: var(--soft); font-size: 13px; }
 .who select { border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); padding: 6px 8px; min-height: 34px; }
 
@@ -307,9 +308,6 @@ details[open] > * { margin-top: 10px; }
   .team[data-view='chat'] .team-main { display: flex; }
   .back { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: 0 -8px 0 -8px; color: var(--link); border-radius: 10px; }
   .thread-head, .thread-head.only-phone { display: flex; min-height: 58px; padding: 6px 14px; }
-  .thread-column { padding: 20px 14px 12px; }
-  .fresh { justify-content: flex-start; }
-  .ideas { grid-template-columns: 1fr; }
   .thread-foot { padding: 8px 10px calc(10px + env(safe-area-inset-bottom)); }
   .panel, .panel.wide { width: 100%; box-shadow: none; }
   .panel > header { padding-left: 18px; }
