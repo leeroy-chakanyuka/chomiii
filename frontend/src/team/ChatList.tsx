@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { TeamState, Thread } from './api'
 import { dayGroups } from './chats'
-import { Icon } from './parts'
+import { Icon, Tick } from './parts'
+import { needs } from './slip'
 import { useAction } from './useAction'
 import { Wordmark } from './Logo'
 import { indexTime } from './when'
@@ -29,7 +30,7 @@ export function ChatList({ state, threads, more, current, fresh, isUnseen, onOld
       {dayGroups(threads).map(group => <section key={group.name} aria-labelledby={`chats-${group.name}`}>
         <h2 id={`chats-${group.name}`}>{group.name}</h2>
         <ul>{group.threads.map(thread => <Row key={thread.id} thread={thread} here={thread.id === current} unseen={isUnseen(thread)}
-          needsYou={thread.activity === 'waiting' || state.asks.some(ask => ask.threadId === thread.id)}
+          needsYou={thread.activity === 'waiting' || state.asks.some(ask => ask.threadId === thread.id)} need={needs(state.asks.filter(ask => ask.threadId === thread.id))}
           working={thread.activity === 'running' || (thread.activity === 'queued' && computer.online)}
           onRename={title => onRename(thread.id, title)} onRemove={() => remove(thread.id)} />)}</ul>
       </section>)}
@@ -50,8 +51,8 @@ export function ChatList({ state, threads, more, current, fresh, isUnseen, onOld
 
 type Doing = 'nothing' | 'menu' | 'rename' | 'remove'
 
-function Row({ thread, here, unseen, needsYou, working, onRename, onRemove }: {
-  thread: Thread; here: boolean; unseen: boolean; needsYou: boolean; working: boolean; onRename: (title: string) => Promise<void>; onRemove: () => Promise<void>
+function Row({ thread, here, unseen, needsYou, need, working, onRename, onRemove }: {
+  thread: Thread; here: boolean; unseen: boolean; needsYou: boolean; /** What it needs, in a few words. */ need: string; working: boolean; onRename: (title: string) => Promise<void>; onRemove: () => Promise<void>
 }) {
   const [doing, setDoing] = useState<Doing>('nothing')
   const [title, setTitle] = useState('')
@@ -83,7 +84,7 @@ function Row({ thread, here, unseen, needsYou, working, onRename, onRemove }: {
   })
   const problem = error && <p role="alert" className="error">{error}</p>
   const state = needsYou ? 'Needs you' : working ? 'Working' : unseen ? 'New answer' : ''
-  return <li ref={row} data-here={here || undefined} data-open={doing !== 'nothing' || undefined}
+  return <li ref={row} data-here={here || undefined} data-open={doing !== 'nothing' || undefined} data-state={needsYou ? 'needs' : working ? 'working' : unseen ? 'new' : undefined}
     onKeyDown={event => { if (event.key === 'Escape' && doing !== 'nothing') { event.preventDefault(); close() } }}
     onBlur={event => { if (doing === 'menu' && event.relatedTarget && !row.current?.contains(event.relatedTarget)) setDoing('nothing') }}>
     {doing === 'rename' ? <form className="chat-rename" onSubmit={event => { event.preventDefault(); save() }}>
@@ -94,11 +95,11 @@ function Row({ thread, here, unseen, needsYou, working, onRename, onRemove }: {
       <a href={`#/t/${thread.id}`} data-chat={thread.id} data-unseen={unseen || undefined} aria-current={here ? 'page' : undefined} title={thread.title}>
         <span className="chat-title">{thread.title}</span>
         {state && <span className="visually-hidden">, {state}</span>}
-        {needsYou ? <i className="chat-dot" aria-hidden="true" /> : working && <i className="spinner" aria-hidden="true" />}
       </a>
       {thread.last && <time className="chat-time" dateTime={thread.last.at}>{indexTime(thread.last.at)}</time>}
       <button ref={button} type="button" className="chat-more" aria-label={`Rename or delete “${thread.title}”`} aria-expanded={doing !== 'nothing'}
         onClick={() => setDoing(doing === 'nothing' ? 'menu' : 'nothing')}><Icon name="dots" /></button>
+      {state && <p className="chat-note" aria-hidden="true"><Tick kind={needsYou ? 'ask' : working ? 'now' : 'next'} />{needsYou ? need : state}</p>}
     </>}
     {doing === 'menu' && <div className="chat-menu">
       <button type="button" data-first onClick={() => { setTitle(thread.title); setDoing('rename') }}>Rename</button>

@@ -2,6 +2,13 @@
 .team { height: 100dvh; display: flex; background: var(--paper); overflow: hidden; }
 .team button:active:not(:disabled) { transform: translateY(1px); }
 
+.tick { flex: none; vertical-align: -3px; color: var(--soft); }
+.tick[data-kind='now'] { color: var(--green); }
+.tick[data-kind='now'] .tick-track { stroke: var(--edge); }
+.tick[data-kind='next'] { color: var(--edge); }
+.tick[data-kind='ask'] { color: var(--warn); }
+.tick[data-kind='failed'] { color: var(--danger); }
+
 /* A face is the three strokes of the name. */
 .face { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 9%; border-radius: 34%; background: var(--wash); }
 .face i { width: 11%; height: 40%; border-radius: 9px; background: var(--tone); position: relative; }
@@ -14,7 +21,7 @@
 [data-colour='rose'] { --tone: #a8395a; --wash: #f7dde4; }
 [data-colour='slate'] { --tone: #4d5f66; --wash: #e0e6e8; }
 
-/* chats */
+/* ---- the index: every chat, with times that line up and a plain word on the ones that need you ---- */
 .chat-list { width: 304px; flex: none; display: flex; flex-direction: column; background: var(--mist); border-right: 1px solid var(--line); min-height: 0; }
 .chat-list > header { padding: 24px 24px 16px; }
 .new-chat { flex: none; display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0 12px 8px; padding: 0 12px; border: 1px solid var(--edge); border-radius: var(--r-2); background: var(--card); color: var(--link); font-weight: 600; text-decoration: none; }
@@ -27,19 +34,19 @@
 .chat-list li:hover, .chat-list li[data-open] { background: var(--hover); }
 /* The chat on the page: a white band with one strong left edge. */
 .chat-list li[data-here] { background: var(--here); box-shadow: inset 2px 0 0 var(--ink); }
-.chat-list li > a { grid-column: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 10px 0; color: inherit; text-decoration: none; }
+.chat-list li > a { grid-column: 1; min-width: 0; padding: 10px 0; color: inherit; text-decoration: none; }
 /* The whole band is the link, also the line under the title. */
 .chat-list li > a::after { content: ''; position: absolute; inset: 0; }
 .chat-list li > a:focus-visible { outline: none; }
 .chat-list li > a:focus-visible::after { outline: 2px solid var(--ring); outline-offset: -2px; }
-.chat-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.chat-list [data-unseen] .chat-title { font-weight: 700; }
-.chat-list li[data-here] .chat-title { font-weight: 600; }
-.chat-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--warn); }
-.spinner { flex: none; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--edge); border-top-color: var(--brand); }
-@media (prefers-reduced-motion: no-preference) { .spinner { animation: turn .9s linear infinite; } }
-@keyframes turn { to { transform: rotate(1turn); } }
+.chat-title { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-list li[data-here] .chat-title, .chat-list li[data-state='new'] .chat-title { font-weight: 600; }
 .chat-time { grid-column: 2; grid-row: 1; justify-self: end; font: var(--t-13) var(--mono); color: var(--soft); font-variant-numeric: tabular-nums; }
+.chat-note { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin-top: -6px; padding-bottom: 10px; font: var(--t-13) var(--sans); color: var(--soft); }
+.chat-note .tick { vertical-align: 0; }
+.chat-list li[data-state='needs'] .chat-note { color: var(--warn-ink); font-weight: 600; }
+.chat-list li[data-state='new'] .chat-note { color: var(--link); }
+.chat-list li[data-state='new'] .chat-note .tick { color: var(--green); }
 .chat-more { grid-column: 2; grid-row: 1; justify-self: end; position: relative; z-index: 1; width: 32px; height: 32px; margin-right: -8px; display: grid; place-items: center; border: 0; border-radius: var(--r-2); background: none; color: var(--soft); }
 .chat-more::after { content: ''; position: absolute; inset: -6px; }
 .chat-more:hover { color: var(--ink); background: var(--line); }
@@ -285,6 +292,7 @@ details[open] > * { margin-top: 10px; }
 @media (max-width: 760px) {
   .chat-list { width: 100%; border: 0; }
   .chat-list li > a { padding: 12px 0; font: var(--t-17) var(--sans); }
+  .chat-note { margin-top: -8px; padding-bottom: 12px; }
   .chat-list footer { padding-bottom: env(safe-area-inset-bottom); }
   .team-main { display: none; }
   .team[data-view='chat'] .chat-list { display: none; }
