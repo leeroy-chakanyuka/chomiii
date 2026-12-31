@@ -10,12 +10,14 @@ import { useDraft } from './keep'
 import { Icon } from './parts'
 import { SetupCard } from './SetupCard'
 import { Unsent } from './Unsent'
-import { ago, useAction } from './useAction'
+import { useAction } from './useAction'
 import type { Outbox } from './useOutbox'
 import { speak, type Voice } from './useVoice'
 import { clock } from './when'
 
 type Item = { at: number; order: number; message?: TeamMessage; run?: JobRun }
+/** One thing that was asked and everything that came of it. The record of a chat is a row of these. */
+interface Entry { key: string; at: string; request?: TeamMessage; items: Item[] }
 
 /** One chat. `detail` is missing while it is on its way, and null when the chat does not exist any more. */
 export function Conversation({ id, thread, detail, state, words, steps, outbox, voice, aloud, onSkip, onWatch, onFiles }: {
@@ -40,6 +42,13 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
   const runs = [...new Map(pages.flatMap(page => page.runs).map(item => [item.id, item])).values()]
   const items: Item[] = [...messages.map(message => ({ at: time(message.at), order: message.runId ? 2 : 0, message })),
     ...runs.map(item => ({ at: time(item.createdAt), order: 1, run: item }))].sort((a, b) => a.at - b.at || a.order - b.order)
+  // Each thing the owner said starts an entry. What was done about it, and the answer, belong to it.
+  const entries: Entry[] = []
+  for (const item of items) {
+    if (item.message?.author === 'user') entries.push({ key: item.message.id, at: item.message.at, request: item.message, items: [] })
+    else if (entries.length) entries[entries.length - 1].items.push(item)
+    else entries.push({ key: item.message?.id ?? item.run!.id, at: item.message?.at ?? item.run!.createdAt, items: [item] })
+  }
   // A first message has no copy from the server until the chat arrives.
   const waiting = mine.filter(item => !item.message && !(item.state === 'sent' && messages.length))
   const asks = detail?.asks ?? []
@@ -123,7 +132,7 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
       const box = event.currentTarget
       follow.current = box.scrollHeight - box.scrollTop - box.clientHeight < 140
     }}>
-      <div className="thread-column" role="log" aria-label="Messages">
+      <div className="record" role="log" aria-label="Messages">
         {pages[0]?.more && <button type="button" className="text-button older" disabled={busy} onClick={() => void run(async () => {
           follow.current = false
           const page = await team.thread(id, messages[0]?.seq)
@@ -131,13 +140,16 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
           setOlder(current => [page, ...current])
         })}>Show earlier messages</button>}
         {detail === undefined && !waiting.length && <p className="row quiet-line"><span className="in-margin" /><span className="in-body">Opening…</span></p>}
-        {items.map(item => item.message ? <Message key={item.message.id} message={item.message} />
-          : <Job key={item.run!.id} job={item.run!} bot={bots.get(item.run!.botId)} helper={item.run!.origin === 'teammate'} online={computer.online}
-            asks={asks.filter(ask => ask.runId === item.run!.id)} onWatch={onWatch} />)}
+        {entries.map(entry => <section key={entry.key} className="entry">
+          {entry.request && <Request message={entry.request} />}
+          {entry.items.map(item => item.run ? <Job key={item.run.id} job={item.run} bot={bots.get(item.run.botId)} helper={item.run.origin === 'teammate'} online={computer.online}
+            asks={asks.filter(ask => ask.runId === item.run!.id)} onWatch={onWatch} />
+            : <Letter key={item.message!.id} message={item.message!} />)}
+        </section>)}
         {loose.length > 0 && <Asks asks={loose} bot={bots.get(loose[0].botId)} onScreen={onWatch} />}
         {saying.map(item => <article key={item.id} className="row letter" aria-busy="true" aria-live="off"><span className="in-margin" /><div className="in-body"><MarkdownReply content={words[item.id].text} /></div></article>)}
-        {waiting.map(item => <Unsent key={item.key} item={item} onRetry={() => void outbox.retry(item.key)}
-          onEdit={() => { setText([item.text, text].filter(Boolean).join('\n')); outbox.take(item.key); area.current?.focus() }} />)}
+        {waiting.map(item => <section key={item.key} className="entry"><Unsent item={item} onRetry={() => void outbox.retry(item.key)}
+          onEdit={() => { setText([item.text, text].filter(Boolean).join('\n')); outbox.take(item.key); area.current?.focus() }} /></section>)}
         {missing && <SetupCard steps={steps} onSkip={onSkip} />}
       </div>
     </div>
@@ -153,18 +165,18 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
   </div>)
 }
 
-function Message({ message }: { message: TeamMessage }) {
-  if (message.author !== 'user') return <Letter message={message} />
-  return <article className="bubble mine">
-    <span className="visually-hidden">You: </span>
-    <p>{message.text}</p>
-    <time dateTime={message.at}>{ago(message.at)}</time>
+/** What the owner asked for. It is the heading of everything that came of it. */
+function Request({ message }: { message: TeamMessage }) {
+  return <article className="row request" data-long={message.text.length > 140 || message.text.includes('\n') || undefined}>
+    <time className="in-margin" dateTime={message.at}>{clock(message.at)}</time>
+    <h3 className="in-body"><span className="visually-hidden">You: </span>{message.text}</h3>
   </article>
 }
 
 /** Something that was said back: set as a short letter, with no box around it. */
 function Letter({ message }: { message: TeamMessage }) {
   if (message.author === 'system') return <p className="row quiet-line"><span className="in-margin" /><span className="in-body">{message.text}</span></p>
+  if (message.author === 'user') return <Request message={message} />
   return <article className="row letter">
     <time className="in-margin" dateTime={message.at}>{clock(message.at)}</time>
     <div className="in-body"><span className="visually-hidden">chomiii: </span><MarkdownReply content={message.text} /></div>
