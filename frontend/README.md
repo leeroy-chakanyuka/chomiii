@@ -19,3 +19,14 @@ Open <http://localhost:5173>. The page sends `/api` to `BACKEND_URL`, which is `
 
 Answers are shown as Markdown. Raw HTML and pictures from other sites are not shown. The calls are in the
 [API reference](../docs/api.md).
+
+## The demo: the whole page with no server
+
+```bash
+npm run demo
+```
+
+Every screen works on made-up data: no server, no computer, no model. Start a new chat, say anything, and one job
+plays from start to finish, waiting for your yes where the real one does. What it says was kept from a real run of
+the pretend demo in `computer/demo`. Add `?demo=states`, `empty`, `offline`, `unpaired` or `signin` to the address
+to see the other situations. It lives in `src/demo`.
