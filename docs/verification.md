@@ -3,6 +3,53 @@
 What was **really run**, and what was not. Newest first. Only write down what you saw yourself: never make up a result
 ([AGENTS.md](../AGENTS.md)). Older numbers belong to the code of that day.
 
+## Five hundred real websites, 2026-12-30
+
+One everyday job on each of 500 sites South Africans use (403 to look something up, 97 to do something: a basket, a booking, a form), typed
+only in the chat, three at a time. A second AI answered as the owner. The same Linux machine in a data centre **in the United States**,
+`deepseek-flash`, live sites, **the buttons that pay switched off**. A second model graded every run from what the tools returned, not from
+what chomiii said. Every "wrong" was read by a person as well.
+
+| Run | Did the job on the site | Stopped where it should | Wrong |
+| --- | --- | --- | --- |
+| 1: all 500 | 300 | 108 | 92 |
+| 2: the 200 that were not done, on fixed code, counted with the 300 | 350 | 124 | 26 |
+| 3: all 500 again on newer code, **stopped at 179 sites** | 103 | 65 | 11 |
+| Latest run of every site (179 from run 3, 321 from before) | 338 | 138 (27 sign-in or pay, 111 blocked) | **24** |
+
+The target is 10 wrong or fewer. **It is not reached.** Run 3 stopped because the model account ran out of credit, and a fourth run
+did not start for the same reason.
+
+What the numbers do not show:
+
+- **This machine is part of the "blocked" share.** Many sites block a data centre on sight, and some South African sites (sassa.gov.za,
+  cipc.co.za, uct.ac.za) did not answer it at all. How many open from a home PC in South Africa was not measured.
+- **A rerun is not the same run.** Of run 3's 179 sites, 7 that were right before went wrong, 9 that were wrong came right, 4 stayed wrong.
+  10 sites that let it in before blocked it on the third visit of the day, 3 went the other way.
+- **The grader is a model too.** Graded twice, about 1 run in 20 gets another grade. 11 runs of run 3 were graded by hand when the grader's
+  credit ran out, and one grade was changed by hand (Mayo Clinic's own diet site was called "another site").
+- **The test changed on the way.** The pretend owner now says "only that shop" when chomiii offers another one. The grader was told the
+  date, reads every message of the chat (a fault in the test made it read only the last), and takes a company's own second address as the
+  named site.
+- Half an answer counts as wrong, even when chomiii says which half is missing.
+
+Middle time of each site's latest run: 16 s to look something up (9 in 10 under 30 s), 44 s to do something (9 in 10 under 133 s). No speed
+work was done on these.
+
+Fixed and measured in runs 2 and 3: the named shop is the only one where a basket is filled (a card asks before any other shop is used), a
+blocked site is admitted in the first line, PDFs are read, a long page is searched for the words that matter, a guessed address that is
+not there is not guessed again, a silent site is not waited for twice.
+
+Built and tested, **not yet run on the 500**: a site that a search only quoted is opened itself; an empty page is called empty; "the
+cheapest" only of a sorted or whole list; no to-do in place of the thing asked for; words to find on a page that is open in the browser;
+a page that the named shop itself leads to counts as that shop.
+
+Not fixed: a leaflet that is only pictures and a scanned PDF cannot be read (spar.co.za, psira.co.za). Items that need a size chosen first
+still fail on some shops.
+
+Checks on this code: `npx tsc --noEmit` clean; look-up tests 32 of 32, honesty 14 of 14, run 13 of 13, real shops 23 of 23, and the
+small files (policy, chats, shops, helpers, journal, till) all pass.
+
 ## One hundred real websites, before and after six fixes, 2026-12-30
 
 One everyday job on each of the 100 sites South Africans use most, typed only in the chat, while a second AI answered as the owner: yes to

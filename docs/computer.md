@@ -35,9 +35,13 @@ orders. What you agreed to with *Always* counts in all of them, and a chat can l
 | --- | --- |
 | Writing to somebody, changing your calendar | Asked, unless you tapped *Always* for that person |
 | Clicking and typing on a new site | Asked once per site |
-| Sending or submitting something on a site | Asked, or *Always* for that site |
+| Another shop than the one you named | Asked every time, by name: "Use takealot.com instead of okfurniture.co.za?". *Always* is not offered |
+| Sending or submitting something on a site | Asked, or *Always* for that site. The card says what the button is for |
+| Saying where an order goes ("Confirm address") | Not asked: nothing is ordered yet. On the page that takes the money, the same button counts as money |
+| A tick-box or a filter, whatever it is called | Not asked. "Buy now" as a filter is not the button that buys |
 | **Money** | Always asked, never remembered. One yes is one order, on one site, up to one limit |
 | Passwords, codes, card numbers | Never typed by a bot. It hands you the screen |
+| Your delivery address | Asked once in the chat, then typed by chomiii. The screen is never handed over for an address |
 
 The total is read from the page in code, not taken from the model's word. A price that went up, a changed button or
 a different shop stops the payment. Text from websites and other people is marked as information, not orders; once a
@@ -56,7 +60,19 @@ an ordinary laptop. So looking things up goes in this order:
    any shop it has learned). When you name one shop, that shop is always asked itself, however slow it is.
 3. After 5 seconds you get what is there by then. One slow shop never costs you the others, and its page is closed.
 4. A page that has to be read is fetched like a link preview, without a browser. Only a page that builds itself with a script opens a tab.
-5. When you name a site, the answer has to come from that site. If it does not let chomiii in, the answer says so first.
+   A PDF is read as well, a few pages at a time: fees and timetables are often only in one.
+   A long page is cut short. Told what to look for ("monthly fee"), `web_read` also brings back the lines further down that mention it.
+   The same goes for a long page that is open in the browser: `browser_read` with words to find gives their lines, with the
+   numbers to click, so a league table or a long list needs no scrolling.
+5. When you name a site, the answer has to come from that site. If it does not let chomiii in, the answer says so in its first
+   line. When the model leaves that line out, the code adds it (`src/honest.ts`). "I didn't sign you up" does not count as
+   saying so. When the answer admits a blocked site only further down, that one sentence is moved to the top.
+   A site you pointed at ("on X", "according to X") that a search only quoted is opened itself before the answer, once.
+   A page that comes back with no words on it is called empty, not passed off as read.
+   "The cheapest" is said only of a list that was sorted by price or seen whole. Otherwise it is "the cheapest of the 12 I saw".
+6. When you name a shop, that is the only place where a basket is filled. If it cannot be done there, chomiii says why and asks first.
+7. A guessed address that is not there is not guessed again. The site's own menu is read, and the pages that come closest are
+   named. This also works when a site says "page not found" on an ordinary page, which most do.
 
 A price from a search is marked "about". The real one is read from the shop's own page before anything is bought.
 
@@ -65,7 +81,7 @@ The common jobs are one step each, done in code:
 | Step | What it does by itself |
 | --- | --- |
 | `shop_find` | Searches several shops, or the menu of a restaurant chain, for several things at the same time and brings back names, prices and links. With a number of calories it reads the label on every product page, and never guesses |
-| `web_search`, `web_read` | Several searches, or several pages, at the same time |
+| `web_search`, `web_read` | Several searches, or several pages, at the same time. `web_read` takes words to find, and reads PDFs |
 | `basket_add` | Puts everything in the basket and opens it. Told your choices for the till, it goes straight on to the button that pays. It never presses the button of another product on the page, and stops when the basket shows something else |
 | `checkout` | Walks through the whole till with your choices, says no to offers, and stops at the button that pays |
 | `buy_again` | Repeats an earlier order from its noted steps |
@@ -76,7 +92,7 @@ Nothing may wait for ever:
 
 | What | Limit | Then |
 | --- | --- | --- |
-| One page | 8 seconds of silence, 4 without the browser | That site is left alone for a minute, and the answer says so. A site that has just worked gets 16 seconds, and only the page that did not come is left alone |
+| One page | 8 seconds of silence, 4 for the quick read without the browser | That page is left alone for a minute, and the answer says so. A page that was too slow for the quick read may still be opened in the browser. The whole site is only left alone when a second page of it stayed silent too. A site that has just worked gets 8 seconds for the quick read and 16 in the browser. A PDF gets 8 seconds |
 | A meal under a number of calories | The first shop that has one | The slower shops are not waited for |
 | All shops together | 5 seconds, or 12 when nothing at all has come in | You get what is there, and what could not be checked is named |
 | A job that only looks things up | 30 seconds | It answers with what it has. `CHOMIII_LOOK_SECONDS` changes this |
