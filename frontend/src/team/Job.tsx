@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { team, type Ask, type Bot, type JobRun } from './api'
 import { Asks } from './Asks'
+import { Shots } from './Shots'
 import { useAction } from './useAction'
 
 const BUSY = ['queued', 'running', 'waiting']
@@ -43,6 +44,7 @@ export function Job({ job, bot, helper, online, asks, onWatch }: { job: JobRun; 
     </div>
     {shown.length > 0 && <ol className="steps">{shown.map(step => <li key={step.seq} data-state={step.state}>{step.state === 'done' ? step.label : ongoing(step.label)}
       {step.state === 'failed' && <small> did not work</small>}{step.state === 'refused' && <small> not done</small>}</li>)}</ol>}
+    <Shots job={job} online={online} />
     {batches.filter(batch => open || batch.some(ask => ask.status === 'pending')).map(batch =>
       <Asks key={batch[0].batchId} asks={batch} bot={bot} onScreen={onWatch} />)}
     {notice}

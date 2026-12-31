@@ -121,6 +121,16 @@
 .steps li[data-state='running']::before, .steps li[data-state='waiting']::before { background: var(--paper); box-shadow: inset 0 0 0 2px var(--green); }
 .steps li[data-state='failed']::before, .steps li[data-state='refused']::before { background: var(--warn); }
 .steps small { color: var(--danger); }
+.shot-row { list-style: none; margin: 4px 0 8px; padding: 3px; display: flex; align-items: center; gap: 8px; overflow-x: auto; }
+.shot-row li { flex: none; }
+.shot { display: block; width: 128px; aspect-ratio: 16 / 10; padding: 0; border: 1px solid var(--edge); border-radius: 8px; overflow: hidden; background: var(--mist); cursor: zoom-in; }
+.shot[aria-expanded='true'] { border-color: var(--link); box-shadow: 0 0 0 1px var(--link); cursor: zoom-out; }
+.shot:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+.shot img { width: 100%; height: 100%; display: block; object-fit: cover; object-position: top; }
+.shot-large { margin: 0 0 10px; border: 1px solid var(--edge); border-radius: 12px; overflow: hidden; background: var(--card); }
+.shot-large img { width: 100%; display: block; }
+.shot-large figcaption { display: flex; align-items: center; gap: 4px; padding: 4px 10px; border-top: 1px solid var(--line); color: var(--soft); font-size: 13px; }
+.shot-large figcaption span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
 /* questions */
 .asks { border: 1px solid var(--line); border-radius: 18px; background: var(--card); overflow: clip; margin: 8px 0; }
