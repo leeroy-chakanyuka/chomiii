@@ -7,15 +7,23 @@ import { site } from './policy.ts'
 /** The part of an address that people say: "moneyweb" for www.moneyweb.co.za, "courierguy" for thecourierguy.co.za. */
 const called = (host: string): string => (host.split('.').find(part => !/^(www|m|app|apps|mobile|shop|store|online|secure|my|web)$/.test(part)) ?? '').replace(/^the(?=.{5})/, '')
 /** Short names such as "uct" also sit inside other words, so those have to stand alone. */
-const names = (goal: string, name: string): boolean => name.length > 4 ? goal.toLowerCase().replace(/[^a-z0-9]/g, '').includes(name)
-  : name.length > 2 && new RegExp(`\\b${name}\\b`, 'i').test(goal)
+const names = (goal: string, name: string): boolean => {
+  // "studio-88" is said "studio 88".
+  const bare = name.replace(/[^a-z0-9]/g, '')
+  return bare.length > 4 ? goal.toLowerCase().replace(/[^a-z0-9]/g, '').includes(bare) : bare.length > 2 && new RegExp(`\\b${bare}\\b`, 'i').test(goal)
+}
+/** Whether the owner's words name this site, or the site it is a part of: "dhl" names dhl.com, and locator.dhl.com with it. */
+const lettered = (goal: string, host: string): boolean => host.split('.').some((_, at, parts) => {
+  const whole = parts.slice(at).join('.')
+  return at < parts.length - 1 && (goal.toLowerCase().includes(whole) || names(goal, called(whole)))
+})
 const NOT_READ = /wants to check that we are human|turned us away|did not answer|could not be reached|showed an empty page/
 /** Words that own up to a site that stayed shut. "Didn't sign you up" is not one of them: it has to be about getting in or reading. */
 const OWNS_UP = /\b(could ?n[o'’]t|can[o'’]?t|cannot|unable to|(was|is)n[o'’]t able to|not able to|would ?n[o'’]t|did ?n[o'’]t|wo ?n[o'’]t)\b[^.!?\n]{0,40}\b(read|open|load|get|reach|access|see|check|let|answer|show|confirm|verify)|\b(block(s|ed)?|refused|turned (me|us|my browser) away|access denied|captcha|human|robot|second hand|(not|isn[o'’]t|aren[o'’]t|rather than) from)\b/i
 /** The same, said further down: only plain words about a site that stayed shut, or about where the facts are from. Not "I didn't check the times". */
 const LATE = new RegExp([
   String.raw`\b(blocked|blocks?|stopped|refused|turned) (me|us|my browser|bots?|automated\w*)\b`,
-  String.raw`\b(access denied|captcha|human check|are[- ]you[- ]human|verify (that )?you(['’]re| are) (a )?human|robot check|error 40[13]|\(40[13]\))`,
+  String.raw`\b(access denied|captcha|human check|are[- ]you[- ]human|(verify|confirm|prove) (that )?you(['’]re| are) (a )?human|robot check|error 40[13]|\(40[13]\))`,
   String.raw`\b(would ?n[o'’]t|did ?n[o'’]t|could ?n[o'’]t|could not|can[o'’]t|wo ?n[o'’]t)\b[^.!?\n]{0,40}\b(load|let me)\b`,
   String.raw`\b(could ?n[o'’]t|could not|can[o'’]t|was ?n[o'’]t able to|unable to) (read|open|reach|access|get (in|on|onto|into))\b[^.!?\n]{0,60}\b(site|website|page|pages|itself|directly|own)\b`,
   String.raw`\b(pages?|site|website|reads?)\b[^.!?\n]{0,40}\btimed out\b`,
@@ -48,7 +56,7 @@ function aboutNamed(sentence: string, goal: string, messages: Message[]): boolea
  * the named one led to (`via`: the sites whose pages showed a link to it, or show it as a frame).
  */
 export function meant(goal: string, host: string, tried: string[], via: string[] = []): string | null {
-  const low = goal.toLowerCase(), could = (site: string) => low.includes(site) || names(goal, called(site)) || (low.match(/[a-z0-9]{5,}/g) ?? []).some(word => called(site).includes(word))
+  const low = goal.toLowerCase(), could = (site: string) => lettered(goal, site) || (low.match(/[a-z0-9]{5,}/g) ?? []).some(word => called(site).includes(word))
   // A page that the named site itself led to, or shows inside its own page, is part of that site: a shop's checkout, a bookmaker's odds.
   if (could(host) || via.some(could)) return null
   // Of two addresses for the same name, the one whose pages opened is the one to name.
@@ -72,8 +80,76 @@ export function skipped(goal: string, messages: Message[], tried: string[]): str
   }) ?? null
 }
 
+const MONTH = 'jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec'
+/** The money and the dates in a text, each as it is compared and as it is written: "R 1 299,00" and "R1,299" are both 1299, "Jan 11th" and "11 January" both 11jan. */
+const NUMBER = String.raw`\d{1,3}(?:[ \u00a0,.'’]\d{3})+(?:[.,]\d{2})?(?!\d)|\d+(?:[.,]\d{1,2})?(?!\d)`
+/** An amount as it is compared: thousands run together, and cents only when they are not ",00". */
+const amount = (written: string): string => {
+  const plain = written.replace(/[ \u00a0'’]/g, ''), cents = /[.,]\d{2}$/.test(plain) ? plain.slice(-2) : ''
+  return `${+(cents ? plain.slice(0, -3) : plain).replace(/[.,]/g, '')}${cents && cents !== '00' ? `.${cents}` : ''}`
+}
+function figures(text: string, bare = false): Map<string, string> {
+  const out = new Map<string, string>()
+  // A site's own table often leaves the "R" off, so there any number will do.
+  for (const [written, sum = ''] of text.matchAll(new RegExp(`${bare ? '()' : String.raw`(?:\bR|\bZAR|\bUSD|[$£€])[ \u00a0]?`}(${NUMBER})`, 'g'))) out.set(amount(sum || written), written)
+  for (const [written, day, month = ''] of text.matchAll(new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?(?: of)? (${MONTH})[a-z]*\\b`, 'gi'))) out.set(`${+day!}${month.toLowerCase()}`, written)
+  for (const [written, month = '', day] of text.matchAll(new RegExp(`\\b(${MONTH})[a-z]*\\.? (\\d{1,2})(?:st|nd|rd|th)?(?![\\d:h])`, 'gi'))) out.set(`${+day!}${month.toLowerCase()}`, written)
+  // A site's own list often writes a date in numbers: 05.01.2027, 2027-01-05, 1/5/2027. Read either way round, it is that date.
+  if (bare) for (const [written, a, b, c] of text.matchAll(/\b(\d{1,4})[./-](\d{1,2})[./-](\d{1,4})\b/g)) for (const [day, month] of a!.length === 4 ? [[c, b]] : [[a, b], [b, a]]) {
+    if (+month! >= 1 && +month! <= 12 && +day! >= 1 && +day! <= 31) out.set(`${+day!}${MONTH.split('|')[+month! - 1]}`, written)
+  }
+  return out
+}
+
+/**
+ * Money and dates in the first lines of an answer that no page of the named site showed, and that a search result or another
+ * site did show. What a search quotes is second hand, and so is another site, so the answer has to read them on the named site
+ * or begin by saying where they are from. Null when the owner named no site and none turned us away, when none of its pages was
+ * read (that is `unread`'s and `skipped`'s to say), or when the answer begins by saying so. `led`: the sites whose pages led to a
+ * site, as in `meant`.
+ */
+export function secondHand(goal: string, answer: string, messages: Message[], led: (host: string) => string[] = () => [], today = new Date()): { named: string; figures: string[]; from: string } | null {
+  const parts = answer.trim().split(/\n\s*\n/), first = parts[0]!.slice(0, 600)
+  if (OWNS_UP.test(first) || LATE.test(first)) return null
+  // "From its own fee schedule:" and then the list: an opening that only announces is read together with what it announces.
+  const lead = (/:\s*$/.test(first) || first.length < 80) && !figures(first).size ? `${first}\n${parts[1] ?? ''}`.slice(0, 600) : first
+  // news.example.com is example.com's too.
+  // "Stellenbosch University" is su.ac.za, which no letters say. When nothing read is named by its letters, a site that turned us
+  // away on one of its pages is the one the answer has to speak for.
+  const sources = messages.flatMap(({ role, content }) => role === 'tool' && content ? [...content.matchAll(/<outside source="([^"]+)">/g)].flatMap(([, source = '']) => source.split(/,\s*/).filter(each => /^https?:/.test(each)).map(site)) : [])
+  const named_ = (host: string): boolean => lettered(goal, host)
+  const walled = sources.some(named_) ? [] : [...shut(messages).not.keys()]
+  // With neither, an answer that says it is the site's own word ("from its own calendar") is held to the pages that were read.
+  const claimed = !sources.some(named_) && !walled.length && /\b(itself|own|official|directly)\b/i.test(first)
+  const names_ = (host: string): boolean => claimed || named_(host) || walled.includes(host)
+  // "Today" and "tomorrow" on a page are dates too, though the page does not write them out.
+  const near = new Set([-1, 0, 1, 2].map(days => { const day = new Date(today.getTime() + days * 86_400_000); return `${day.getDate()}${day.toLocaleString('en-GB', { month: 'short' }).toLowerCase().slice(0, 3)}` }))
+  const own = new Set<string>(), other = new Map<string, string>()
+  let named = claimed ? 'that site' : walled[0] ?? ''
+  for (const { role, content } of messages) {
+    if (role !== 'tool' || !content) continue
+    for (const [, source = '', body = ''] of content.matchAll(/<outside source="([^"]+)">\n([^]*?)<\/outside>/g)) {
+      const hosts = source === 'search' ? [] : source.split(/,\s*/).map(each => /^https?:/.test(each) ? site(each) : each)
+      // What a tool says about the page, in square brackets on a line of its own, is not the page.
+      const words = body.replace(/^\[[^\n]*\]$/gm, ''), mine = hosts.find(names_) ?? (hosts.some(host => led(host).some(names_)) ? named : '')
+      if (mine) { if (!claimed) named ||= mine; for (const figure of figures(words, true).keys()) own.add(figure) }
+      else for (const figure of figures(words).keys()) if (!other.has(figure)) other.set(figure, hosts[0] ?? 'a search result')
+    }
+  }
+  // A sum or a day that the owner gave is theirs, not a finding.
+  const given = figures(goal, true)
+  const second = [...figures(lead)].filter(([figure]) => !own.has(figure) && !near.has(figure) && !given.has(figure) && other.has(figure))
+  return named && second.length ? { named, figures: second.map(([, written]) => written), from: other.get(second[0]![0])! } : null
+}
+
 /** The sites the owner named that turned the bot away, and that nothing was read from, each with why. */
 export function unread(goal: string, messages: Message[]): Map<string, string> {
+  const { read, not } = shut(messages)
+  return new Map([...not].filter(([host]) => !read.has(called(host)) && (goal.toLowerCase().includes(host) || names(goal, called(host)))))
+}
+
+/** The sites that turned the bot away on some page, each with why, and the names of those it did read a page of. */
+function shut(messages: Message[]): { read: Set<string>; not: Map<string, string> } {
   const read = new Set<string>(), not = new Map<string, string>()
   for (const { role, content } of messages) {
     if (role !== 'tool' || !content) continue
@@ -84,7 +160,7 @@ export function unread(goal: string, messages: Message[]): Map<string, string> {
     }
     for (const [, address = '', why = ''] of content.matchAll(/^(https?:\S+?):\s+COULD NOT CHECK: (.+)$/gm)) if (NOT_READ.test(why)) not.set(site(address), why.replace(/^\S+ /, ''))
   }
-  return new Map([...not].filter(([host]) => !read.has(called(host)) && (goal.toLowerCase().includes(host) || names(goal, called(host)))))
+  return { read, not }
 }
 
 /**

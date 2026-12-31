@@ -40,6 +40,18 @@ describe('a job from start to finish', { timeout: 120_000 }, () => {
     assert.match(lastTool(office).at(-1)!, /owner said no|Not done/i)
   }))
 
+  test('an address of the named shop that answers with another site sent us there itself: asked for plainly', () => done(async () => {
+    const port = new URL(office.world.url).port, beds = `http://bedworld.localhost:${port}`, finder = `http://megamart.localhost:${port}/`
+    office.owner = ask => / instead of /.test(ask.title) ? 'denied' : 'once'
+    office.world.sites = { bedworld: path => path.startsWith('/find') ? { goTo: finder } : '<h1>Beds</h1><p>Find a shop near you.</p>', megamart: () => '<h1>Find a Bedworld shop</h1><button>Add to cart</button>' }
+    const turns: Think[] = [() => ({ do: [['web_read', { addresses: [`${beds}/find-a-shop`] }]] }), () => ({ do: [['browser_open', { url: finder }]] }),
+      messages => ({ do: [['browser_click', { what: 'Search for a shop', ref: /button "Add to cart"[^\n]*\[ref=(\w+)\]/.exec(messages.filter(message => message.role === 'tool').map(message => message.content).join('\n'))?.[1] ?? 'e0' }]] }), () => ({ say: 'Done.' })]
+    office.world.think = (messages, tools) => turns[messages.filter(message => message.role === 'assistant').length]!(messages, tools)
+    await office.run(office.job({ goal: 'find the bedworld shop nearest to me on bedworld' })).work()
+    assert.ok(office.asks.some(ask => ask.title === 'Use megamart.localhost?'), office.asks.map(ask => ask.title).join(' | '))
+    assert.ok(!office.asks.some(ask => / instead of /.test(ask.title)))
+  }))
+
   test('a page that the named shop itself leads to is part of that shop, and asked for plainly', () => done(async () => {
     const port = new URL(office.world.url).port, beds = `http://bedworld.localhost:${port}/`, till = `http://megamart.localhost:${port}/`
     office.owner = ask => / instead of /.test(ask.title) ? 'denied' : 'once'

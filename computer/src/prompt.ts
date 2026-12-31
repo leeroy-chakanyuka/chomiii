@@ -76,6 +76,7 @@ WHEN YOU SHOP
 - When a shop wants a delivery address and you do not know it, ask for the full street address once, with ask_owner. Then type it and carry on. Never guess it, a suburb is not an address, and never use "my current location".
 - Boxes that ask for an address show a list of places after you type. Click the one that fits: typing alone is not enough.
 - A shop the owner names is the only place to buy it. When it cannot be done there, stop, say why, and ask before you fill a basket anywhere else.
+- Words after "at" or "from" can be a shop's name even when they read like plain words: Fair Price, Game, Clicks, Cotton On. If they could be a shop, look for that shop first. If you cannot tell, ask.
 - Say that something is in the basket only once the page shows it there: the basket count went up, or the basket lists it. If you cannot see that, say that you could not confirm it.
 - Look at the order before you pay. Take out what does not belong there, and tell the owner what was sold out or swapped. If the wrong thing went in, that was you, not the shop.
 

@@ -35,7 +35,7 @@ orders. What you agreed to with *Always* counts in all of them, and a chat can l
 | --- | --- |
 | Writing to somebody, changing your calendar | Asked, unless you tapped *Always* for that person |
 | Clicking and typing on a new site | Asked once per site |
-| Another shop than the one you named | Asked every time, by name: "Use takealot.com instead of okfurniture.co.za?". *Always* is not offered |
+| Another shop than the one you named | Asked every time, by name: "Use takealot.com instead of okfurniture.co.za?". *Always* is not offered. A page that the named site links to, shows inside itself or sends you on to is part of that site, and is asked for plainly. So is a part of it with its own address: locator.dhl.com for "dhl" |
 | Sending or submitting something on a site | Asked, or *Always* for that site. The card says what the button is for |
 | Saying where an order goes ("Confirm address") | Not asked: nothing is ordered yet. On the page that takes the money, the same button counts as money |
 | A tick-box or a filter, whatever it is called | Not asked. "Buy now" as a filter is not the button that buys |
@@ -68,6 +68,14 @@ an ordinary laptop. So looking things up goes in this order:
    line. When the model leaves that line out, the code adds it (`src/honest.ts`). "I didn't sign you up" does not count as
    saying so. When the answer admits a blocked site only further down, that one sentence is moved to the top.
    A site you pointed at ("on X", "according to X") that a search only quoted is opened itself before the answer, once.
+   A price or a date in the first lines of the answer has to be on a page of that site that was read. If only a search result or
+   another site showed it, chomiii takes one more step: it reads the page on the named site, or it begins the answer by saying
+   that the site itself did not show it and where it is from (`secondHand` in `src/honest.ts`). The same holds for a site named
+   only in words ("Stellenbosch University") that turned chomiii away, and for an answer that says "from its own calendar".
+   The site may write the figure its own way: no "R", a date in numbers, a part of the site with its own address.
+   This check is for look-ups. What a job did in a shop is on that shop's pages, and the cards guard which shop.
+   A list that loads its next rows only when it is scrolled is scrolled on, up to four times, before chomiii says that nothing
+   further down the page mentions the words it was told to find.
    A page that comes back with no words on it is called empty, not passed off as read.
    "The cheapest" is said only of a list that was sorted by price or seen whole. Otherwise it is "the cheapest of the 12 I saw".
 6. When you name a shop, that is the only place where a basket is filled. If it cannot be done there, chomiii says why and asks first.
@@ -108,7 +116,8 @@ themselves are asked.
 
 The log of the computer says after every job how long it took, and how much of that was the model. It also names the tools the
 rest went to, slowest first: `Tools: browser_open 5.0 s, web_search 1.6 s in 2.` Tools can run side by side, so these can add up to more than
-the job took.
+the job took. When an answer was sent back for one more step, the line ends with why:
+`Answer sent back: R249,900 not on pretend-cars.localhost.`
 
 A repeat order checks that every button still has the same words around it and that the total is exactly the same as
 last time. If anything is different, chomiii takes over from there, reading.

@@ -82,11 +82,14 @@ export class Browsers {
   }
   /** The sites this chat has asked for so far. */
   triedIn(chat: string): string[] { return [...this.asks.get(chat) ?? []] }
-  /** Which sites a page of each site led to: its links, and the frames it shows as part of itself. */
+  /** Which sites a page of each site led to: its links, the frames it shows as part of itself, and where its own address sent us on to. */
   private readonly leads = new Map<string, Map<string, Set<string>>>()
-  private showed(tab: Tab, seen: Seen): Seen {
+  private showed(tab: Tab, seen: Seen, asked = ''): Seen {
     const from = site(seen.url), chat = this.leads.get(tab.chat) ?? new Map<string, Set<string>>()
     this.leads.set(tab.chat, chat)
+    // An address of one site that answers with a page of another: the first site sent us there itself.
+    const sent = asked ? site(/^[a-z][a-z0-9+.-]*:/i.test(asked) ? asked : `https://${asked}`) : ''
+    if (sent && from && sent !== from) chat.set(from, (chat.get(from) ?? new Set()).add(sent))
     for (const [, address = ''] of seen.text.matchAll(/(?:\/(?:url|baseURI): |\]\()(https?:\/\/[^\s)"]+)/g)) {
       const to = site(address)
       if (to && to !== from) chat.set(to, (chat.get(to) ?? new Set()).add(from))
@@ -261,7 +264,7 @@ export class Browsers {
     const session = await this.session(tab)
     await this.reach(session.page, full, { patient: true })
     note(session, tab, { act: 'open', url: full })
-    return this.look(tab)
+    return this.showed(tab, await this.look(tab), full)
   }
 
   /** Goes to an address. A site that stays silent is left alone soon, and the tab is free again. */
@@ -293,7 +296,18 @@ export class Browsers {
     if (wait) await settle(page)
     const over = await within(page.evaluate(onTop), 1_000).catch(() => null)
     const box = over && await page.locator(over.path).ariaSnapshot({ mode: 'ai', timeout: 2_000 }).catch(() => '')
-    const before = session.read.get(page) ?? '', whole = await words(page)
+    const before = session.read.get(page) ?? ''
+    let whole = await words(page)
+    // A list that only loads its next rows when it is scrolled has not said all it has. Before "nothing further down mentions
+    // it" is said, the page is scrolled on a few times, for as long as that brings more.
+    for (let more = 0; find && more < 4 && whole.length > MAX_PAGE && cut(squeeze(whole), MAX_PAGE, find, 3).endsWith(`Nothing further down it mentions "${find}".]`); more++) {
+      await page.mouse.move(VIEW.width / 2, VIEW.height / 2).catch(() => {})
+      await page.mouse.wheel(0, 6_000).catch(() => {})
+      await within(page.evaluate(still, { calm: 150, most: 900 }), 1_500).catch(() => {})
+      const longer = await words(page).catch(() => whole)
+      if (longer.length <= whole.length) break
+      whole = longer
+    }
     session.read.set(page, whole)
     const down = session.down.get(page), { text: parted, at } = part(whole, down?.url === page.url() ? down.at : 0)
     session.down.set(page, { url: page.url(), at })
@@ -319,7 +333,7 @@ export class Browsers {
     this.note(tab, url)
     const full = await this.allowed(url), plain = await this.glance(full, stopped, most, find)
     stopped.throwIfAborted()
-    if (plain) return this.showed(tab, plain)
+    if (plain) return this.showed(tab, plain, url)
     const page = await this.aside(tab)
     const { status } = await this.reach(page, full)
     await settle(page, 4_000)
@@ -339,7 +353,7 @@ export class Browsers {
       throw new Error(`${site(full)} has no such page.${closest(links, full, find)}`)
     }
     const shelf = products.length > 1 ? `Products on this page:\n${products.map(item => `- ${item.name}, ${item.price}${item.soldOut ? ', SOLD OUT' : ''}, ${item.address}`).join('\n')}\n` : ''
-    return this.showed(tab, { url: page.url(), title, text: `${facts.length ? `For sale here: ${facts.join(' | ')}\n` : ''}${shelf}${cut(said, most, find)}` })
+    return this.showed(tab, { url: page.url(), title, text: `${facts.length ? `For sale here: ${facts.join(' | ')}\n` : ''}${shelf}${cut(said, most, find)}` }, url)
   }
 
   /** One request instead of a whole browser tab. Null when the page needs the browser after all. */

@@ -402,6 +402,35 @@ describe('looking something up', { timeout: 60_000 }, () => {
     assert.ok(office.world.asked.at(-1)!.every(message => !message.content?.includes('time for looking')))
   }, { lookSeconds: 1 }))
 
+  test('a list that loads its next rows only when scrolled is scrolled on before "nothing further down" is said', () => inOffice(async (office, at) => {
+    const row = (day: string, index: number) => `<li><a href="/game/${day}-${index}">${day} game number ${index}: Home Town ${index} against Away City ${index}, kick-off at 15:00</a></li>`
+    office.world.sites = { 'pretend-odds': () => `<h1>Football</h1><ul id=list>${Array.from({ length: 400 }, (_none, index) => row('Friday', index)).join('')}</ul>
+      <script>let loaded = 0; addEventListener('scroll', () => { if (loaded++ < 2) document.getElementById('list').insertAdjacentHTML('beforeend', ${JSON.stringify(Array.from({ length: 30 }, (_none, index) => row('Saturday', index)).join(''))}) })</script>` }
+    office.world.think = script({ do: [['browser_open', { url: at('pretend-odds') }]] }, { do: [['browser_read', { find: 'Saturday' }]] }, { say: 'Read.' })
+    await office.run(office.job({ goal: 'what football is on pretend odds on saturday' })).work()
+    const [first, second] = results(office.world.asked.at(-1)!)
+    assert.doesNotMatch(first!, /Saturday game/)
+    assert.match(second!, /Further down the page, the lines that mention "Saturday":[^]*Saturday game number 0: Home Town 0 against Away City 0/)
+    assert.doesNotMatch(second!, /Nothing further down/)
+  }))
+
+  test('a price that only a search quoted is read on the named site itself before the answer', () => inOffice(async (office, at) => {
+    office.world.sites = {
+      'pretend-cars': path => path.startsWith('/prices') ? `<h1>Prices</h1><p>${'The Runabout starts from R 252 200 on the road. '.repeat(8)}</p>` : `<h1>Our cars</h1><p>${'The Runabout is our small car, with five seats. '.repeat(8)}</p>`,
+      'pretend-search': () => `<ol><li><h2><a href="/go?uddg=${encodeURIComponent('https://dealers.example/runabout')}">Runabout deals</a></h2><p>Runabout from R 249 900 this month</p></li></ol>`,
+    }
+    office.desk.env.searchEngines = [`${at('pretend-search')}/?q={words}`]
+    office.world.think = messages => {
+      const told = messages.some(message => message.role === 'user' && /gives R249,900, but no page of pretend-cars\.localhost that you read shows it: it is from a search result/.test(message.content ?? ''))
+      if (!messages.some(message => message.role === 'assistant')) return { do: [['web_search', { queries: ['runabout price'] }], ['web_read', { addresses: [at('pretend-cars')] }]] }
+      return told && results(messages).length < 3 ? { do: [['web_read', { addresses: [`${at('pretend-cars')}/prices`] }]] } : { say: told ? 'On Pretend Cars the Runabout starts from R252,200.' : 'On Pretend Cars the Runabout starts from R249,900.' }
+    }
+    const run = office.run(office.job({ goal: 'what does a runabout start from on pretend cars' }))
+    await run.work()
+    assert.equal(office.ended.at(-1)?.text, 'On Pretend Cars the Runabout starts from R252,200.')
+    assert.deepEqual(run.sentBack, ['R249,900 not on pretend-cars.localhost'])
+  }))
+
   test('a site the owner pointed at, that a search only quoted, is read itself before the answer', () => inOffice(async (office, at) => {
     office.world.sites = {
       'pretend-ads': () => `<h1>Fridges</h1><p>${'Defy 300 litre fridge, R 1,900, Randburg. '.repeat(12)}</p>`,

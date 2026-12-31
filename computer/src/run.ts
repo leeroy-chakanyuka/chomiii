@@ -1,7 +1,7 @@
 // Works one job through to the end: think, ask if needed, act, write it down.
 import { ApiError, type Api, type Decision, type Finished, type Job, type Note, type Step } from './api.ts'
 import { help } from './helper.ts'
-import { ownUp, skipped } from './honest.ts'
+import { ownUp, secondHand, skipped } from './honest.ts'
 import { Journal } from './journal.ts'
 import { Friendly, type Message, type Model, type ToolCall } from './model.ts'
 import { fit, opening, spokenTime } from './prompt.ts'
@@ -54,6 +54,8 @@ export class Run {
   private thoughts = 0
   /** How long each tool ran, and how often, and how long the owner was waited for: the log says where a slow job lost its time. */
   private readonly took = new Map<string, { times: number; ms: number }>()
+  /** Why an answer was sent back for one more step, for the log. */
+  readonly sentBack: string[] = []
   private clock<T>(name: string, work: Promise<T>): Promise<T> {
     const from = performance.now(), spent = this.took.get(name) ?? { times: 0, ms: 0 }
     this.took.set(name, spent)
@@ -135,7 +137,7 @@ export class Run {
     const replayed = this.replay()
     const { messages } = replayed
     let { turn, read } = replayed
-    let muddled = 0, pointed = false
+    let muddled = 0, pointed = false, sourced = false
     // Pick up a turn that was cut short.
     const last = messages.at(-1)
     if (last?.role === 'assistant') {
@@ -177,7 +179,17 @@ export class Run {
       const past = !reply.tool_calls?.length && !over && !pointed && this.looking ? skipped(this.job.goal, messages, this.context.browsers.triedIn(this.context.tab.chat)) : null
       if (past) {
         pointed = true
+        this.sentBack.push(`${past} not opened itself`)
         messages.push({ role: 'user', content: `You have not opened ${past} itself: what a search quotes from it is second hand. Read the page there now, with web_read, then answer. If it cannot be read, begin your answer by saying so.` })
+        continue
+      }
+      // A price or a date that only a search result or another site showed is not the named site's word: read it there, or say so first.
+      // Only for a job that looked things up: what a job did in a shop is on that shop's pages, and the cards guard which shop.
+      const loose = !reply.tool_calls?.length && !over && !sourced && this.looking ? secondHand(this.job.goal, reply.content ?? '', messages, host => this.context.browsers.shownBy(this.context.tab.chat, host)) : null
+      if (loose) {
+        sourced = true
+        this.sentBack.push(`${loose.figures.join(', ')} not on ${loose.named}`)
+        messages.push({ role: 'user', content: `Your answer gives ${loose.figures.slice(0, 3).join(', ')}, but no page of ${loose.named} that you read shows ${loose.figures.length > 1 ? 'them' : 'it'}: ${loose.figures.length > 1 ? 'they are' : 'it is'} from ${loose.from}. If ${loose.named} has a page that shows ${loose.figures.length > 1 ? 'them' : 'it'}, read that page now, once. If it has none, or the page will not open, answer again and begin by saying that ${loose.named} itself did not show ${loose.figures.length > 1 ? 'them' : 'it'}, and where ${loose.figures.length > 1 ? 'they are' : 'it is'} from.` })
         continue
       }
       turn++

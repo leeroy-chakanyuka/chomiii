@@ -1,7 +1,7 @@
 // The answer may not sound as if it came from a site that turned the bot away.
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
-import { meant, ownUp, skipped, unread } from '../src/honest.ts'
+import { meant, ownUp, secondHand, skipped, unread } from '../src/honest.ts'
 import type { Message } from '../src/model.ts'
 import { outside } from '../src/policy.ts'
 
@@ -68,6 +68,11 @@ describe('another shop than the one the owner named', () => {
     assert.equal(meant(bed, 'www.takealot.com', ['okfurniture.co.za', 'www.takealot.com']), 'okfurniture.co.za')
     assert.equal(meant('get a lego set on toysrus.co.za', 'takealot.com', ['toysrus.co.za']), 'toysrus.co.za')
   })
+  test('a part of the named site with its own address is that site, not another one', () => {
+    const point = "where's the dhl service point nearest to sandton on dhl's site"
+    assert.equal(meant(point, 'locator.dhl.com', ['dhl.co.za', 'dhl.com']), null)
+    assert.equal(meant(point, 'couriers.example', ['dhl.co.za', 'dhl.com']), 'dhl.co.za')
+  })
   test('the named shop itself, under any of its names, is not another shop', () => {
     assert.equal(meant(bed, 'www.okfurniture.co.za', ['okfurniture.co.za']), null)
     assert.equal(meant('can you order me a pizza on debonairs', 'app.debonairspizza.co.za', ['debonairspizza.co.za']), null)
@@ -98,5 +103,79 @@ describe('a site that was pointed at and never opened', () => {
   test('a word that only happens to be a site is not pointed at', () => {
     assert.equal(skipped('what is the weather in durban tomorrow', [found], []), null)
     assert.equal(skipped("who's the most watched streamer on twitch right now", [found], []), null, 'twitchtracker is not twitch')
+  })
+})
+
+describe('a price or a date that the named site did not show', () => {
+  const search = (words: string): Message => tool(outside('search', `fort hare registration 2027:\n  - Online registration opens, https://www.ufh.ac.za/events/online-registration-opens\n    ${words}`))
+  const page = (address: string, words: string): Message => tool(outside(address, `Title\n${words}`))
+  const goal = 'when does registration for 2027 open at fort hare'
+  const closing = page('https://www.ufh.ac.za/registration', 'Registration closes on Friday, 5 February 2027 for undergraduate students.')
+
+  test('a date that only a search result showed is named, with where it is from', () => {
+    const loose = secondHand('when does registration open on ufh.ac.za', "Registration opens on Monday, 11 January 2027, straight from UFH's own calendar.\n\nIt closes on 5 February 2027.", [search('Online registration opens 11 January 2027.'), closing])
+    assert.deepEqual(loose, { named: 'ufh.ac.za', figures: ['11 January'], from: 'a search result' })
+  })
+
+  test('a date that a page of the named site showed is its own word', () => {
+    const opened = page('https://www.ufh.ac.za/events/online-registration-opens', 'Online registration opens on 11 Jan 2027.')
+    assert.equal(secondHand('when does registration open on ufh.ac.za', 'Registration opens on Monday, 11 January 2027.', [search('Online registration opens 11 January 2027.'), closing, opened]), null)
+  })
+
+  test('a price from a sister site is second hand, however it is written', () => {
+    const prime = page('https://www.primevideo.com/', 'Watch now. Prime Video is $12.99 a month.'), amazon = page('https://www.amazon.co.za/prime', 'Amazon Prime: R 59,00 a month or R399 a year.')
+    const loose = secondHand('what does prime video cost a month in south africa, check their own site', 'Prime Video comes inside Amazon Prime: R59 a month, or R399 a year.', [prime, amazon])
+    assert.deepEqual(loose, { named: 'primevideo.com', figures: ['R59', 'R399'], from: 'amazon.co.za' })
+    assert.equal(secondHand('what does prime video cost a month, check their own site', 'On primevideo.com it is $12.99 a month.', [prime, amazon]), null, 'the named site showed this one')
+  })
+
+  test('an answer that begins by saying so is left alone', () => {
+    const said = "I could not read the date on Fort Hare's own site. A search result that quotes it says 11 January 2027."
+    assert.equal(secondHand('when does registration open on ufh.ac.za', said, [search('Online registration opens 11 January 2027.'), closing]), null)
+  })
+
+  test('with no site named, or none of its pages read, there is nothing to say here', () => {
+    assert.equal(secondHand('what is the petrol price', 'Petrol is R21,62 a litre from 6 January.', [tool(outside('search', 'petrol price:\n  - AA, https://aa.co.za/fuel\n    95 unleaded R21,62 from 6 January'))]), null)
+    assert.equal(secondHand(goal, 'Registration opens on 11 January 2027.', [search('Online registration opens 11 January 2027.')]), null, 'no page of the named site was read')
+  })
+
+  test('the site may write it its own way: no "R", a date in numbers, a part of the site with its own address', () => {
+    const table = page('https://www.nissan.co.za/vehicles/magnite.html', 'Magnite Visia from 252 200. Next match 05.01.2027 19:30.'), quoted = search('From R252,200. Kick-off 5 Jan 2027.')
+    assert.equal(secondHand('what does a magnite cost on nissan.co.za', 'It starts at R252,200, and the next game is on 5 January.', [quoted, table]), null)
+    const blog = page('https://blogs.opera.com/news/', 'Opera One R3 came out on 22 December.')
+    assert.equal(secondHand('what is new on opera.com', 'Opera One R3 came out on 22 December.', [search('Released 22 December.'), blog]), null, 'blogs.opera.com is opera.com too')
+  })
+
+  test('a site named in words only, that turned us away on the page that matters, is the one to speak for', () => {
+    const home = page('https://www.su.ac.za/en', `Stellenbosch University. ${story}`), check = tool('https://www.su.ac.za/en/welcoming: COULD NOT CHECK: su.ac.za wants to check that we are human, so it could not be read here.')
+    const quoted = tool(outside('search', 'welcoming 2027:\n  - Welcoming, https://www.su.ac.za/en/welcoming\n    The programme starts on 25 January 2027.'))
+    const loose = secondHand('when does stellenbosch university welcome first years in 2027', 'The welcoming programme starts on Monday 25 January 2027.\n\nOne caveat: the site asked for a human check.', [quoted, home, check])
+    assert.deepEqual(loose, { named: 'su.ac.za', figures: ['25 January'], from: 'a search result' })
+    assert.equal(secondHand('when does stellenbosch university welcome first years in 2027', 'The welcoming programme starts on Monday 25 January 2027.', [quoted, home]), null, 'nothing turned us away, and no site is named')
+  })
+
+  test('an answer that calls it the site\'s own word is held to the pages that were read', () => {
+    const loose = secondHand(goal, "Registration opens on Monday, 11 January 2027, straight from UFH's own calendar.", [search('Online registration opens 11 January 2027.'), closing])
+    assert.deepEqual(loose, { named: 'that site', figures: ['11 January'], from: 'a search result' })
+    assert.equal(secondHand(goal, 'Search results say registration opens on 11 January 2027.', [search('Online registration opens 11 January 2027.'), closing]), null, 'it claims no more than it has')
+  })
+
+  test('an opening that only announces is read together with the list it announces', () => {
+    const quoted = search('Registration fee: R 290 for 2025/26.')
+    const loose = secondHand(goal, "From UFH's own fee schedule:\n\n- Registration fee: R290, once.\n- Card: R120 a year.\n\nR9 999 is for something else.", [quoted, closing])
+    assert.deepEqual(loose, { named: 'that site', figures: ['R290'], from: 'a search result' })
+  })
+
+  test('today, tomorrow and what the owner said themselves are not findings', () => {
+    const rate = page('https://wise.com/gb/currency-converter/zar-to-gbp-rate', 'R1 = £0.04388. Today.'), quoted = search('Send R10,000 to the UK on 30 Dec.')
+    assert.equal(secondHand('how many pounds would I get for R10 000 on wise right now', 'Wise shows R10,000 as about £438.80 today, 30 December.', [quoted, rate], undefined, new Date('2026-12-30T10:00:00Z')), null)
+  })
+
+  test('what a tool says about a page is not the page, and a page the named site led to is its own', () => {
+    const note = page('https://www.bmw.co.za/en/all-models.html', 'All models\n[The page goes on. Nothing further down it mentions "R805 000".]')
+    const quoted = tool(outside('search', 'bmw x1 price:\n  - BMW, https://www.bmw.co.za/en/all-models.html\n    X1 from R805 000'))
+    assert.deepEqual(secondHand('what does a new bmw x1 start from on bmw south africa', 'The X1 starts from R805,000.', [quoted, note])?.figures, ['R805,000'])
+    const till = page('https://secure.paygate.example/pay', 'Total R1 299.00')
+    assert.equal(secondHand('buy the drill on bmw.co.za', 'The total is R1,299.', [note, till], host => host.endsWith('paygate.example') ? ['bmw.co.za'] : []), null)
   })
 })
