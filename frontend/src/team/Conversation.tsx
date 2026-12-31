@@ -18,6 +18,7 @@ import { clock, dayLine, sameDay } from './when'
 type Item = { at: number; order: number; message?: TeamMessage; run?: JobRun }
 /** One thing that was asked and everything that came of it. The record of a chat is a row of these. */
 interface Entry { key: string; at: string; request?: TeamMessage; items: Item[] }
+const OPEN = ['queued', 'running', 'waiting']
 
 /** One chat. `detail` is missing while it is on its way, and null when the chat does not exist any more. */
 export function Conversation({ id, thread, detail, state, words, steps, outbox, voice, aloud, onSkip, onWatch, onFiles }: {
@@ -59,6 +60,7 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
   const { computer } = state
   const watch = computer.online && (usesBrowser(runs) || open.some(ask => ask.kind === 'takeover'))
   const missing = steps.some(step => step.id !== 'google' && step.state === 'now')
+  const live = waiting.length > 0 || runs.some(item => OPEN.includes(item.status))
 
   useEffect(() => { arriveAt(heading.current, area.current) }, [])
   useEffect(() => { if (detail) settle(detail) }, [detail, settle, outbox.outbox])
@@ -80,8 +82,19 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
     else if (open.length > before.open) speak(open.length === 1 ? open[0].title : `I need your yes for ${open.length} things.`)
   })
 
-  const toEnd = () => { const box = scroll.current; if (box && follow.current) box.scrollTop = box.scrollHeight }
-  useLayoutEffect(toEnd, [detail, words, outbox.outbox, missing])
+  /**
+   * Where the record stands while nobody scrolls. Work that is going on is followed at its end.
+   * A finished entry that is taller than the window starts at its request, so the answer is read from the top.
+   */
+  const toEnd = () => {
+    const box = scroll.current
+    if (!box || !follow.current) return
+    const last = [...box.querySelectorAll<HTMLElement>('[data-entry]')].at(-1)
+    const end = box.scrollHeight - box.clientHeight
+    const top = last && !live ? last.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - 24 : end
+    box.scrollTop = Math.min(end, top)
+  }
+  useLayoutEffect(toEnd, [detail, words, outbox.outbox, missing, live])
   const batch = open[0]?.batchId
   const held = useRef(false)
   useLayoutEffect(() => {
@@ -100,6 +113,7 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
       follow.current = true
       toEnd()
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [batch, open.length])
   useLayoutEffect(() => {
     // Earlier messages appear above. Keep what was being read where it was.
@@ -113,6 +127,7 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
     const sized = new ResizeObserver(toEnd)
     sized.observe(scroll.current)
     return () => sized.disconnect()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const frame = (body: ReactNode, buttons?: ReactNode) => <section className="thread" aria-label={`Chat: ${title}`}>
@@ -153,7 +168,7 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
           setOlder(current => [page, ...current])
         })}>Show earlier messages</button>}
         {detail === undefined && !waiting.length && <p className="row quiet-line"><span className="in-margin" /><span className="in-body">Opening…</span></p>}
-        {entries.map((entry, index) => <section key={entry.key} className="entry">
+        {entries.map((entry, index) => <section key={entry.key} className="entry" data-entry>
           {(index === 0 || !sameDay(entries[index - 1].at, entry.at)) && <p className="row day"><span className="in-margin" /><span className="in-body">{dayLine(entry.at)}</span></p>}
           {entry.request && <Request message={entry.request} />}
           {entry.items.map(item => item.run ? <Job key={item.run.id} job={item.run} bot={bots.get(item.run.botId)} helper={item.run.origin === 'teammate'} online={computer.online}
@@ -162,7 +177,7 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
             : item.message!.runId && entry.items.some(other => other.run?.id === item.message!.runId) ? null : <Letter key={item.message!.id} message={item.message!} />)}
         </section>)}
         {loose.length > 0 && <Asks asks={loose} bot={bots.get(loose[0].botId)} onScreen={onWatch} />}
-        {waiting.map(item => <section key={item.key} className="entry"><Unsent item={item} onRetry={() => void outbox.retry(item.key)}
+        {waiting.map(item => <section key={item.key} className="entry" data-entry><Unsent item={item} onRetry={() => void outbox.retry(item.key)}
           onEdit={() => { setText([item.text, text].filter(Boolean).join('\n')); outbox.take(item.key); area.current?.focus() }} /></section>)}
         {missing && <SetupCard steps={steps} onSkip={onSkip} />}
       </div>
