@@ -106,7 +106,9 @@ DeepSeek has a [web search](https://api-docs.deepseek.com/) that chomiii uses wi
 step 1**, so chomiii searches in the browser, and that is slower. Search engines often turn programs away, and then only the shops
 themselves are asked.
 
-The log of the computer says after every job how long it took, and how much of that was the model.
+The log of the computer says after every job how long it took, and how much of that was the model. It also names the tools the
+rest went to, slowest first: `Tools: browser_open 5.0 s, web_search 1.6 s in 2.` Tools can run side by side, so these can add up to more than
+the job took.
 
 A repeat order checks that every button still has the same words around it and that the total is exactly the same as
 last time. If anything is different, chomiii takes over from there, reading.

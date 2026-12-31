@@ -52,6 +52,13 @@ export class Run {
   private readonly begun = performance.now()
   private thinking = 0
   private thoughts = 0
+  /** How long each tool ran, and how often, and how long the owner was waited for: the log says where a slow job lost its time. */
+  private readonly took = new Map<string, { times: number; ms: number }>()
+  private clock<T>(name: string, work: Promise<T>): Promise<T> {
+    const from = performance.now(), spent = this.took.get(name) ?? { times: 0, ms: 0 }
+    this.took.set(name, spent)
+    return work.finally(() => { spent.times++; spent.ms += performance.now() - from })
+  }
 
   constructor(job: Job, desk: Desk) {
     this.job = job
@@ -209,6 +216,12 @@ export class Run {
     return `It took ${all.toFixed(1)} seconds: ${model.toFixed(1)} waiting for the model, asked ${this.thoughts === 1 ? 'once' : `${this.thoughts} times`}, and ${Math.max(all - model, 0).toFixed(1)} for everything else.`
   }
 
+  /** Which tools the time went to, slowest first. They can run side by side, so this can add up to more than the job took. */
+  where(): string {
+    return [...this.took].filter(([, spent]) => spent.ms >= 50).sort((a, b) => b[1].ms - a[1].ms).slice(0, 8)
+      .map(([name, spent]) => `${name} ${(spent.ms / 1000).toFixed(1)} s${spent.times > 1 ? ` in ${spent.times}` : ''}`).join(', ')
+  }
+
   /** Rebuilds the conversation with the model exactly as it was. */
   private replay(): { messages: Message[]; turn: number; read: number } {
     const messages: Message[] = []
@@ -239,7 +252,7 @@ export class Run {
     // Somebody has to be in People before anything in the same breath can be sent to them.
     const begun = new Map(left.filter(item => item.tool?.first && !this.context.tainted).map(item => [item.id, this.perform(item, turn)]))
     await Promise.allSettled(begun.values())
-    await this.ask(left.filter(item => item.tool?.together && !this.interrupted(item)), turn)
+    await this.clock('the owner', this.ask(left.filter(item => item.tool?.together && !this.interrupted(item)), turn))
     // Things that have nothing to do with each other happen side by side. The rest keeps its order.
     const lanes = new Map<string, Promise<unknown>>()
     const changes: Promise<unknown>[] = []
@@ -324,7 +337,7 @@ export class Run {
     }
     if (!item.asked && !item.error) {
       step('running')
-      await this.ask([item], turn)
+      await this.clock('the owner', this.ask([item], turn))
     }
     if (item.error) return end(item.error instanceof Refused ? 'refused' : 'failed', `Not done. ${plain(item.error)}`)
 
@@ -355,7 +368,7 @@ export class Run {
       if (!tool!.repeatable) this.journal.write({ t: 'begin', id: item.id })
       step('running')
       if (!tool!.repeatable && !tool!.looks) this.looking = false
-      const running = tool!.run(args, this.context, item.id)
+      const running = this.clock(item.name.slice(0, 40), tool!.run(args, this.context, item.id))
       // Looking around is dropped when the time is up or the owner stops the job. Anything else is allowed to end, so we know how it ended.
       const result = await (tool!.looks ? within(running, Math.max(this.left(), 1_000), this.stop.signal) : running)
       return end(deal?.said === 'waiting' ? 'waiting' : 'done', result || 'Done.', tool!.outside)

@@ -52,6 +52,14 @@ describe('a job from start to finish', { timeout: 120_000 }, () => {
     assert.ok(!office.asks.some(ask => / instead of /.test(ask.title)))
   }))
 
+  test('the log can say which tools a job spent its time on', () => done(async () => {
+    office.world.think = script({ do: [['web_search', { queries: ['matric results'] }], ['web_search', { queries: ['matric dates'] }]] }, { say: 'Done.' })
+    const run = office.run(office.job())
+    assert.equal(run.where(), '')
+    await run.work()
+    assert.match(run.where(), /^web_search \d+\.\d s in 2$/)
+  }))
+
   test('tool calls that come out as words are not the answer: the model is asked again', () => done(async () => {
     const turns = [{ say: '<tool calls> <web_search> <query>matric results 2026</query> </web_search> </tool_call>' }, { say: 'The results come out on 13 January.' }]
     office.world.think = messages => turns[messages.filter(message => message.role === 'user' && /came out as text/.test(message.content ?? '')).length]!
