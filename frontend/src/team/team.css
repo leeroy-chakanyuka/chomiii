@@ -269,14 +269,14 @@ details[open] { display: grid; gap: 12px; }
 .tabs a:hover { background: var(--mist); }
 .tabs a[aria-current] { background: var(--tint); color: var(--link); font-weight: 660; }
 .rows { list-style: none; margin: 0; padding: 0; }
-.rows li { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
+.rows li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
 .rows li:first-child { border-top: 0; }
-.rows li > div { flex: 1; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
-.rows small { color: var(--soft); font-size: 13px; }
+.rows li > div { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere; }
+.rows small { color: var(--soft); font: var(--t-13) var(--sans); }
 .rows .one-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.memories li { display: grid; gap: 4px; }
-.memories li > .row { display: flex; }
-.memories li p { overflow-wrap: anywhere; }
+.memories li { display: grid; gap: 4px; padding: 16px 0; }
+.memories li > .row { gap: 24px; margin-top: 4px; }
+.memories li p { font: var(--t-17) var(--sans); overflow-wrap: anywhere; }
 .memories li[data-status='superseded'] p { color: var(--soft); }
 .memories li[data-status='suggested'] { background: var(--warm); border-radius: 12px; padding: 14px; border-top: 0; }
 
