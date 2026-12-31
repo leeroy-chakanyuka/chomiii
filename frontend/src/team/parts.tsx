@@ -59,6 +59,7 @@ const SHAPES = {
   plus: <path d="M12 5v14M5 12h14" />,
   dots: <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="3" />,
   back: <path d="m15 5-7 7 7 7" />,
+  down: <path d="m6 9 6 6 6-6" />,
   mic: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" /></>,
 }
 export function Icon({ name, size = 20 }: { name: keyof typeof SHAPES; size?: number }) {

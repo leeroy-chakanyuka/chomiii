@@ -1,8 +1,11 @@
 import { useState } from 'react'
-import { team, type Ask, type Bot, type JobRun } from './api'
-import { Asks } from './Asks'
+import { team, type Ask, type Bot, type JobRun, type Step } from './api'
+import { Slip, SlipRow, SlipsHead, type Decide } from './Asks'
+import { Icon, Tick, type TickKind } from './parts'
 import { Shots } from './Shots'
+import { said } from './slip'
 import { useAction } from './useAction'
+import { clock } from './when'
 
 const BUSY = ['queued', 'running', 'waiting']
 const NOW: Record<string, string> = { Sent: 'Sending', Asked: 'Asking', Remembered: 'Remembering', Updated: 'Updating', Added: 'Adding', Checked: 'Checking', Ticked: 'Ticking', Set: 'Setting', Read: 'Reading',
@@ -10,43 +13,106 @@ const NOW: Record<string, string> = { Sent: 'Sending', Asked: 'Asking', Remember
   Cancelled: 'Cancelling', Searched: 'Searching', Emailed: 'Emailing', Messaged: 'Messaging', Ran: 'Running', Used: 'Using', Showed: 'Showing' }
 /** A step says what was done. Until it is done, say it as something still going on. */
 const ongoing = (label: string) => label.replace(/^\w+/, word => NOW[word] ?? word)
+/** The same, as the line that is being worked on. A label that was cut short already ends in dots. */
+const atWork = (label: string) => `${ongoing(label).replace(/[.…\s]+$/, '')}…`
+/** How many lines of a job at work are shown before the older ones fold away. */
+const RECENT = 8
+const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`
 
-function stand(job: JobRun, online: boolean): string {
-  const done = job.steps.filter(step => step.state === 'done').length
-  const count = `${done} ${done === 1 ? 'step' : 'steps'} done`
-  switch (job.status) {
-    case 'queued': return online ? 'Up next' : 'Waiting for your computer'
-    case 'waiting': return 'Waiting for you'
-    case 'running': return 'Working on it'
-    case 'cancelled': return `Stopped, ${count}`
-    case 'failed': return `Did not finish, ${count}`
-    default: return count
-  }
+/** One line of the record: a step, a question, or a step that was asked about first. */
+interface Line { key: string; step?: Step; ask?: Ask }
+
+/** The steps that were done, then what was asked along the way. */
+function record(job: JobRun, asks: Ask[]): Line[] {
+  return [
+    // A step that waits for a yes has not happened. Its question stands for it.
+    ...job.steps.flatMap((step): Line[] => step.state === 'waiting' ? [] : [{ key: `s${step.seq}`, step }]),
+    ...asks.map(ask => ({ key: `a${ask.id}`, ask })),
+  ]
 }
 
-/** What was done, step by step. Open while it works, folded away once done. */
+function sum(job: JobRun, asks: Ask[]): string {
+  const done = job.steps.filter(step => step.state === 'done').length
+  const yes = asks.filter(ask => ask.status === 'once' || ask.status === 'always').length
+  const no = asks.filter(ask => ask.status === 'denied').length
+  return [plural(done, 'step'), yes && `${yes} with your yes`, no && `${no} you said no to`].filter(Boolean).join(', ')
+}
+
+/**
+ * What was done for one request, line by line. While it works the newest lines show and the last one moves.
+ * Once done it folds to one line.
+ */
 export function Job({ job, bot, helper, online, asks, onWatch }: { job: JobRun; bot?: Bot; helper: boolean; online: boolean; asks: Ask[]; onWatch: () => void }) {
   const active = BUSY.includes(job.status)
+  const done = job.status === 'done'
   const [open, setOpen] = useState(false)
-  const { busy, run, notice } = useAction()
-  const batches = [...new Set(asks.map(ask => ask.batchId))].map(id => asks.filter(ask => ask.batchId === id))
-  // Pending actions are questions, not work already under way.
-  const progress = job.steps.filter(step => step.state !== 'waiting')
-  const shown = open ? progress : active ? progress.slice(-4) : []
+  const stopping = useAction()
+  const asking = useAction()
+  const name = bot?.name ?? 'chomiii'
+  const decide: Decide = (ids, decision, text) => void asking.run(() => team.decide(ids, decision, text))
+
+  const lines = record(job, asks)
+
+  // What is being done right now is one line at the end, not a line among the others.
+  const going = job.steps.filter(step => step.state === 'running')
+  const settled = lines.filter(line => line.ask?.status === 'pending' || line.step?.state !== 'running')
+  const waiting = settled.filter(line => line.ask?.status === 'pending')
+  const hidden = done ? settled.length : Math.max(0, settled.filter(line => line.ask?.status !== 'pending').length - RECENT)
+  let skip = open ? 0 : hidden
+  const shown = settled.filter(line => line.ask?.status === 'pending' || skip-- <= 0)
+  const permits = (batch: string) => waiting.flatMap(line => line.ask!.batchId === batch && line.ask!.kind === 'approval' ? [line.ask!] : [])
+  const heads = new Set(waiting.flatMap(line => permits(line.ask!.batchId).length > 1 ? [waiting.find(other => other.ask!.batchId === line.ask!.batchId)!.key] : []))
+
+  // A time is said once. The slips that were asked in the same minute stand under it.
+  const timed = (ask: Ask) => { const before = waiting[waiting.findIndex(line => line.ask === ask) - 1]?.ask; return !before || clock(before.createdAt) !== clock(ask.createdAt) }
+
+  // A job can still say it waits for a moment after the last yes. Then it is not waiting for anyone.
+  const forYou = job.status === 'waiting' && waiting.length > 0
+  const now = going.length ? atWork(going[going.length - 1].label) : job.status === 'queued' ? (online ? 'Up next' : 'Waiting for your computer') : forYou ? 'Waiting for you' : job.status === 'waiting' ? 'Carrying on…' : 'Thinking…'
+  const moving = going.length > 0 || (job.status !== 'queued' && !forYou)
+  const stop = active && <button type="button" className="outline-button stop" disabled={stopping.busy} onClick={() => void stopping.run(() => team.stop(job.id))}>Stop</button>
+  const head = done ? sum(job, asks) : open ? 'Fewer steps' : `${plural(hidden, 'earlier step')}`
+
   if (!active && !job.steps.length && !asks.length) return null
-  const folds = open || progress.length > shown.length || batches.some(batch => batch.every(ask => ask.status !== 'pending'))
-  const title = (helper ? `${bot?.name ?? 'A teammate'}: ` : '') + stand(job, online)
-  return <section className={active ? 'job active' : 'job'} aria-label={`${bot?.name ?? 'chomiii'}’s work`}>
-    <div className="job-head">
-      {folds ? <button type="button" className="text-button" aria-expanded={open} onClick={() => setOpen(!open)}>{title}<span aria-hidden="true">{open ? ' ▴' : ' ▾'}</span></button>
-        : <span className="job-title">{title}</span>}
-      {active && <button type="button" className="text-button danger" disabled={busy} onClick={() => void run(() => team.stop(job.id))}>Stop</button>}
-    </div>
-    {shown.length > 0 && <ol className="steps">{shown.map(step => <li key={step.seq} data-state={step.state}>{step.state === 'done' ? step.label : ongoing(step.label)}
-      {step.state === 'failed' && <small> did not work</small>}{step.state === 'refused' && <small> not done</small>}</li>)}</ol>}
+  return <div className="job" role="group" aria-label={`${name}’s work`} data-active={active || undefined}>
+    {helper && <p className="row job-who"><span className="in-margin" /><span className="in-body">{bot?.name ?? 'A teammate'} helped</span></p>}
+    {(done ? settled.length > 0 : hidden > 0) && <div className="row trail-fold">
+      <span className="in-margin">{done && <Tick kind="done" />}</span>
+      <div className="in-body"><button type="button" className="fold" aria-expanded={open} onClick={() => setOpen(!open)}>{head}<Icon name="down" size={16} /></button></div>
+    </div>}
+    {shown.length > 0 && <ol className="trail">{shown.flatMap(line => [
+      heads.has(line.key) && <li key="all" className="slips-top"><SlipsHead name={name} count={permits(line.ask!.batchId).length} busy={asking.busy} onAll={() => decide(permits(line.ask!.batchId).map(ask => ask.id), 'once')} /></li>,
+      <li key={line.key}>
+        {line.ask?.status === 'pending' ? <SlipRow ask={line.ask} busy={asking.busy} decide={decide} onScreen={onWatch} timed={timed(line.ask)} />
+          : <TrailLine line={line} whole={open} busy={asking.busy} decide={decide} onScreen={onWatch} />}
+      </li>,
+    ])}</ol>}
+    {asking.notice}
+    {active && <div className="row now" data-moving={moving || undefined}>
+      <span className="in-margin"><Tick kind={moving ? 'now' : forYou ? 'ask' : 'next'} /></span>
+      <div className="in-body"><span>{now}</span>{stop}</div>
+    </div>}
+    {job.status === 'failed' && <p className="row ended" data-status="failed"><span className="in-margin"><Tick kind="failed" /></span><span className="in-body">Did not finish</span></p>}
+    {job.status === 'cancelled' && <p className="row ended"><span className="in-margin"><Tick kind="stopped" /></span><span className="in-body">You stopped this</span></p>}
+    {stopping.notice}
     <Shots job={job} online={online} />
-    {batches.filter(batch => open || batch.some(ask => ask.status === 'pending')).map(batch =>
-      <Asks key={batch[0].batchId} asks={batch} bot={bot} onScreen={onWatch} />)}
-    {notice}
-  </section>
+  </div>
+}
+
+/** One line: a mark in the margin, what was done, and what the owner said if it was asked about. */
+function TrailLine({ line, whole, busy, decide, onScreen }: { line: Line; /** Show the slip that was answered, too. */ whole: boolean; busy: boolean; decide: Decide; onScreen: () => void }) {
+  const { step, ask } = line
+  const state = step?.state ?? (ask!.status === 'denied' || ask!.status === 'closed' ? 'refused' : 'done')
+  const kind: TickKind = state === 'done' ? 'done' : state === 'failed' ? 'failed' : state === 'refused' ? 'no' : 'next'
+  const words = !step ? ask!.title : state === 'done' || state === 'refused' ? step.label : ongoing(step.label)
+  return <div className="row line" data-state={state}>
+    <span className="in-margin"><Tick kind={kind} /></span>
+    <div className="in-body">
+      <p><span className="line-words">{words}</span>
+        {state === 'failed' && <span className="line-note"> did not work</span>}
+        {state === 'refused' && <span className="line-note"> Not done</span>}
+        {ask && <span className="line-said">{said(ask)}</span>}</p>
+      {whole && ask && <Slip ask={ask} busy={busy} decide={decide} onScreen={onScreen} kept />}
+    </div>
+  </div>
 }

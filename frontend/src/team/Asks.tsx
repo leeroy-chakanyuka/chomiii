@@ -7,6 +7,17 @@ import { clock } from './when'
 
 export type Decide = (ids: string[], decision: string, answer?: string) => void
 
+/** The line above a round of questions: all of them can be settled in one go. Buying is never part of it. */
+export function SlipsHead({ name, count, busy, onAll }: { name: string; count: number; busy: boolean; onAll: () => void }) {
+  return <div className="row slips-head">
+    <span className="in-margin"><Tick kind="ask" /></span>
+    <div className="in-body">
+      <strong>{name} needs your yes for {count} things</strong>
+      <button type="button" className="primary-button" disabled={busy} onClick={onAll}>Yes to all {count}</button>
+    </div>
+  </div>
+}
+
 const mark = (ask: Ask): TickKind => ask.status === 'denied' || ask.status === 'closed' ? 'no' : 'done'
 
 /** What was said to a question, in the same place the buttons were. */
@@ -24,7 +35,9 @@ function Rows({ rows }: { rows: Row[] }) {
  * One thing that needs an answer, laid out like the thing itself, with the answer right under it.
  * Once answered it stays as it was, with what was said in the place of the buttons.
  */
-export function Slip({ ask, busy, decide, onScreen }: { ask: Ask; busy: boolean; decide: Decide; onScreen: () => void }) {
+export function Slip({ ask, busy, decide, onScreen, kept = false }: {
+  ask: Ask; busy: boolean; decide: Decide; onScreen: () => void; /** It stands under a line that already says what was answered. */ kept?: boolean
+}) {
   const [answer, setAnswer] = useState('')
   const [all, setAll] = useState(false)
   const shape = shapeOf(ask)
@@ -40,7 +53,7 @@ export function Slip({ ask, busy, decide, onScreen }: { ask: Ask; busy: boolean;
     {words && <p className={long && !all ? 'slip-words short' : 'slip-words'}>{words}</p>}
     {long && <button type="button" className="text-button" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show less' : 'Show all'}</button>}
     {(shape.kind === 'plain' || shape.kind === 'order') && shape.notes.map(note => <p key={note} className="slip-note">{note}</p>)}
-    {!pending ? <Said ask={ask} />
+    {!pending ? !kept && <Said ask={ask} />
       : ask.kind === 'question' ? <form className="slip-answer" onSubmit={event => { event.preventDefault(); if (answer.trim()) say('answered', answer.trim()) }}>
         {ask.choices.length > 0 && <div className="choices" data-columns={inColumns ? inColumns[0].length : undefined}>
           {ask.choices.map((choice, index) => <button type="button" key={choice} aria-label={choice} disabled={busy} onClick={() => say('answered', choice)}>
@@ -74,17 +87,14 @@ export function SlipRow({ ask, busy, decide, onScreen, timed = true }: {
   </div>
 }
 
-/** Everything that was asked in one go, so it can be settled in one go. */
+/** Questions that belong to no job on this page. Everything that was asked in one go can be settled in one go. */
 export function Asks({ asks, bot, onScreen }: { asks: Ask[]; bot?: Bot; onScreen: () => void }) {
   const { busy, notice, run } = useAction()
   const permits = asks.filter(ask => ask.status === 'pending' && ask.kind === 'approval')
   const decide: Decide = (ids, decision, answer) => void run(() => team.decide(ids, decision, answer))
   if (!asks.length) return null
   return <section className="slips" aria-label={`${bot?.name ?? 'chomiii'} is asking`}>
-    {permits.length > 1 && <div className="asks-all">
-      <strong>{bot?.name ?? 'chomiii'} needs your yes for {permits.length} things</strong>
-      <button type="button" className="primary-button" disabled={busy} onClick={() => decide(permits.map(ask => ask.id), 'once')}>Yes to all {permits.length}</button>
-    </div>}
+    {permits.length > 1 && <SlipsHead name={bot?.name ?? 'chomiii'} count={permits.length} busy={busy} onAll={() => decide(permits.map(ask => ask.id), 'once')} />}
     {asks.map((ask, index) => <SlipRow key={ask.id} ask={ask} busy={busy} decide={decide} onScreen={onScreen} timed={!index || clock(asks[index - 1].createdAt) !== clock(ask.createdAt)} />)}
     {notice}
   </section>
