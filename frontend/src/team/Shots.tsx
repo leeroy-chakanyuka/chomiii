@@ -21,24 +21,32 @@ export function Viewer({ pictures, at, onAt, onClose }: { pictures: Picture[]; a
   }, [])
   const index = Math.max(0, pictures.findIndex(picture => picture.seq === at))
   const picture = pictures[index]
-  const go = (by: number) => { const next = pictures[index + by]; if (next) onAt(next.seq) }
+  const go = (to: number) => { const next = pictures[Math.min(pictures.length - 1, Math.max(0, to))]; if (next) onAt(next.seq) }
   return <dialog ref={dialog} className="viewer" aria-label="Pictures of the steps" onClose={onClose}
-    onKeyDown={event => { if (event.key === 'ArrowLeft') go(-1); else if (event.key === 'ArrowRight') go(1) }}>
+    onKeyDown={event => {
+      if (event.key === 'ArrowLeft') go(index - 1)
+      else if (event.key === 'ArrowRight') go(index + 1)
+      else if (event.key === 'Home') go(0)
+      else if (event.key === 'End') go(pictures.length - 1)
+    }}>
     <header>
       <p>{picture.caption}</p>
       <span>{index + 1} of {pictures.length}</span>
       <button type="button" className="icon-button" aria-label="Close the pictures" onClick={onClose}><Icon name="close" /></button>
     </header>
-    <div className="viewer-stage">
-      {picture.src ? <img src={picture.src} alt={`The page: ${picture.caption}`} draggable={false} /> : <p role="status">Fetching this picture from your computer…</p>}
+    <div className="viewer-body">
+      <button type="button" className="viewer-turn" aria-label="Back" disabled={index === 0} onClick={() => go(index - 1)}><Icon name="back" size={24} /></button>
+      <div className="viewer-stage">
+        {picture.src ? <img src={picture.src} alt={`The page: ${picture.caption}`} draggable={false} /> : <p role="status">Fetching this picture from your computer…</p>}
+      </div>
+      <button type="button" className="viewer-turn" aria-label="Next" disabled={index === pictures.length - 1} onClick={() => go(index + 1)}><Icon name="next" size={24} /></button>
     </div>
     <nav aria-label="All pictures">
-      <button type="button" className="outline-button" disabled={index === 0} onClick={() => go(-1)}>Back</button>
       <ul className="viewer-strip">
         {pictures.map(each => <li key={each.seq}><button type="button" className="shot" aria-current={each.seq === picture.seq} aria-label={`Picture: ${each.caption}`}
           onClick={() => onAt(each.seq)}>{each.src && <img src={each.src} alt="" draggable={false} />}</button></li>)}
       </ul>
-      <button type="button" className="outline-button" disabled={index === pictures.length - 1} onClick={() => go(1)}>Next</button>
+      <p className="viewer-keys" aria-hidden="true">Arrow keys to move, Esc to close</p>
     </nav>
   </dialog>
 }
