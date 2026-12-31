@@ -1,6 +1,5 @@
 /* The list of chats on the left, the chat in the middle, one panel on the right. */
 .team { height: 100dvh; display: flex; background: var(--paper); overflow: hidden; }
-.team h2, .team h3 { letter-spacing: -.02em; margin: 0; }
 .team button:active:not(:disabled) { transform: translateY(1px); }
 
 /* A face is the three strokes of the name. */
@@ -70,7 +69,6 @@
 .older { align-self: center; }
 .chat-list .older { display: block; margin: 10px auto 0; padding: 10px; }
 .bubble { align-self: flex-start; max-width: min(88%, 640px); background: var(--mist); padding: 12px 16px; border-radius: 18px 18px 18px 5px; font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; }
-.bubble p { margin: 0; }
 .bubble .markdown p:not(:last-child) { margin-bottom: 12px; }
 .bubble > p { white-space: pre-wrap; }
 .bubble time { display: block; margin-top: 4px; color: var(--faint); font-size: 11px; font-variant-numeric: tabular-nums; }
@@ -185,7 +183,6 @@
 .icon-button { width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 10px; background: none; color: var(--soft); flex: none; }
 .icon-button:hover { background: var(--mist); }
 .stack { display: flex; flex-direction: column; gap: 16px; align-items: stretch; line-height: 1.5; font-size: 14px; }
-.stack p { margin: 0; }
 .stack > .outline-button, .stack > .primary-button, .stack > .text-button, details > .outline-button { align-self: flex-start; }
 .part { padding-top: 20px; margin-top: 4px; border-top: 1px solid var(--line); }
 .row { display: flex; gap: 10px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
@@ -201,7 +198,6 @@
 .check > span { display: grid; gap: 2px; font-weight: 600; }
 .stack .good { color: var(--good); font-weight: 600; overflow-wrap: anywhere; }
 .confirm { border: 1px solid var(--danger); border-radius: 12px; padding: 14px; display: grid; gap: 12px; font-size: 14px; line-height: 1.5; }
-.confirm p { margin: 0; }
 .next { background: var(--tint); border-radius: 14px; padding: 16px; display: grid; gap: 12px; font-size: 15px; }
 details > summary { cursor: pointer; color: var(--link); font-size: 13px; padding: 4px 0; border-radius: 6px; }
 details[open] { display: grid; gap: 10px; }
