@@ -4,6 +4,7 @@ import { dayGroups } from './chats'
 import { Icon } from './parts'
 import { useAction } from './useAction'
 import { Wordmark } from './Logo'
+import { indexTime } from './when'
 
 /** Every chat, newest first. `current` is the one on the screen, or null. */
 export function ChatList({ state, threads, more, current, fresh, isUnseen, onOlder, onRename, onRemove }: {
@@ -95,6 +96,7 @@ function Row({ thread, here, unseen, needsYou, working, onRename, onRemove }: {
         {state && <span className="visually-hidden">, {state}</span>}
         {needsYou ? <i className="chat-dot" aria-hidden="true" /> : working && <i className="spinner" aria-hidden="true" />}
       </a>
+      {thread.last && <time className="chat-time" dateTime={thread.last.at}>{indexTime(thread.last.at)}</time>}
       <button ref={button} type="button" className="chat-more" aria-label={`Rename or delete “${thread.title}”`} aria-expanded={doing !== 'nothing'}
         onClick={() => setDoing(doing === 'nothing' ? 'menu' : 'nothing')}><Icon name="dots" /></button>
     </>}

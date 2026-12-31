@@ -39,6 +39,7 @@
 .spinner { flex: none; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--edge); border-top-color: var(--brand); }
 @media (prefers-reduced-motion: no-preference) { .spinner { animation: turn .9s linear infinite; } }
 @keyframes turn { to { transform: rotate(1turn); } }
+.chat-time { grid-column: 2; grid-row: 1; justify-self: end; font: var(--t-13) var(--mono); color: var(--soft); font-variant-numeric: tabular-nums; }
 .chat-more { grid-column: 2; grid-row: 1; justify-self: end; position: relative; z-index: 1; width: 32px; height: 32px; margin-right: -8px; display: grid; place-items: center; border: 0; border-radius: var(--r-2); background: none; color: var(--soft); }
 .chat-more::after { content: ''; position: absolute; inset: -6px; }
 .chat-more:hover { color: var(--ink); background: var(--line); }
@@ -267,7 +268,12 @@ details[open] > * { margin-top: 10px; }
 
 @media (hover: hover) {
   .chat-more { opacity: 0; }
-  .chat-list li:hover .chat-more, .chat-list li[data-here] .chat-more, .chat-list li[data-open] .chat-more, .chat-more:focus-visible { opacity: 1; }
+  .chat-list li:hover .chat-more, .chat-list li[data-open] .chat-more, .chat-more:focus-visible { opacity: 1; }
+  .chat-list li:hover .chat-time, .chat-list li[data-open] .chat-time, .chat-list li:focus-within .chat-time:has(+ .chat-more:focus-visible) { visibility: hidden; }
+}
+@media (hover: none) {
+  .chat-list li { grid-template-columns: minmax(0, 1fr) auto 44px; column-gap: 8px; padding-right: 8px; }
+  .chat-more { grid-column: 3; width: 44px; height: 44px; margin: 0; }
 }
 @media (max-width: 1180px) {
   .panel, .panel.wide { position: fixed; inset: 0 0 0 auto; z-index: 20; width: min(100%, 560px); box-shadow: -20px 0 50px -30px var(--shade); }
@@ -279,7 +285,6 @@ details[open] > * { margin-top: 10px; }
 @media (max-width: 760px) {
   .chat-list { width: 100%; border: 0; }
   .chat-list li > a { padding: 12px 0; font: var(--t-17) var(--sans); }
-  .chat-more { width: 44px; height: 44px; }
   .chat-list footer { padding-bottom: env(safe-area-inset-bottom); }
   .team-main { display: none; }
   .team[data-view='chat'] .chat-list { display: none; }
