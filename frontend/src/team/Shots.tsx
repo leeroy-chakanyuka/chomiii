@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Icon } from './parts'
 import type { Picture } from './useShots'
 
@@ -15,6 +15,9 @@ export function Figure({ picture, number, onOpen }: { picture: Picture; /** Its 
 /** Every picture of a job, one at a time, as large as the window allows. */
 export function Viewer({ pictures, at, onAt, onClose }: { pictures: Picture[]; at: number; onAt: (seq: number) => void; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const stage = useRef<HTMLDivElement>(null)
+  /** Full size: every dot of the page, to scroll around in. Otherwise the whole page fits the window. */
+  const [full, setFull] = useState(false)
   useEffect(() => {
     const box = dialog.current
     if (box && !box.open && typeof box.showModal === 'function') box.showModal()
@@ -22,6 +25,8 @@ export function Viewer({ pictures, at, onAt, onClose }: { pictures: Picture[]; a
   const index = Math.max(0, pictures.findIndex(picture => picture.seq === at))
   const picture = pictures[index]
   const go = (to: number) => { const next = pictures[Math.min(pictures.length - 1, Math.max(0, to))]; if (next) onAt(next.seq) }
+  // A page keeps what matters in the middle, so full size starts there.
+  useLayoutEffect(() => { const box = stage.current; if (box) { box.scrollLeft = full ? (box.scrollWidth - box.clientWidth) / 2 : 0; box.scrollTop = 0 } }, [full, at])
   return <dialog ref={dialog} className="viewer" aria-label="Pictures of the steps" onClose={onClose}
     onKeyDown={event => {
       if (event.key === 'ArrowLeft') go(index - 1)
@@ -32,12 +37,13 @@ export function Viewer({ pictures, at, onAt, onClose }: { pictures: Picture[]; a
     <header>
       <p>{picture.caption}</p>
       <span>{index + 1} of {pictures.length}</span>
+      <button type="button" className="outline-button" aria-pressed={full} onClick={() => setFull(!full)}>{full ? 'Fit to window' : 'Full size'}</button>
       <button type="button" className="icon-button" aria-label="Close the pictures" onClick={onClose}><Icon name="close" /></button>
     </header>
     <div className="viewer-body">
       <button type="button" className="viewer-turn" aria-label="Back" disabled={index === 0} onClick={() => go(index - 1)}><Icon name="back" size={24} /></button>
-      <div className="viewer-stage">
-        {picture.src ? <img src={picture.src} alt={`The page: ${picture.caption}`} draggable={false} /> : <p role="status">Fetching this picture from your computer…</p>}
+      <div className="viewer-stage" ref={stage} data-full={full || undefined}>
+        {picture.src ? <img key={picture.seq} src={picture.src} alt={`The page: ${picture.caption}`} draggable={false} onClick={() => setFull(!full)} /> : <p role="status">Fetching this picture from your computer…</p>}
       </div>
       <button type="button" className="viewer-turn" aria-label="Next" disabled={index === pictures.length - 1} onClick={() => go(index + 1)}><Icon name="next" size={24} /></button>
     </div>
