@@ -33,7 +33,7 @@ export function NewChat({ state, steps, outbox, voice, onSkip, onStarted }: {
   const go = async (sending: Promise<string | null>, aloud = false) => { const id = await sending; if (id && shown.current) onStarted(id, aloud) }
 
   return <section className="thread" aria-label="New chat">
-    <header className="thread-head only-phone"><a className="back" href="#/chats" aria-label="All chats"><Icon name="back" size={24} /></a><strong>New chat</strong></header>
+    <header className="thread-head only-phone"><a className="back" href="#/chats" aria-label="All chats"><Icon name="back" size={24} /></a><div className="thread-title"><strong>New chat</strong></div></header>
     <div className="thread-scroll"><div className="record blank">
       {!mine.length && <div className="row hello">
         <span className="in-margin" />
