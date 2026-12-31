@@ -16,6 +16,7 @@ export function Figure({ picture, number, onOpen }: { picture: Picture; /** Its 
 export function Viewer({ pictures, at, onAt, onClose }: { pictures: Picture[]; at: number; onAt: (seq: number) => void; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const stage = useRef<HTMLDivElement>(null)
+  const strip = useRef<HTMLUListElement>(null)
   /** Full size: every dot of the page, to scroll around in. Otherwise the whole page fits the window. */
   const [full, setFull] = useState(false)
   useEffect(() => {
@@ -27,6 +28,7 @@ export function Viewer({ pictures, at, onAt, onClose }: { pictures: Picture[]; a
   const go = (to: number) => { const next = pictures[Math.min(pictures.length - 1, Math.max(0, to))]; if (next) onAt(next.seq) }
   // A page keeps what matters in the middle, so full size starts there.
   useLayoutEffect(() => { const box = stage.current; if (box) { box.scrollLeft = full ? (box.scrollWidth - box.clientWidth) / 2 : 0; box.scrollTop = 0 } }, [full, at])
+  useEffect(() => { strip.current?.querySelector('[aria-current="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }) }, [at])
   return <dialog ref={dialog} className="viewer" aria-label="Pictures of the steps" onClose={onClose}
     onKeyDown={event => {
       if (event.key === 'ArrowLeft') go(index - 1)
@@ -48,9 +50,10 @@ export function Viewer({ pictures, at, onAt, onClose }: { pictures: Picture[]; a
       <button type="button" className="viewer-turn" aria-label="Next" disabled={index === pictures.length - 1} onClick={() => go(index + 1)}><Icon name="next" size={24} /></button>
     </div>
     <nav aria-label="All pictures">
-      <ul className="viewer-strip">
-        {pictures.map(each => <li key={each.seq}><button type="button" className="shot" aria-current={each.seq === picture.seq} aria-label={`Picture: ${each.caption}`}
-          onClick={() => onAt(each.seq)}>{each.src && <img src={each.src} alt="" draggable={false} />}</button></li>)}
+      <ul className="viewer-strip" ref={strip}>
+        {pictures.map((each, place) => <li key={each.seq}><button type="button" className="shot" aria-current={each.seq === picture.seq} aria-label={`Picture: ${each.caption}`} title={each.caption}
+          onClick={() => onAt(each.seq)}><span className="shot-page">{each.src && <img src={each.src} alt="" draggable={false} />}</span>
+          <span className="shot-name"><span>{place + 1}</span>{each.picked && <span>Picked</span>}</span></button></li>)}
       </ul>
       <p className="viewer-keys" aria-hidden="true">Arrow keys to move, Esc to close</p>
     </nav>

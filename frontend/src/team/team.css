@@ -219,12 +219,6 @@ button.figure-frame:hover { border-color: var(--edge); }
 .viewer > header { flex: none; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px 8px 20px; border-bottom: 1px solid var(--line); }
 .viewer > header p { flex: 1; min-width: 0; margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .viewer > header span { color: var(--soft); font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.viewer-strip { flex: 1; min-width: 0; list-style: none; margin: 0; padding: 3px; display: flex; gap: 8px; overflow-x: auto; }
-.viewer-strip li { flex: none; }
-.shot { display: block; width: 112px; aspect-ratio: 16 / 10; padding: 0; border: 1px solid var(--edge); border-radius: 8px; overflow: hidden; background: var(--mist); cursor: pointer; }
-.shot[aria-current='true'] { border-color: var(--link); box-shadow: 0 0 0 1px var(--link); }
-.shot:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
-.shot img { width: 100%; height: 100%; display: block; object-fit: cover; object-position: top; }
 
 /* composer */
 .thread-foot { flex: none; padding: 10px 24px 18px; max-width: 808px; width: 100%; margin: 0 auto; }
@@ -333,6 +327,15 @@ details[open] > * { margin-top: 10px; }
 .viewer-stage[data-full] img { max-width: none; max-height: none; margin: 0 auto; cursor: zoom-out; }
 .viewer-stage p { color: var(--soft); }
 .viewer > nav { flex: none; display: flex; align-items: center; gap: 24px; padding: 8px 24px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+.viewer-strip { flex: 1; min-width: 0; list-style: none; margin: 0; padding: 4px; display: flex; gap: 12px; overflow-x: auto; }
+.viewer-strip li { flex: none; }
+.shot { display: grid; gap: 4px; width: 96px; padding: 0; border: 0; background: none; border-radius: var(--r-2); }
+.shot-page { display: block; aspect-ratio: 16 / 10; border: 1px solid var(--edge); border-radius: var(--r-2); overflow: hidden; background: var(--mist); }
+.shot[aria-current='true'] .shot-page { border-color: var(--green); outline: 2px solid var(--green); }
+.shot-page img { width: 100%; height: 100%; display: block; object-fit: cover; object-position: top; }
+.shot-name { display: flex; justify-content: space-between; gap: 8px; font: var(--t-13) var(--mono); color: var(--soft); font-variant-numeric: tabular-nums; }
+.shot[aria-current='true'] .shot-name { color: var(--ink); }
+.shot-name span + span { font-family: var(--sans); color: var(--link); }
 .viewer-keys { flex: none; font: var(--t-13) var(--sans); color: var(--soft); white-space: nowrap; }
 
 /* sign in */
