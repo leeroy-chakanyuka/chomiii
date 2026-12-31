@@ -24,3 +24,27 @@ export function Wordmark({ height = 40 }: { height?: number }) {
     </g>)}
   </svg>
 }
+
+const CREAM = '#f0f8f2'
+const DEEP = '#105244'
+const CROWD = [
+  { x: 256, y: 132, turn: 0, about: '256 212', eyes: [231, 281], mouth: 237 },
+  { x: 104, y: 254, turn: -5, about: '104 334', eyes: [91, 141], mouth: 97 },
+  { x: 408, y: 230, turn: 5, about: '408 310', eyes: [371, 421], mouth: 377 },
+]
+
+/** The app's badge: the same three people on a green tile. For the places too small for the name. */
+export function Mark({ size = 32 }: { size?: number }) {
+  return <svg className="mark-art" width={size} height={size} viewBox="0 0 512 512" aria-hidden="true">
+    <clipPath id="mark-tile"><rect width="512" height="512" rx="116" /></clipPath>
+    <rect width="512" height="512" rx="116" fill="#137767" />
+    <g clipPath="url(#mark-tile)">
+      {CROWD.map(({ x, y, turn, about, eyes, mouth }) => <g key={x} transform={`rotate(${turn} ${about})`}>
+        <rect x={x - 69} y={y + 94} width="138" height="460" rx="69" fill={CREAM} />
+        <circle cx={x} cy={y} r="80" fill={CREAM} />
+        {eyes.map(eye => <ellipse key={eye} cx={eye} cy={y - 4} rx="11.5" ry="16" fill={DEEP} />)}
+        <path d={`M${mouth} ${y + 26}q19 20 38 0`} fill="none" stroke={DEEP} strokeWidth="10" strokeLinecap="round" />
+      </g>)}
+    </g>
+  </svg>
+}
