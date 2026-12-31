@@ -63,8 +63,9 @@
 .chat-list footer a:hover { text-decoration: underline; }
 .computer-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .computer-line span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.computer-line i, .link-head p i { width: 9px; height: 9px; border-radius: 50%; background: var(--warn); flex: none; }
-.computer-line[data-online='true'] i, .link-card[data-good] .link-head p i { background: var(--good-dot); }
+/* On: a full dot. Off: an empty ring. The words say the same. */
+.computer-line i, .link-head p i { flex: none; width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--warn); }
+.computer-line[data-online='true'] i, .link-card[data-good] .link-head p i { border-color: var(--good-dot); background: var(--good-dot); }
 
 /* one chat */
 .team-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
