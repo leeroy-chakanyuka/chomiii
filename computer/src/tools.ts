@@ -81,6 +81,8 @@ export interface Tool {
   clear?(result: string): boolean
   /** Only looks at things. It is left behind when the job runs out of time or is stopped. */
   looks?: boolean
+  /** The page it is on is shown to the owner, full size: the picture this teammate picked. */
+  shows?: boolean
   /** Which things happen one after another. `own` waits for nothing, and nothing waits for it. */
   lane?: 'own' | 'todo' | 'whatsapp'
   /** What a yes to its question allows. The work goes on meanwhile, up to the button that pays. */
@@ -602,6 +604,9 @@ const everyone: Tool[] = [
   tool('browser_scroll', 'Scroll the page and read what comes next. A long page is read part by part.', { direction: { type: 'string', enum: ['down', 'up'] } }, ['direction'], {
     label: args => `Scrolled ${args.direction === 'up' ? 'up' : 'down'}`, repeatable: true, looks: true, outside: true,
     run: async (args, { browsers, tab }) => page(await browsers.scroll(tab, args.direction !== 'up')) }),
+  tool('show_page', 'Show the owner the page you are on, as a full-size picture in the chat. Use it for what they would want to see with their own eyes: the thing you found, the basket with its total, the page that says the order went through. Pick the one or two pages that matter, never every page.', {
+    caption: text('What the picture shows, in a few words, such as "the basket before paying"') }, ['caption'], {
+    label: args => `Showed you ${short(args.caption)}`, repeatable: true, shows: true, run: async args => { need(args, 'caption'); return 'The owner sees this page in the chat.' } }),
   tool('browser_back', 'Go back one page.', {}, [], {
     label: () => 'Went back a page', looks: true, outside: true, run: async (_args, { browsers, tab }) => page(await browsers.back(tab)) }),
   tool('browser_click', 'Click an element. For the button that places an order or pays, use pay instead.', { ref: ELEMENT, what: text('What this button does, in a few words') }, ['ref', 'what'], {

@@ -31,8 +31,12 @@ orders. What you agreed to with *Always* counts in all of them, and a chat can l
 
 ## Pictures in the chat
 
-After each step that changes its page (open, click, type, scroll, basket, till), chomiii keeps a picture of the page.
-The chat shows them in a row under the job, the six newest first. Click one to see it large, with Back and Next.
+chomiii picks the pages worth your own eyes (the thing it found, the basket with its total, the page that says the
+order went through) and shows each one in the chat, full size, with a few words on what it shows. It does that with
+the `show_page` tool, once or twice a job.
+
+It also keeps a picture after each step that changes its page (open, click, type, scroll, basket, till). "All N
+pictures" under the job opens every one, with Back and Next. When chomiii picked none, the chat shows the newest.
 
 - The pictures are files on your own computer, in `shots` in the folder under "Where things are". The server stores
   none: your page asks for each one and it is passed straight through, like the live screen.

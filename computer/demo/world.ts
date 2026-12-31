@@ -139,12 +139,21 @@ function found(mailbox: Letter[], query: string): Letter[] {
   return mailbox.filter(letter => sides.some(side => side.length > 0 && side.every(term => hit(letter, term))) || !query.trim())
 }
 
+// The made-up shop should look like a shop, because the owner is shown pictures of it.
+const LOOK = `<style>body{max-width:none;margin:0;padding:0;background:#f6f3ee}header{background:#c2410c;color:#fff;font-weight:700;font-size:22px;padding:18px max(24px,calc(50% - 360px))}header small{color:#ffd9c7;font-weight:400;font-size:14px;margin-left:12px}
+main{max-width:720px;margin:0 auto;padding:28px 24px 60px}h1{font-size:30px;margin:0 0 20px}section{background:#fff;border:1px solid #e7e0d6;border-radius:14px;padding:20px 22px;margin:0 0 14px;display:flex;gap:18px;align-items:center}section>div{flex:1}
+p{margin:4px 0}.quiet{color:#6b665f;font-size:15px}.sums{display:block}.total{font-weight:700;font-size:20px;border-top:1px solid #e7e0d6;margin-top:10px;padding-top:10px}button,.button{background:#c2410c;font-weight:600;white-space:nowrap}
+.done{display:block;text-align:center;padding:44px 22px}.done i{display:inline-grid;place-items:center;width:64px;height:64px;border-radius:50%;background:#1f7a4d;color:#fff;font:700 32px system-ui}.done h1{margin:16px 0 6px}</style>`
+const DISH = `<svg aria-hidden=true width=92 height=92 viewBox="0 0 92 92"><circle cx=46 cy=46 r=44 fill="#f1e7da"/><circle cx=46 cy=46 r=33 fill="#fff"/><circle cx=46 cy=46 r=26 fill="#d9732b"/><circle cx=37 cy=41 r=7 fill="#f0a35e"/><circle cx=54 cy=50 r=8 fill="#f0a35e"/><circle cx=50 cy=35 r=5 fill="#f0a35e"/><path d="M34 56q4-6 8 0M52 38q3-4 6 0" stroke="#2f7d4f" stroke-width=3 fill=none stroke-linecap=round/></svg>`
+
 function shop(world: World, url: URL, method: string, html: (body: string) => unknown, response: ServerResponse): void {
   if (url.pathname === '/order' && method === 'POST') { world.orders++; response.writeHead(303, { location: '/done' }).end(); return }
-  if (url.pathname === '/done') html('<h1>Order placed</h1><p>Arriving in 35 minutes. <small>Pretend shop: nothing was bought.</small></p>')
-  else if (url.pathname === '/checkout') html(`<h1>Checkout</h1><p>1 x Butter chicken with garlic naan</p><p>Subtotal R164.00</p><p>Delivery R25.00</p><p>Total R189.00</p>
-    <p>Payment method: card ending 0000</p><form method=post action=/order><button>Place order</button></form>`)
-  else html('<h1>Pretend Eats</h1><h2>Order again</h2><p>Butter chicken with garlic naan, R164.00</p><a class=button href="/checkout">Reorder the usual</a>')
+  const page = (body: string) => html(`${LOOK}<header>Pretend Eats <small>Made-up shop. Nothing is bought.</small></header><main>${body}</main>`)
+  if (url.pathname === '/done') page('<section class=done><i aria-hidden=true>✓</i><h1>Order placed</h1><p>Arriving in 35 minutes.</p><p class=quiet>Order 4471, to Home. Pretend shop: nothing was bought.</p></section>')
+  else if (url.pathname === '/checkout') page(`<h1>Checkout</h1><section>${DISH}<div><p>1 x Butter chicken with garlic naan</p><p class=quiet>Mild, with basmati rice</p></div></section>
+    <section class=sums><p>Subtotal R164.00</p><p>Delivery R25.00</p><p class=total>Total R189.00</p></section>
+    <section><div><p>Delivery to Home, 35 minutes</p><p>Payment method: card ending 0000</p></div><form method=post action=/order><button>Place order</button></form></section>`)
+  else page(`<h1>Order again</h1><section>${DISH}<div><p>Butter chicken with garlic naan, R164.00</p><p class=quiet>Your usual. Last ordered three weeks ago.</p></div><a class=button href="/checkout">Reorder the usual</a></section>`)
 }
 
 function chat(world: World, url: URL, raw: string, html: (body: string) => unknown, json: (body: unknown) => unknown): void {
@@ -163,7 +172,8 @@ export function sickDay(messages: Message[]): ReturnType<Think> {
   const system = `${messages[0]!.content}\n${messages[1]?.content ?? ''}`
   const calls = messages.flatMap(message => message.tool_calls ?? []).map(call => call.function.name)
   const results = messages.filter(message => message.role === 'tool').map(message => message.content ?? '')
-  const last = results.at(-1) ?? ''
+  // A picture shown to the owner says nothing about the page, so the page is in the result before it.
+  const last = (calls.at(-1) === 'show_page' ? results.at(-2) : results.at(-1)) ?? ''
   const ref = (label: string) => new RegExp(`(?:button|link) "${label}" \\[ref=(\\w+)\\]`).exec(last)?.[1] ?? 'e0'
   const today = /\((\d{4}-\d\d-\d\d)T/.exec(system)![1]!
   const later = (days: number) => new Date(Date.parse(`${today}T12:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
@@ -189,7 +199,10 @@ export function sickDay(messages: Message[]): ReturnType<Think> {
   // The order is made ready while the owner thinks. Only the last button waits for the yes.
   if (!calls.includes('browser_open') && (/Open a page first/.test(last) || (last === results[calls.indexOf('ask_to_buy')] && ref('Reorder the usual') === 'e0'))) return { do: [['browser_open', { url: `http://${shop}` }]] }
   if (ref('Reorder the usual') !== 'e0') return { do: [['browser_click', { ref: ref('Reorder the usual'), what: 'Reorder the usual' }]] }
-  if (!calls.includes('pay') && ref('Place order') !== 'e0') return { do: [['pay', { ref: ref('Place order'), what: 'butter chicken with garlic naan', total: 189, currency: 'ZAR' }]] }
+  const shown = calls.filter(name => name === 'show_page').length
+  if (!calls.includes('pay') && ref('Place order') !== 'e0') return { do: [shown ? ['pay', { ref: ref('Place order'), what: 'butter chicken with garlic naan', total: 189, currency: 'ZAR' }]
+    : ['show_page', { caption: 'the order before paying, R189.00 in all' }]] }
+  if (calls.includes('pay') && !/^(Not done|That did not work)/.test(results[calls.indexOf('pay')] ?? '') && shown < 2) return { do: [['show_page', { caption: 'the order went through' }]] }
   const ok = (name: string) => { const at = calls.indexOf(name); return at >= 0 && !/^(Not done|That did not work)/.test(results[at] ?? '') }
   const did = [ok('calendar_move') && 'I moved Priya to 11:00 tomorrow', ok('email_send') && 'emailed Priya', ok('calendar_cancel') && 'cancelled coffee with Sam',
     ok('whatsapp_send') && 'told Sam on WhatsApp', ok('pay') && 'ordered your usual (R189.00, about 35 minutes)'].filter(Boolean)

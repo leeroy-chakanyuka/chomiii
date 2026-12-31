@@ -386,7 +386,10 @@ export class Run {
       // Looking around is dropped when the time is up or the owner stops the job. Anything else is allowed to end, so we know how it ended.
       const result = await (tool!.looks ? within(running, Math.max(this.left(), 1_000), this.stop.signal) : running)
       // The picture is for the owner to look at. A page that is slow to draw is not waited for, and a picture that fails is no problem of the job's.
-      if (PICTURED.test(item.name)) await within((async () => this.context.browsers.picture(this.context.tab, item.seq))(), 1_500).catch(() => {})
+      if (tool!.shows) {
+        const taken = await within((async () => this.context.browsers.picture(this.context.tab, item.seq, 80))(), 4_000).catch(() => false)
+        if (!taken) return end('failed', 'No picture was taken: no page is open, or something private is typed in it. Go on without it.')
+      } else if (PICTURED.test(item.name)) await within((async () => this.context.browsers.picture(this.context.tab, item.seq))(), 1_500).catch(() => {})
       return end(deal?.said === 'waiting' ? 'waiting' : 'done', result || 'Done.', tool!.outside)
     } catch (error) {
       await this.steady()

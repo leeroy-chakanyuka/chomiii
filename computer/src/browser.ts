@@ -708,15 +708,16 @@ export class Browsers {
    * There is none while a card, a password or a code is typed in on the page, in a page within it too, or when
    * that cannot be told. A job without a page of its own gets none either, and no page is opened for one.
    */
-  async picture({ run }: Required<Tab>, step: number): Promise<void> {
+  async picture({ run }: Required<Tab>, step: number, quality = 50): Promise<boolean> {
     const page = (await this.opening?.catch(() => undefined))?.tabs.get(run)
-    if (!page || page.isClosed() || !/^https?:/.test(page.url())) return
+    if (!page || page.isClosed() || !/^https?:/.test(page.url())) return false
     const typed = (boxes: string) => [...document.querySelectorAll<HTMLInputElement>(boxes)].some(box => box.value !== '')
     // A page within the page that is gone by now shows nothing.
     const secret = await within(Promise.all(page.frames().map(frame => frame.evaluate(typed, TYPED).catch(() => false))), 800).catch(() => [true])
-    if (secret.includes(true)) return
-    const picture = await page.screenshot({ type: 'jpeg', quality: 50, timeout: 3_000, animations: 'allow' }).catch(() => undefined)
+    if (secret.includes(true)) return false
+    const picture = await page.screenshot({ type: 'jpeg', quality, timeout: 3_000, animations: 'allow' }).catch(() => undefined)
     if (picture) this.shots.save(run, step, picture)
+    return Boolean(picture)
   }
 
   // ---- what the owner does on the live screen ------------------------------------
