@@ -1,6 +1,7 @@
 // Reads a question into the thing it is about, so it can be laid out like that thing: an email as an email, an order as a receipt.
 // An ask only carries a title and some lines of detail, so this goes by their words. Anything it does not recognise stays plain.
 import type { Ask } from './api'
+import { quoted } from './when'
 
 export interface Row { label: string; value: string; /** A web or email address, or an amount of money: set in the mono face. */ exact: boolean }
 export type Shape =
@@ -24,12 +25,12 @@ function lines(detail: string): { rows: Row[]; rest: string } {
   }
   return { rows, rest: all.slice(at).join('\n').trim() }
 }
-const notes = (rest: string) => rest.split(/\n+/).map(line => line.trim()).filter(Boolean)
+const notes = (rest: string) => rest.split(/\n+/).map(line => line.trim()).filter(Boolean).map(quoted)
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 export function shapeOf(ask: Pick<Ask, 'kind' | 'title' | 'detail'>): Shape {
   const { rows, rest } = lines(ask.detail)
-  const title = ask.title
+  const title = quoted(ask.title)
 
   if (ask.kind === 'spend') {
     // "Yes means: the shop, one order, up to ZAR 250.00 in total."

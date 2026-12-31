@@ -5,14 +5,14 @@ import { Icon, Tick, type TickKind } from './parts'
 import { Shots } from './Shots'
 import { said } from './slip'
 import { useAction } from './useAction'
-import { clock } from './when'
+import { clock, quoted } from './when'
 
 const BUSY = ['queued', 'running', 'waiting']
 const NOW: Record<string, string> = { Sent: 'Sending', Asked: 'Asking', Remembered: 'Remembering', Updated: 'Updating', Added: 'Adding', Checked: 'Checking', Ticked: 'Ticking', Set: 'Setting', Read: 'Reading',
   Saved: 'Saving', Opened: 'Opening', Scrolled: 'Scrolling', Went: 'Going', Clicked: 'Clicking', Typed: 'Typing', Chose: 'Choosing', Paid: 'Paying', Looked: 'Looking', Wrote: 'Writing', Moved: 'Moving',
   Cancelled: 'Cancelling', Searched: 'Searching', Emailed: 'Emailing', Messaged: 'Messaging', Ran: 'Running', Used: 'Using', Showed: 'Showing' }
 /** A step says what was done. Until it is done, say it as something still going on. */
-const ongoing = (label: string) => label.replace(/^\w+/, word => NOW[word] ?? word)
+const ongoing = (label: string) => quoted(label).replace(/^\w+/, word => NOW[word] ?? word)
 /** The same, as the line that is being worked on. A label that was cut short already ends in dots. */
 const atWork = (label: string) => `${ongoing(label).replace(/[.…\s]+$/, '')}…`
 /** How many lines of a job at work are shown before the older ones fold away. */
@@ -117,7 +117,7 @@ function TrailLine({ line, whole, busy, decide, onScreen }: { line: Line; /** Sh
   const { step, ask } = line
   const state = step?.state ?? (ask!.status === 'denied' || ask!.status === 'closed' ? 'refused' : 'done')
   const kind: TickKind = state === 'done' ? 'done' : state === 'failed' ? 'failed' : state === 'refused' ? 'no' : 'next'
-  const words = !step ? ask!.title : state === 'done' || state === 'refused' ? step.label : ongoing(step.label)
+  const words = !step ? quoted(ask!.title) : state === 'done' || state === 'refused' ? quoted(step.label) : ongoing(step.label)
   return <div className="row line" data-state={state}>
     <span className="in-margin"><Tick kind={kind} /></span>
     <div className="in-body">

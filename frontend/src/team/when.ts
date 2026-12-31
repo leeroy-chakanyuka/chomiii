@@ -21,3 +21,6 @@ export function indexTime(at: string, now = new Date()): string {
   if (day(now) - day(then) <= A_DAY) return clock(at)
   return then.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: then.getFullYear() === now.getFullYear() ? undefined : '2-digit' })
 }
+
+/** Straight quotes in a line from the computer, set as real ones. */
+export const quoted = (text: string): string => text.replace(/"([^"\n]*)"/g, '“$1”').replace(/(\w)'(\w)/g, '$1’$2').replace(/\.\.\./g, '…')
