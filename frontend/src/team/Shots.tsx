@@ -37,10 +37,21 @@ export function Figure({ picture, number, onOpen }: { picture: Picture; /** Its 
   </figure>
 }
 
+const far = (touches: TouchList) => Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY)
+const between = (touches: TouchList) => ({ x: (touches[0].clientX + touches[1].clientX) / 2, y: (touches[0].clientY + touches[1].clientY) / 2 })
+
+/** How wide a page is when it is as tall as its window, and how wide the window is, both without the edge around the page. */
+function room(stage: HTMLElement, page: HTMLImageElement) {
+  const edge = getComputedStyle(stage)
+  return { tall: (stage.clientHeight - parseFloat(edge.paddingTop) * 2) * page.naturalWidth / page.naturalHeight, wide: stage.clientWidth - parseFloat(edge.paddingLeft) * 2 }
+}
+/** The whole page in the window. */
+function whole(stage: HTMLElement, page: HTMLImageElement) { const { tall, wide } = room(stage, page); return Math.min(page.naturalWidth, wide, tall) }
+
 /**
  * Every picture of a job, one at a time, as large as the window allows.
  * The pictures stand side by side in a row that snaps: a swipe goes to the next one, and so do Back, Next, the arrow keys
- * and the strip. A tap on a picture shows it large at that place, and a drag moves it.
+ * and the strip. A tap on a picture shows it large at that place, a drag moves it, and two fingers make it any size between.
  */
 export function Viewer({ pictures, at, by, onAt, onClose }: { pictures: Picture[]; at: number; /** Who picked the picked ones. */ by: string; onAt: (seq: number) => void; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -55,6 +66,7 @@ export function Viewer({ pictures, at, by, onAt, onClose }: { pictures: Picture[
   const aim = useRef<{ x: number; y: number; left: number; top: number } | null>(null)
   /** The picture changed because the row was swiped, so the row is already where it should be. */
   const byHand = useRef(false)
+  const pinching = useRef(false)
   const first = useRef(true)
   const index = Math.max(0, pictures.findIndex(picture => picture.seq === at))
   const picture = pictures[index]
@@ -67,6 +79,11 @@ export function Viewer({ pictures, at, by, onAt, onClose }: { pictures: Picture[
   const stageAt = (place: number) => track.current?.children[place]?.firstElementChild as HTMLElement | null | undefined
   /** A page keeps what matters in the middle and at the top, so that is where a picture stands until it is moved. */
   const rest = (stage: HTMLElement) => { stage.scrollLeft = (stage.scrollWidth - stage.clientWidth) / 2; stage.scrollTop = 0 }
+  /** The picture loses a size that two fingers gave it. */
+  const plain = (stage: HTMLElement) => {
+    const page = stage.querySelector('img')
+    if (page) page.style.width = ''
+  }
   /** Puts the picture on the screen where it was asked to be looked at, once it is there to be measured. */
   const stand = () => {
     const stage = stageAt(seen.current), page = stage?.querySelector('img'), wish = aim.current
@@ -77,7 +94,7 @@ export function Viewer({ pictures, at, by, onAt, onClose }: { pictures: Picture[
     stage.scrollTop += now.top + wish.y * now.height - wish.top
   }
   /** Every picture but the one in view goes back to where it stands by itself, so the next one is never found half way down. */
-  const tidy = (also = false) => { [...track.current?.children ?? []].forEach((slide, place) => { const stage = slide.firstElementChild as HTMLElement | null; if (stage && (also || place !== seen.current)) rest(stage) }) }
+  const tidy = (also = false) => { [...track.current?.children ?? []].forEach((slide, place) => { const stage = slide.firstElementChild as HTMLElement | null; if (stage && (also || place !== seen.current)) { plain(stage); rest(stage) } }) }
 
   useLayoutEffect(() => {
     const box = dialog.current
@@ -85,6 +102,7 @@ export function Viewer({ pictures, at, by, onAt, onClose }: { pictures: Picture[
   }, [])
   // Fit or full size was chosen: every picture takes that size. The one in view stands where it was pressed.
   useLayoutEffect(() => {
+    if (pinching.current) return
     tidy(true)
     stand()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -122,6 +140,50 @@ export function Viewer({ pictures, at, by, onAt, onClose }: { pictures: Picture[
     if (to === full) { tidy(true); stand() } else setFull(to)
   }
 
+  // Two fingers: the picture takes any size between the whole page and twice full size, and what is between the fingers stays there.
+  useEffect(() => {
+    const row = track.current
+    if (!row) return
+    let held: { stage: HTMLElement; page: HTMLImageElement; wide: number; apart: number; x: number; y: number; least: number; most: number } | null = null
+    const begin = (event: TouchEvent) => {
+      if (event.touches.length !== 2) return
+      const stage = stageAt(seen.current), page = stage?.querySelector('img')
+      if (!stage || !page || !page.naturalWidth) return
+      const now = page.getBoundingClientRect(), mid = between(event.touches)
+      const least = whole(stage, page)
+      aim.current = null
+      held = { stage, page, wide: now.width, apart: far(event.touches) || 1, x: (mid.x - now.left) / now.width, y: (mid.y - now.top) / now.height, least, most: page.naturalWidth * 2 }
+      pinching.current = true
+      // The picture keeps the size it has while the page changes from "fits" to "any size".
+      page.style.width = `${now.width}px`
+      setFull(true)
+    }
+    const move = (event: TouchEvent) => {
+      if (!held || event.touches.length !== 2) return
+      if (event.cancelable) event.preventDefault()
+      const { stage, page } = held, mid = between(event.touches)
+      page.style.width = `${Math.min(held.most, Math.max(held.least, held.wide * far(event.touches) / held.apart))}px`
+      const now = page.getBoundingClientRect()
+      stage.scrollLeft += now.left + held.x * now.width - mid.x
+      stage.scrollTop += now.top + held.y * now.height - mid.y
+    }
+    const end = (event: TouchEvent) => {
+      if (!held || event.touches.length > 1) return
+      const small = held.page.getBoundingClientRect().width <= held.least * 1.05
+      held = null
+      pinching.current = false
+      // Pinched back to the whole page: it is the whole page again, for every picture.
+      if (small) setFull(false)
+      else tidy()
+    }
+    row.addEventListener('touchstart', begin, { passive: true })
+    row.addEventListener('touchmove', move, { passive: false })
+    row.addEventListener('touchend', end)
+    row.addEventListener('touchcancel', end)
+    return () => { row.removeEventListener('touchstart', begin); row.removeEventListener('touchmove', move); row.removeEventListener('touchend', end); row.removeEventListener('touchcancel', end) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   return <dialog ref={dialog} className="viewer" data-full={full || undefined} aria-label="Pictures of the steps" onClose={onClose}
     onKeyDown={event => {
       if (event.key === 'ArrowLeft') go(index - 1)
@@ -139,7 +201,7 @@ export function Viewer({ pictures, at, by, onAt, onClose }: { pictures: Picture[
         <div className="viewer-stage">
           {each.src ? <img src={each.src} alt={`The page: ${each.caption}`} draggable={false} decoding="async" onClick={event => size(!full, event)}
             // It can only be measured once it is here. The one in view may be waiting to stand where it was pressed.
-            onLoad={event => { const stage = event.currentTarget.parentElement; if (stage && (place !== seen.current || !aim.current)) rest(stage) }} />
+            onLoad={event => { const stage = event.currentTarget.parentElement; if (stage && !pinching.current && (place !== seen.current || !aim.current)) rest(stage) }} />
             : <p role="status">Fetching this picture from your computer…</p>}
         </div>
       </div>)}
