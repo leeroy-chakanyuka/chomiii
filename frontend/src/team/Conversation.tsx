@@ -110,30 +110,6 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
     box.scrollTop = Math.min(end, top)
   }
   useLayoutEffect(toEnd, [detail, words, outbox.outbox, missing, live])
-  const batch = open[0]?.batchId
-  const held = useRef(false)
-  useLayoutEffect(() => {
-    // Questions that do not fit start at the first one, so nobody says yes to what they have not seen.
-    const box = scroll.current, first = box?.querySelector('[data-needs-you]')
-    if (batch && box && first && follow.current && !held.current) {
-      const above = box.querySelector<HTMLElement>('.slips-top')?.offsetHeight ?? 0
-      const from = first.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - above - 16
-      if (box.scrollHeight - from > box.clientHeight) {
-        box.scrollTop = from
-        follow.current = false
-        held.current = true
-      }
-    } else if (batch && box && first && held.current) {
-      // One answer settled several, and the next question is out of sight: bring it to the same place.
-      const edge = box.getBoundingClientRect(), place = first.getBoundingClientRect()
-      if (place.top > edge.bottom - 120 || place.bottom < edge.top) box.scrollTop += place.top - edge.top - 16
-    } else if (!batch && held.current) {
-      held.current = false
-      follow.current = true
-      toEnd()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [batch, open.length])
   useLayoutEffect(() => {
     // Earlier messages appear above. Keep what was being read where it was.
     const box = scroll.current
@@ -153,10 +129,10 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
       const less = before - box.clientHeight
       const first = !before
       before = box.clientHeight
-      // Under a finger the height changes because the keyboard came up or went away: the last line that could be read
-      // stays where it was, as in any chat. Not when the chat has just appeared, not while work is followed at its end,
-      // and not while the record is held at the first of the questions: that one stays on top.
-      if (matches(TOUCH) && !first && !held.current && !(going.current && follow.current)) box.scrollTop += less
+      // Under a finger the height changes because the keyboard came up or went away, or because a question came to
+      // the place to type: the last line that could be read stays where it was, as in any chat. Not when the chat has
+      // just appeared, and not while work is followed at its end.
+      if (matches(TOUCH) && !first && !(going.current && follow.current)) box.scrollTop += less
       // Anywhere else the record stands where it stands when the chat is opened, as it always did on a computer.
       else place.current()
     })
