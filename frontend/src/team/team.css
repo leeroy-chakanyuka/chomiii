@@ -446,7 +446,9 @@ details[open] { display: grid; gap: 12px; }
   .panel-body { padding: 16px 16px 32px; }
   .tabs { margin-inline: -16px; padding: 0 16px; gap: 12px; justify-content: space-between; font: var(--t-13) var(--sans); }
   .tabs a { padding: 12px 0; }
-  .team input, .team textarea, .team select, .chat-rename input { font-size: 17px; }
+  /* Under 16px a phone zooms in when a field is tapped. */
+  .team input, .team textarea, .team select, .chat-rename input, .gate input { font-size: 17px; }
+  .address:first-child input { font-size: 16px; }
   .address { flex-wrap: wrap; }
   .address input { flex: 1 1 60%; }
   /* The count and the two buttons on one line, what the picture shows on the next. */
