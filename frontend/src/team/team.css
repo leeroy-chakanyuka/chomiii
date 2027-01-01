@@ -240,8 +240,9 @@ button.figure-frame:hover { border-color: var(--edge); }
 .thread-foot { flex: none; width: 100%; max-width: 944px; margin: 0 auto; padding: 8px 32px 24px; }
 /* The composer is the next line of the record, so it keeps the measure of the words above it. */
 .thread-foot > * { margin-left: calc(var(--margin) + var(--gap)); max-width: 38rem; }
-.team-composer { display: flex; align-items: flex-end; gap: 4px; padding: 5px; border: 1px solid var(--edge); border-radius: var(--r-3); background: var(--card); }
-.team-composer:focus-within { border-color: var(--green); outline: 1px solid var(--green); }
+.composer-card { display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--edge); border-radius: var(--r-3); background: var(--card); }
+.composer-card:has(.team-composer:focus-within) { border-color: var(--green); outline: 1px solid var(--green); }
+.team-composer { flex: none; display: flex; align-items: flex-end; gap: 4px; padding: 5px; }
 .team-composer textarea { flex: 1; min-width: 0; min-height: 44px; max-height: 184px; padding: 8px 12px; border: 0; background: none; resize: none; field-sizing: content; font: var(--t-17) var(--sans); outline: none; }
 .team input::placeholder, .team textarea::placeholder { color: var(--faint); opacity: 1; }
 .mic { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: var(--r-2); background: none; color: var(--soft); }
@@ -249,7 +250,7 @@ button.figure-frame:hover { border-color: var(--edge); }
 .mic[aria-pressed='true'] { background: var(--danger-fill); color: #fff; }
 .quiet-note { color: var(--soft); font: var(--t-13) var(--sans); }
 .thread-foot .quiet-note, .thread-foot .error { margin-bottom: 8px; }
-.team-composer + .quiet-note { margin: 8px 0 0 calc(var(--margin) + var(--gap)); }
+.composer-card + .quiet-note { margin: 8px 0 0 calc(var(--margin) + var(--gap)); }
 .offline-bar { padding: 12px 32px; background: var(--warn-wash); color: var(--warn-ink); }
 /* On a phone "Yes to all" stands here, where the thumb is, with a rule between it and the record. */
 .thread-dock:empty { display: none; }
@@ -469,7 +470,7 @@ details[open] { display: grid; gap: 12px; }
   .figure figcaption { padding: 0 16px; }
   .older, .slips > .error, .job > .error { margin-left: 0; }
   .thread-foot { padding: 8px 12px 12px; }
-  .thread-foot > *, .team-composer + .quiet-note { margin-left: 0; }
+  .thread-foot > *, .composer-card + .quiet-note { margin-left: 0; }
 }
 
 @media (hover: hover) {
