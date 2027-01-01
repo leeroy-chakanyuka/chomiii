@@ -299,17 +299,20 @@ details[open] { display: grid; gap: 12px; }
 .colours input:checked + .face { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--tone); }
 .colours input:focus-visible + .face { outline: 3px solid var(--ring); outline-offset: 5px; }
 
-.files pre { margin: 0; background: var(--mist); padding: 12px 14px; border-radius: 10px; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.files .rows .text-button { font-size: 14px; text-align: left; padding: 4px 0; overflow-wrap: anywhere; }
+.files pre { margin: 0; padding: 12px 16px; border-radius: var(--r-2); background: var(--mist); font: 14px/24px var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.files .rows li { padding: 0; }
+.files .rows .text-button { width: 100%; min-height: 44px; font: 14px/24px var(--mono); overflow-wrap: anywhere; }
+.files .rows .text-button::after { inset: 0; }
 
-/* live screen */
+/* the live screen */
 .address { display: flex; gap: 8px; margin-bottom: 12px; }
 .address input { flex: 1; min-width: 0; }
 .address .outline-button { padding-inline: 12px; }
-.screen { border: 1px solid var(--edge); border-radius: 12px; overflow: hidden; background: var(--mist); aspect-ratio: 16 / 10; display: grid; place-items: center; cursor: default; margin-bottom: 12px; }
+.address:first-child input { font-family: var(--mono); font-size: 14px; }
+.screen { display: grid; place-items: center; aspect-ratio: 16 / 10; margin-bottom: 12px; border: 1px solid var(--edge); border-radius: var(--r-2); overflow: hidden; background: var(--mist); cursor: default; }
 .screen:focus { outline: 2px solid var(--ring); outline-offset: 2px; }
 .screen img { width: 100%; height: 100%; display: block; user-select: none; }
-.screen p { color: var(--soft); padding: 20px; text-align: center; }
+.screen p { color: var(--soft); padding: 24px; text-align: center; }
 
 /* ---- the viewer: one picture as large as the window allows ---- */
 .viewer { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--paper); color: var(--ink); flex-direction: column; }
