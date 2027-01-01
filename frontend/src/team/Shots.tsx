@@ -40,7 +40,7 @@ export function Figure({ picture, number, onOpen }: { picture: Picture; /** Its 
 /**
  * Every picture of a job, one at a time, as large as the window allows.
  * The pictures stand side by side in a row that snaps: a swipe goes to the next one, and so do Back, Next, the arrow keys
- * and the strip.
+ * and the strip. A tap on a picture shows it large at that place, and a drag moves it.
  */
 export function Viewer({ pictures, at, by, onAt, onClose }: { pictures: Picture[]; at: number; /** Who picked the picked ones. */ by: string; onAt: (seq: number) => void; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -48,6 +48,11 @@ export function Viewer({ pictures, at, by, onAt, onClose }: { pictures: Picture[
   const strip = useRef<HTMLUListElement>(null)
   /** Full size: every dot of the page, to scroll around in. Otherwise the whole page fits the window. */
   const [full, setFull] = useState(false)
+  /**
+   * Where the picture in view was asked to stand: this place of it, under this place of the window.
+   * It is kept until another picture is in view, so standing there can be done again after anything that lays the picture out anew.
+   */
+  const aim = useRef<{ x: number; y: number; left: number; top: number } | null>(null)
   /** The picture changed because the row was swiped, so the row is already where it should be. */
   const byHand = useRef(false)
   const first = useRef(true)
@@ -55,12 +60,22 @@ export function Viewer({ pictures, at, by, onAt, onClose }: { pictures: Picture[
   const picture = pictures[index]
   /** The picture in view, for what is done a moment after it changed. */
   const seen = useRef(index)
+  if (seen.current !== index) aim.current = null
   seen.current = index
   const go = (to: number) => { const next = pictures[Math.min(pictures.length - 1, Math.max(0, to))]; if (next) onAt(next.seq) }
 
   const stageAt = (place: number) => track.current?.children[place]?.firstElementChild as HTMLElement | null | undefined
   /** A page keeps what matters in the middle and at the top, so that is where a picture stands until it is moved. */
   const rest = (stage: HTMLElement) => { stage.scrollLeft = (stage.scrollWidth - stage.clientWidth) / 2; stage.scrollTop = 0 }
+  /** Puts the picture on the screen where it was asked to be looked at, once it is there to be measured. */
+  const stand = () => {
+    const stage = stageAt(seen.current), page = stage?.querySelector('img'), wish = aim.current
+    if (!stage || !wish || !page) return
+    if (!page.complete || !page.naturalWidth) { page.addEventListener('load', stand, { once: true }); return }
+    const now = page.getBoundingClientRect()
+    stage.scrollLeft += now.left + wish.x * now.width - wish.left
+    stage.scrollTop += now.top + wish.y * now.height - wish.top
+  }
   /** Every picture but the one in view goes back to where it stands by itself, so the next one is never found half way down. */
   const tidy = (also = false) => { [...track.current?.children ?? []].forEach((slide, place) => { const stage = slide.firstElementChild as HTMLElement | null; if (stage && (also || place !== seen.current)) rest(stage) }) }
 
@@ -68,9 +83,10 @@ export function Viewer({ pictures, at, by, onAt, onClose }: { pictures: Picture[
     const box = dialog.current
     if (box && !box.open && typeof box.showModal === 'function') box.showModal()
   }, [])
-  // Fit or full size was chosen: every picture takes that size.
+  // Fit or full size was chosen: every picture takes that size. The one in view stands where it was pressed.
   useLayoutEffect(() => {
     tidy(true)
+    stand()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [full])
   // Another picture was chosen with a button or a key: the row goes there at once, and the picture shows that it changed.
@@ -99,6 +115,13 @@ export function Viewer({ pictures, at, by, onAt, onClose }: { pictures: Picture[
   }
   useEffect(() => () => clearTimeout(still.current), [])
 
+  /** Fit or full size, by the button or by a press on the picture. A press keeps what was pressed under the finger. */
+  const size = (to: boolean, press?: { clientX: number; clientY: number }) => {
+    const page = stageAt(seen.current)?.querySelector('img')?.getBoundingClientRect()
+    aim.current = to && press && page ? { x: (press.clientX - page.left) / page.width, y: (press.clientY - page.top) / page.height, left: press.clientX, top: press.clientY } : null
+    if (to === full) { tidy(true); stand() } else setFull(to)
+  }
+
   return <dialog ref={dialog} className="viewer" data-full={full || undefined} aria-label="Pictures of the steps" onClose={onClose}
     onKeyDown={event => {
       if (event.key === 'ArrowLeft') go(index - 1)
@@ -108,15 +131,15 @@ export function Viewer({ pictures, at, by, onAt, onClose }: { pictures: Picture[
     }}>
     <span className="viewer-count">{index + 1} of {pictures.length}</span>
     <p className="viewer-says">{picture.caption}{picture.picked && <small>Picked by {by}</small>}</p>
-    <button type="button" className="outline-button viewer-size" aria-pressed={full} onClick={() => setFull(!full)}>{full ? 'Fit to window' : 'Full size'}</button>
+    <button type="button" className="outline-button viewer-size" aria-pressed={full} onClick={() => size(!full)}>{full ? 'Fit to window' : 'Full size'}</button>
     <button type="button" className="icon-button viewer-close" aria-label="Close the pictures" onClick={onClose}><Icon name="close" /></button>
     <button type="button" className="viewer-turn" data-way="back" aria-label="Back" disabled={index === 0} onClick={() => go(index - 1)}><Icon name="back" size={24} /></button>
     <div className="viewer-track" ref={track} onScroll={swiped}>
       {pictures.map((each, place) => <div key={each.seq} className="viewer-slide" aria-hidden={place !== index}>
         <div className="viewer-stage">
-          {each.src ? <img src={each.src} alt={`The page: ${each.caption}`} draggable={false} decoding="async" onClick={() => setFull(!full)}
-            // It can only be measured once it is here.
-            onLoad={event => { const stage = event.currentTarget.parentElement; if (stage) rest(stage) }} />
+          {each.src ? <img src={each.src} alt={`The page: ${each.caption}`} draggable={false} decoding="async" onClick={event => size(!full, event)}
+            // It can only be measured once it is here. The one in view may be waiting to stand where it was pressed.
+            onLoad={event => { const stage = event.currentTarget.parentElement; if (stage && (place !== seen.current || !aim.current)) rest(stage) }} />
             : <p role="status">Fetching this picture from your computer…</p>}
         </div>
       </div>)}
