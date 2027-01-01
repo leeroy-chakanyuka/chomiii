@@ -161,7 +161,6 @@
 .slip-rows [data-will] dd { font-weight: 600; }
 .slip-words { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font: var(--t-17) var(--sans); color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
 .slip-words.short { display: -webkit-box; -webkit-line-clamp: 9; -webkit-box-orient: vertical; overflow: hidden; }
-.slip[data-kind='message'] .slip-words { margin-top: 4px; padding-top: 0; border-top: 0; }
 .slip-note { margin-top: 8px; color: var(--soft); }
 /* An order reads like a receipt: what on the left, the figures on the right, the amount you agree to under a rule. */
 .slip[data-kind='order'] .slip-rows { grid-template-columns: minmax(0, 1fr) auto; }
