@@ -45,11 +45,13 @@ function Rows({ rows }: { rows: Row[] }) {
 }
 
 /** What a question is about, laid out like the thing itself: an email as an email, an order as a receipt. */
-export function Thing({ ask, shared = false }: { ask: Ask; /** Other things in this round can be settled together. */ shared?: boolean }) {
+export function Thing({ ask, shared = false, whole = false }: {
+  ask: Ask; /** Other things in this round can be settled together. */ shared?: boolean; /** Every word of it: the place it stands in scrolls. */ whole?: boolean
+}) {
   const [all, setAll] = useState(false)
   const shape = shapeOf(ask)
   const words = shape.kind === 'email' || shape.kind === 'message' ? shape.words : ''
-  const long = words.length > 500 || words.split('\n').length > 10
+  const long = !whole && (words.length > 500 || words.split('\n').length > 10)
   return <>
     {shape.kind !== 'message' && shape.rows.length > 0 && <Rows rows={shape.rows} />}
     {shape.kind === 'order' && shape.upTo && <p className="slip-total"><span>You agree to pay up to</span><strong>{shape.upTo.replace(/^([A-Z]{3}|R)\s?/, '$1\u00a0')}</strong></p>}

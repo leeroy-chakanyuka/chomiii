@@ -1,0 +1,96 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { team, type Ask, type Bot } from './api'
+import { Answer, Thing, type Decide } from './Asks'
+import { Icon, Tick } from './parts'
+import { tick } from './phone'
+import { shapeOf } from './slip'
+import { useAction } from './useAction'
+
+/** On a short window the open question gives way down to this: its name, a few lines of the thing itself, and its buttons. */
+const FLOOR = 264
+
+/** The first line: how many things wait, or what the one thing is. */
+function heading(open: Ask[], name: string): string {
+  const permits = open.filter(ask => ask.kind === 'approval').length
+  if (open.length > 1) return permits > 1 ? `${permits} things need your yes` : `${open.length} things need you`
+  switch (open[0]?.kind) {
+    case 'question': return `${name} has a question`
+    case 'takeover': return `${name} needs you for this part`
+    case 'spend': return `${name} needs your yes to buy`
+    default: return `${name} needs your yes`
+  }
+}
+
+/**
+ * Everything chomiii is asking in this chat, in the place where the hands already are: it grows out of the top of the
+ * box to type in. Every question stays in sight by its name. One is open, laid out like the thing itself, with its yes
+ * and no under it. Pressing another opens that one in its place. One button settles every plain yes in one go, and
+ * buying is never part of that.
+ */
+export function Dock({ asks, bot, onScreen }: { asks: Ask[]; bot?: Bot; onScreen: () => void }) {
+  const { busy, notice, run } = useAction()
+  /** The question the owner opened. Without one, the first that still waits is open. */
+  const [picked, setPicked] = useState<string | null>(null)
+  const open = asks.filter(ask => ask.status === 'pending')
+  const permits = open.filter(ask => ask.kind === 'approval')
+  const decide: Decide = (ids, decision, answer) => { tick(); void run(() => team.decide(ids, decision, answer)) }
+  if (!open.length) return null
+  const name = bot?.name ?? 'chomiii'
+  // Buying does not open by itself while a plain yes still waits.
+  const unfolded = open.find(ask => ask.id === picked) ?? open.find(ask => ask.kind !== 'spend') ?? open[0]
+  return <section className="dock" aria-label={`${name} is asking`}>
+    <p className="dock-head" aria-live="polite"><Tick kind="ask" /><span>{heading(open, name)}</span></p>
+    <div className="dock-rows">
+      {open.map(ask => ask === unfolded
+        ? <Unfolded key={ask.id} ask={ask} name={name} busy={busy} decide={decide} onScreen={onScreen} shared={permits.length > 1} />
+        : <Folded key={ask.id} ask={ask} onOpen={() => setPicked(ask.id)} />)}
+    </div>
+    {permits.length > 1 && <div className="dock-all">
+      <button type="button" className="primary-button" disabled={busy} onClick={() => decide(permits.map(ask => ask.id), 'once')}>Yes to all {permits.length}</button>
+    </div>}
+    {notice}
+  </section>
+}
+
+/** A question that waits its turn: its name and its first line. Pressing it opens it in the place of the one that was open. */
+function Folded({ ask, onOpen }: { ask: Ask; onOpen: () => void }) {
+  const first = ask.detail.split('\n').find(line => line.trim())
+  return <div className="dock-row" data-fold="closed">
+    <button type="button" className="dock-unfold" aria-expanded={false} onClick={onOpen}>
+      <span className="dock-title">{shapeOf(ask).title}</span>
+      {first && <span className="dock-gist">{first}</span>}
+      <Icon name="down" size={16} />
+    </button>
+  </div>
+}
+
+/**
+ * The question that is open: the thing itself, and the ways to answer right under it. When the window is too short
+ * for all of it, its words scroll and its buttons stay where they are.
+ */
+function Unfolded({ ask, name, busy, decide, onScreen, shared }: {
+  ask: Ask; name: string; busy: boolean; decide: Decide; onScreen: () => void; /** "Yes to all" is in sight, and it is the one filled button. */ shared: boolean
+}) {
+  const shape = shapeOf(ask)
+  const row = useRef<HTMLDivElement>(null)
+  const fit = useRef(() => {
+    const box = row.current
+    if (!box) return
+    // It gives way down to the floor, or not at all when all of it is shorter than that.
+    box.style.minHeight = '0px'
+    box.style.minHeight = `${Math.min(box.scrollHeight + box.offsetHeight - box.clientHeight, FLOOR)}px`
+    // More of it waits under the buttons: a hairline above them says so.
+    box.toggleAttribute('data-more', box.scrollHeight - box.clientHeight - box.scrollTop > 1)
+  })
+  useLayoutEffect(() => fit.current())
+  useEffect(() => {
+    const again = fit.current
+    window.addEventListener('resize', again)
+    return () => window.removeEventListener('resize', again)
+  }, [])
+  return <div ref={row} className="dock-row" data-fold="open" data-kind={shape.kind} data-ask={ask.kind} role="group" aria-label={`${name} is asking: ${shape.title}`} onScroll={fit.current}>
+    <p className="slip-title">{shape.title}</p>
+    <Thing ask={ask} shared={shared} whole />
+    <div className="dock-answer"><Answer ask={ask} busy={busy} decide={decide} onScreen={onScreen} lead={!shared || ask.kind === 'takeover'} /></div>
+  </div>
+}

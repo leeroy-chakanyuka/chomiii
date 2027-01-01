@@ -175,8 +175,8 @@
 .slip-words.short { display: -webkit-box; -webkit-line-clamp: 9; -webkit-box-orient: vertical; overflow: hidden; }
 .slip-note { margin-top: 8px; color: var(--soft); }
 /* An order reads like a receipt: what on the left, the figures on the right, the amount you agree to under a rule. */
-.slip[data-kind='order'] .slip-rows { grid-template-columns: minmax(0, 1fr) auto; }
-.slip[data-kind='order'] .slip-rows dd { text-align: right; }
+[data-kind='order'] .slip-rows { grid-template-columns: minmax(0, 1fr) auto; }
+[data-kind='order'] .slip-rows dd { text-align: right; }
 .slip-total { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--edge); color: var(--ink); }
 .slip-total strong { font: 600 var(--t-21) var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .slip-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 16px; }
@@ -243,6 +243,7 @@ button.figure-frame:hover { border-color: var(--edge); }
 .composer-card { display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--edge); border-radius: var(--r-3); background: var(--card); }
 .composer-card:has(.team-composer:focus-within) { border-color: var(--green); outline: 1px solid var(--green); }
 .team-composer { flex: none; display: flex; align-items: flex-end; gap: 4px; padding: 5px; }
+.dock + .team-composer { border-top: 1px solid var(--line); }
 .team-composer textarea { flex: 1; min-width: 0; min-height: 44px; max-height: 184px; padding: 8px 12px; border: 0; background: none; resize: none; field-sizing: content; font: var(--t-17) var(--sans); outline: none; }
 .team input::placeholder, .team textarea::placeholder { color: var(--faint); opacity: 1; }
 .mic { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: var(--r-2); background: none; color: var(--soft); }
@@ -258,6 +259,32 @@ button.figure-frame:hover { border-color: var(--edge); }
 .thread-dock .slips-head .in-body { max-width: none; flex-wrap: nowrap; }
 .thread-dock .primary-button { min-height: 48px; }
 .thread-foot:has(.thread-dock:not(:empty)) { max-width: none; padding-top: 12px; border-top: 1px solid var(--line); }
+
+/* ---- the dock: what waits for a yes, in the place where the hands already are ---- */
+.dock { display: flex; flex-direction: column; min-height: 0; }
+/* Its first line: the green diamond that means "needs you", and how much does. */
+.dock-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 12px 16px 8px; font: 600 var(--t-15) var(--sans); color: var(--link); }
+.dock-head .tick { flex: none; vertical-align: 0; }
+/* Every question is a row with a hairline above it. They only scroll when the window is too short for all of them. */
+.dock-rows { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.dock-row { flex: none; border-top: 1px solid var(--line); }
+.dock-row:focus { outline: none; }
+/* A question that waits its turn: its name and one line of what it is. The whole row opens it. */
+.dock-unfold { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; width: 100%; min-height: 52px; padding: 4px 16px; border: 0; background: none; text-align: left; }
+.dock-unfold:focus-visible { outline-offset: -2px; }
+.dock-title { grid-column: 1; font: 600 var(--t-15) var(--sans); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dock-gist { grid-column: 1; font: var(--t-13) var(--sans); color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.dock-unfold svg { grid-column: 2; grid-row: 1 / span 2; color: var(--soft); }
+/* The question that is open: the thing itself, and the ways to answer under it. On a short window it is the part that
+   gives way: its words scroll, and its buttons stay at its foot. */
+.dock-row[data-fold='open'] { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 16px 0; }
+.dock-answer { position: sticky; bottom: 0; margin: 0 -16px; padding: 12px 16px; background: var(--card); }
+.dock-answer .slip-buttons, .dock-answer .choices { margin-top: 0; }
+.dock-row[data-more] .dock-answer { box-shadow: 0 -1px 0 var(--line); }
+/* One yes for every plain yes, as wide as the card: the one filled button here. */
+.dock-all { flex: none; padding: 12px 16px; border-top: 1px solid var(--line); }
+.dock-all .primary-button { width: 100%; min-height: 48px; }
+.dock > .error { flex: none; margin: 0 16px 12px; }
 
 /* ---- panels ---- */
 .panel { width: 464px; flex: none; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--line); background: var(--card); }
