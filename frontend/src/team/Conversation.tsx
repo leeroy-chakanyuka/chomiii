@@ -210,7 +210,7 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
         {detail === undefined && !waiting.length && <p className="row quiet-line"><span className="in-margin" /><span className="in-body">Opening…</span></p>}
         {entries.map((entry, index) => <section key={entry.key} className="entry" data-entry>
           {(index === 0 || !sameDay(entries[index - 1].at, entry.at)) && <p className="row day"><span className="in-margin" /><span className="in-body">{dayLine(entry.at)}</span></p>}
-          {entry.request && <Request message={entry.request} day={index === 0 || !sameDay(entries[index - 1].at, entry.at) ? dayLine(entry.at) : undefined} />}
+          {entry.request && <Request message={entry.request} />}
           {entry.items.map(item => item.run ? <Job key={item.run.id} job={item.run} bot={bots.get(item.run.botId)} helper={item.run.origin === 'teammate'} online={computer.online} computer={computer.name}
             asks={asks.filter(ask => ask.runId === item.run!.id)} writing={!!words[item.run.id]?.text} answer={answerOf(item.run, entry)} dock={phone ? dock : null} onWatch={onWatch} />
             // An answer stands with the work it came from. Anything else that was said stands on its own.
@@ -233,18 +233,21 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
 }
 
 /**
- * What the owner asked for. It is the heading of everything that came of it.
- * On a phone the day stands on the line of the time, and a request of many lines shows its first few until it is asked for whole,
- * so the heading never fills the screen before anything it led to.
+ * What the owner said: the one thing in the record that stands in a bubble, on the right, so it is told apart from
+ * what chomiii says at a glance. Its time stands in the bubble. On a phone a message of many lines shows its first few
+ * until it is asked for whole, so it never fills the screen before anything it led to.
  */
-function Request({ message, day }: { message: TeamMessage; /** The day, when this is the first thing said on it. */ day?: string }) {
+function Request({ message }: { message: TeamMessage }) {
   const [whole, setWhole] = useState(false)
   const many = message.text.length > 240 || message.text.split('\n').length > 6
-  return <article className="row request" data-long={message.text.length > 140 || message.text.includes('\n') || undefined} data-cut={many && !whole || undefined}>
-    <span className="in-margin"><time dateTime={message.at}>{clock(message.at)}</time>{day && <span className="request-day">{day}</span>}</span>
+  return <article className="row request" data-cut={many && !whole || undefined}>
+    <span className="in-margin" />
     <div className="in-body">
-      <h3><span className="visually-hidden">You: </span>{message.text}</h3>
-      {many && <button type="button" className="text-button request-whole" aria-expanded={whole} onClick={() => setWhole(!whole)}>{whole ? 'Show less' : 'Show all of it'}</button>}
+      <div className="bubble">
+        <h3><span className="visually-hidden">You: </span>{message.text}</h3>
+        {many && <button type="button" className="text-button request-whole" aria-expanded={whole} onClick={() => setWhole(!whole)}>{whole ? 'Show less' : 'Show all of it'}</button>}
+        <time dateTime={message.at}>{clock(message.at)}</time>
+      </div>
     </div>
   </article>
 }
