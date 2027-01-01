@@ -594,6 +594,8 @@ details[open] { display: grid; gap: 12px; }
   .choices button:active:not(:disabled) { background: var(--tint); border-color: var(--edge-strong); }
   .icon-button:active, .mic:active, .back:active, .viewer-turn:active:not(:disabled) { background: var(--hover); color: var(--ink); }
   .fold:active, .tabs a:active { color: var(--ink); }
+  /* A long press on a button or on a chat in the list is not a wish to select its words or to see what the link looks like. */
+  button, .chat-list li > a, .tabs a, .back, .new-chat { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 }
 
 /* A whole page in the width of a phone cannot be read. So there the frame is a window on the page, one and three quarter
