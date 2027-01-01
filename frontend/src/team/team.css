@@ -262,6 +262,8 @@ button.figure-frame:hover { border-color: var(--edge); }
 .dock-unfold:focus-visible { outline-offset: -2px; }
 .dock-title { grid-column: 1; font: 600 var(--t-15) var(--sans); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dock-gist { grid-column: 1; font: var(--t-13) var(--sans); color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.dock-gist s { text-decoration-thickness: 1px; }
+.dock-gist strong { font-weight: 600; color: var(--ink); }
 .dock-unfold svg { grid-column: 2; grid-row: 1 / span 2; color: var(--soft); }
 /* The question that is open: the thing itself, and the ways to answer under it. On a short window it is the part that
    gives way: its words scroll, and its buttons stay at its foot. */

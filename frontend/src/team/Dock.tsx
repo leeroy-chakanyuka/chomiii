@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { team, type Ask, type Bot } from './api'
-import { Answer, Thing, type Decide } from './Asks'
+import { Answer, Pieces, Thing, type Decide } from './Asks'
 import { Icon, Tick } from './parts'
 import { tick } from './phone'
-import { shapeOf } from './slip'
+import { gist, moveOf, shapeOf } from './slip'
 import { useAction } from './useAction'
 
 /** On a short window the open question gives way down to this: its name, a few lines of the thing itself, and its buttons. */
@@ -52,13 +52,20 @@ export function Dock({ asks, bot, onScreen }: { asks: Ask[]; bot?: Bot; onScreen
   </section>
 }
 
-/** A question that waits its turn: its name and its first line. Pressing it opens it in the place of the one that was open. */
+/**
+ * A question that waits its turn: its name and one line of what it is. A meeting that moves says the move there:
+ * the old day struck out, an arrow, the new time. Pressing the row opens it in the place of the one that was open.
+ */
 function Folded({ ask, onOpen }: { ask: Ask; onOpen: () => void }) {
-  const first = ask.detail.split('\n').find(line => line.trim())
+  const shape = shapeOf(ask)
+  const move = shape.kind === 'plain' ? moveOf(shape.rows) : null
+  const old = move?.was.filter(part => part.changed).map(part => part.text).join(', ')
+  const line = gist(ask)
   return <div className="dock-row" data-fold="closed">
     <button type="button" className="dock-unfold" aria-expanded={false} onClick={onOpen}>
-      <span className="dock-title">{shapeOf(ask).title}</span>
-      {first && <span className="dock-gist">{first}</span>}
+      <span className="dock-title">{shape.title}</span>
+      {move ? <span className="dock-gist">{old && <><s>{old}</s><span className="visually-hidden"> becomes </span><span aria-hidden="true"> → </span></>}<Pieces parts={move.will} side="will" /></span>
+        : line && <span className="dock-gist">{line}</span>}
       <Icon name="down" size={16} />
     </button>
   </div>

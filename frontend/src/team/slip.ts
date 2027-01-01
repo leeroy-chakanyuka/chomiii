@@ -71,6 +71,17 @@ export function moveOf(rows: Row[]): Move | null {
   return { was: was.map((text, at) => ({ text, changed: !sameStart(text, will[at]) })), will: will.map((text, at) => ({ text, changed: !sameStart(text, was[at]) })) }
 }
 
+/** One line of what a question is about, for where it is folded to a row: the subject of an email, the first words of a message, the limit of an order. */
+export function gist(ask: Pick<Ask, 'kind' | 'title' | 'detail' | 'choices'>): string {
+  const shape = shapeOf(ask)
+  switch (shape.kind) {
+    case 'email': return shape.rows.find(each => each.label === 'Subject')?.value ?? shape.words
+    case 'message': return shape.words
+    case 'order': return shape.upTo ? `Up to ${shape.upTo}. Buying has its own yes.` : 'Buying has its own yes.'
+    default: return shape.rows[0]?.value ?? shape.notes[0] ?? (ask.choices.length ? `${ask.choices.length} to choose from` : '')
+  }
+}
+
 /** Choices that are all built the same way ("Name, 08:00, R650") can be set in columns that line up. */
 export function columns(choices: string[]): string[][] | null {
   const split = choices.map(choice => choice.split(', '))
