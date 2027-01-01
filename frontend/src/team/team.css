@@ -13,17 +13,17 @@
 .tick[data-kind='ask'] { color: var(--warn); }
 .tick[data-kind='failed'] { color: var(--danger); }
 
-/* A face is the three strokes of the name. */
-.face { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 9%; border-radius: 34%; background: var(--wash); }
-.face i { width: 11%; height: 40%; border-radius: 9px; background: var(--tone); position: relative; }
+/* A teammate's face is the three strokes of the name, in its own colour. */
+.face { flex: none; display: inline-flex; align-items: flex-end; justify-content: center; gap: 12%; padding-bottom: 14%; }
+.face i { width: 12%; height: 42%; border-radius: 9px; background: var(--tone); position: relative; }
 .face i::before { content: ''; position: absolute; left: 0; bottom: 118%; width: 100%; aspect-ratio: 1; border-radius: 50%; background: var(--tone); }
-.face i:nth-child(2) { height: 46%; }
-[data-colour='green'] { --tone: #137767; --wash: #d9ebe3; }
-[data-colour='blue'] { --tone: #2a5f9e; --wash: #dbe7f5; }
-[data-colour='violet'] { --tone: #6a4c9c; --wash: #e7dff3; }
-[data-colour='amber'] { --tone: #92600a; --wash: #f6e6c4; }
-[data-colour='rose'] { --tone: #a8395a; --wash: #f7dde4; }
-[data-colour='slate'] { --tone: #4d5f66; --wash: #e0e6e8; }
+.face i:nth-child(2) { height: 52%; }
+[data-colour='green'] { --tone: #137767; }
+[data-colour='blue'] { --tone: #2a5f9e; }
+[data-colour='violet'] { --tone: #6a4c9c; }
+[data-colour='amber'] { --tone: #92600a; }
+[data-colour='rose'] { --tone: #a8395a; }
+[data-colour='slate'] { --tone: #4d5f66; }
 
 /* ---- the index: every chat, with times that line up and a plain word on the ones that need you ---- */
 .chat-list { width: 304px; flex: none; display: flex; flex-direction: column; background: var(--mist); border-right: 1px solid var(--line); min-height: 0; }
@@ -295,15 +295,15 @@ details[open] { display: grid; gap: 12px; }
 .link-body { margin-top: 16px; }
 
 /* teammates */
-.starters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.starters button { display: grid; justify-items: center; gap: 7px; border: 1px solid var(--line); background: var(--card); border-radius: 14px; padding: 13px 4px; font-size: 13px; font-weight: 620; }
+.starters { display: flex; flex-wrap: wrap; gap: 8px; }
+.starters button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px 0 8px; border: 1px solid var(--edge); border-radius: var(--r-2); background: var(--card); font-weight: 600; }
 .starters button:hover { border-color: var(--edge-strong); }
 .colours { border: 0; margin: 0; padding: 0; display: flex; gap: 8px; }
 .colours legend { margin-bottom: 8px; padding: 0; }
 .colours input { position: absolute; opacity: 0; }
-.colours .face { cursor: pointer; }
-.colours input:checked + .face { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--tone); }
-.colours input:focus-visible + .face { outline: 3px solid var(--ring); outline-offset: 5px; }
+.colours .face { cursor: pointer; border: 1px solid var(--edge); border-radius: var(--r-2); width: 44px !important; height: 44px !important; }
+.colours input:checked + .face { border-color: var(--ink); outline: 1px solid var(--ink); }
+.colours input:focus-visible + .face { outline: 2px solid var(--ring); outline-offset: 2px; }
 
 .files pre { margin: 0; padding: 12px 16px; border-radius: var(--r-2); background: var(--mist); font: 14px/24px var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .files .rows li { padding: 0; }
