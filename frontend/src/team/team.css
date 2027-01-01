@@ -486,10 +486,13 @@ details[open] { display: grid; gap: 12px; }
   .slip-buttons .text-button { grid-column: 1 / -1; justify-self: start; min-height: 44px; margin-left: 0; }
   .slip-buttons .text-button::after { inset: 0 -8px; }
   .slip[data-ask='takeover'] .slip-buttons { grid-template-columns: minmax(0, 1fr); }
+  .choices button { min-height: 48px; }
   /* The box to type in is right under the question and says "Type your answer". A second one in the slip is one too many. */
   .slip-typed { display: none; }
   /* What waits for an answer waits now: it does not need the time above it. */
   .slip-row[data-needs-you] > time.in-margin { display: none; }
+  .stop { min-height: 44px; padding: 0 16px; font: 600 var(--t-15) var(--sans); }
+  .stop::after { content: none; }
 
   /* Settings: five names in one row that slides when the phone is narrow. */
   .tabs { margin: -16px -16px 24px; padding: 0 16px; gap: 20px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; font: var(--t-15) var(--sans); }
@@ -500,6 +503,7 @@ details[open] { display: grid; gap: 12px; }
   .address:first-child input { font-size: 16px; }
   .address { flex-wrap: wrap; }
   .address input { flex: 1 1 60%; }
+  .address .outline-button { min-height: 48px; }
 
   /* The viewer: the picture has the whole screen above, and everything that is pressed is in one row at the bottom. */
   .viewer[open] { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
