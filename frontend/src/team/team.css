@@ -133,7 +133,8 @@
 /* The line being worked on now. It is the only thing on the page that moves. */
 .now { min-height: 44px; align-items: center; }
 .now .in-body { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.now .in-body > span { font-weight: 600; overflow-wrap: anywhere; }
+/* One line, always: what is being done can be long, and the line must not grow and push the page. */
+.now .in-body > span { min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stop { position: relative; min-height: 32px; padding: 0 12px; font: 600 var(--t-13) var(--sans); }
 .stop::after { content: ''; position: absolute; inset: -6px; }
 
