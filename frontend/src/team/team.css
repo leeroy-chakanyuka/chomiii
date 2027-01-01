@@ -283,13 +283,16 @@ details[open] { display: grid; gap: 12px; }
 .memories li[data-status='superseded'] p { color: var(--soft); }
 .memories li[data-status='suggested'] { padding-left: 16px; border-left: 3px solid var(--warn); }
 
-/* connections */
-.link-card { border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
-.link-head { display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap; }
+/* connections: three lines, each with its state and one button */
+.link-card { padding: 16px 0; border-top: 1px solid var(--line); }
+.stack > .link-card { margin-top: -16px; }
+.stack > .link-card:first-child, .stack > .next + .link-card { margin-top: 0; }
+.stack > .link-card:first-child { border-top: 0; padding-top: 0; }
+.link-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
 .link-head > div:first-child { flex: 1 1 180px; min-width: 0; }
-.link-head p { display: flex; align-items: baseline; gap: 8px; margin-top: 3px; color: var(--soft); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.link-head p { display: flex; align-items: baseline; gap: 8px; color: var(--soft); overflow-wrap: anywhere; }
 .link-head .confirm { flex: 1 1 100%; }
-.link-body { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.link-body { margin-top: 16px; }
 
 /* teammates */
 .starters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
