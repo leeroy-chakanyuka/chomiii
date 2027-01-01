@@ -62,7 +62,7 @@ export function Slip({ ask, busy, decide, onScreen, shared = false, kept = false
             {inColumns ? inColumns[index].map((part, place) => <span key={place}>{part}</span>) : <span>{choice}</span>}</button>)}
         </div>}
         <div className="slip-typed">
-          <input aria-label="Your answer" placeholder={ask.choices.length ? 'Or type an answer' : 'Type an answer'} value={answer} onChange={event => setAnswer(event.target.value)} />
+          <input aria-label="Your answer" enterKeyHint="send" autoComplete="off" placeholder={ask.choices.length ? 'Or type an answer' : 'Type an answer'} value={answer} onChange={event => setAnswer(event.target.value)} />
           <button type="submit" className="outline-button" disabled={busy || !answer.trim()}>Answer</button>
         </div>
       </form>

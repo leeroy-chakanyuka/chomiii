@@ -48,7 +48,7 @@ export function Screen({ threadId, onClose }: { threadId: string; onClose: () =>
   return <Panel title="chomiii’s browser" wide onClose={onClose}>
     <form className="address" onSubmit={event => { event.preventDefault(); if (address.trim()) send({ type: 'goto', url: address.trim() }); setAddress('') }}>
       <button type="button" className="outline-button" aria-label="Go back a page" onClick={() => send({ type: 'back' })}><Icon name="back" /></button>
-      <input aria-label="Web address" placeholder={shot?.url && shot.url !== 'about:blank' ? shot.url : 'Type a web address'} value={address} onChange={event => setAddress(event.target.value)} />
+      <input aria-label="Web address" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="go" placeholder={shot?.url && shot.url !== 'about:blank' ? shot.url : 'Type a web address'} value={address} onChange={event => setAddress(event.target.value)} />
       <button type="submit" className="outline-button" disabled={!address.trim()}>Go</button>
     </form>
     <div className="screen" tabIndex={0} role="application" aria-label="Live browser. Click it, then type. Press Shift and Tab together to leave it."
@@ -68,7 +68,7 @@ export function Screen({ threadId, onClose }: { threadId: string; onClose: () =>
     </div>
     {shot && error && <p role="alert" className="error">{error}</p>}
     <form className="address" onSubmit={event => { event.preventDefault(); if (typing) send({ type: 'text', text: typing }); setTyping('') }}>
-      <input aria-label="Type into the page" placeholder="On a phone: tap a box above, then type here" value={typing} onChange={event => setTyping(event.target.value)} autoComplete="off" />
+      <input aria-label="Type into the page" placeholder="On a phone: tap a box above, then type here" value={typing} onChange={event => setTyping(event.target.value)} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="send" />
       <button type="submit" className="outline-button" disabled={!typing}>Type it</button>
       <button type="button" className="outline-button" onClick={() => send({ type: 'key', key: 'Enter' })}>Enter</button>
       <button type="button" className="outline-button" onClick={() => send({ type: 'scroll', dy: 500 })}>Scroll</button>

@@ -36,6 +36,7 @@ export function Composer({ area, text, onText, hint, busy, online, voice, onSend
     <form className="team-composer" onSubmit={event => { event.preventDefault(); send(text, false) }}>
       <label className="visually-hidden" htmlFor="team-message">Message</label>
       <textarea ref={area} id="team-message" rows={1} maxLength={8000} value={voice.heard || text} placeholder={hint} readOnly={!!voice.heard}
+        enterKeyHint="send" autoCapitalize="sentences" autoComplete="off"
         onPointerDown={ready} onChange={event => { ready(); onText(event.target.value) }}
         onKeyDown={event => {
           if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); send(text, false) }
