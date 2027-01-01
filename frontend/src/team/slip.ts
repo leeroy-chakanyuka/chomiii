@@ -53,6 +53,24 @@ export function shapeOf(ask: Pick<Ask, 'kind' | 'title' | 'detail'>): Shape {
   return { kind: 'plain', title, rows, notes: notes(rest) }
 }
 
+/** One piece of a day and time ("Thu 31 Dec", "11:00"), and whether the other side says something else there. */
+export interface Part { text: string; changed: boolean }
+/** Something that moves in time: what it is now and what it will be, piece by piece, so only what really changes is marked. */
+export interface Move { was: Part[]; will: Part[] }
+
+/** An hour and the same hour with its end ("11:00", "11:00 to 11:30") say the same start. */
+const sameStart = (one = '', other = '') => one === other || one.split(' to ')[0] === other.split(' to ')[0]
+
+/**
+ * The rows "Now" and "New" of a meeting that moves, read side by side. In "Thu 31 Dec, 11:00" and "Fri 1 Jan, 11:00 to 11:30"
+ * the day changes and the hour does not. Null when the rows are not there.
+ */
+export function moveOf(rows: Row[]): Move | null {
+  const was = rows.find(each => each.label === 'Now')?.value.split(', '), will = rows.find(each => each.label === 'New')?.value.split(', ')
+  if (!was || !will) return null
+  return { was: was.map((text, at) => ({ text, changed: !sameStart(text, will[at]) })), will: will.map((text, at) => ({ text, changed: !sameStart(text, was[at]) })) }
+}
+
 /** Choices that are all built the same way ("Name, 08:00, R650") can be set in columns that line up. */
 export function columns(choices: string[]): string[][] | null {
   const split = choices.map(choice => choice.split(', '))

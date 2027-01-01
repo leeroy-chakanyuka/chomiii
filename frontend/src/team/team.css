@@ -164,8 +164,13 @@
 .slip-rows dt { color: var(--soft); }
 .slip-rows dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
 .slip-rows .exact { font: var(--t-mono) var(--mono); }
+/* A meeting that moves. The old time is soft and what changes in it is struck out. The new time is in full ink,
+   a size larger, and what changes in it is strong. The two cannot be taken for each other. */
 .slip-rows [data-was] dd { color: var(--soft); }
-.slip-rows [data-will] dd { font-weight: 600; }
+.slip-rows s { text-decoration-thickness: 1px; }
+.slip-rows [data-will] dt { align-self: baseline; color: var(--ink); font-weight: 600; }
+.slip-rows [data-will] dd { font: var(--t-17) var(--sans); color: var(--ink); }
+.slip-rows [data-will] strong { font-weight: 600; }
 .slip-words { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font: var(--t-17) var(--sans); color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
 .slip-words.short { display: -webkit-box; -webkit-line-clamp: 9; -webkit-box-orient: vertical; overflow: hidden; }
 .slip-note { margin-top: 8px; color: var(--soft); }

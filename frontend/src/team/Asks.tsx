@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { team, type Ask, type Bot } from './api'
 import { Tick, type TickKind } from './parts'
 import { tick } from './phone'
-import { columns, said, shapeOf, type Row } from './slip'
+import { columns, moveOf, said, shapeOf, type Part, type Row } from './slip'
 import { useAction } from './useAction'
 import { clock } from './when'
 
@@ -29,10 +29,19 @@ export function Said({ ask, outcome }: { ask: Ask; /** What came of it, once tha
   return <p className="said" data-status={ask.status}><Tick kind={mark(ask)} /><span>{said(ask)}</span>{outcome && <span className="said-then">{outcome}</span>}</p>
 }
 
+/** A day and time in its pieces. On the old side what changes is struck out, on the new side it is strong. */
+export function Pieces({ parts, side }: { parts: Part[]; side: 'was' | 'will' }) {
+  return <>{parts.map((part, at) => <Fragment key={at}>{at > 0 && ', '}{!part.changed ? part.text : side === 'was' ? <s>{part.text}</s> : <strong>{part.text}</strong>}</Fragment>)}</>
+}
+
 function Rows({ rows }: { rows: Row[] }) {
-  const change = rows.some(row => row.label === 'Now') && rows.some(row => row.label === 'New')
-  return <dl className="slip-rows">{rows.map(row => <div key={row.label} data-was={change && row.label === 'Now' || undefined} data-will={change && row.label === 'New' || undefined}>
-    <dt>{row.label}</dt><dd className={row.exact ? 'exact' : undefined}>{row.value}</dd></div>)}</dl>
+  // A meeting that moves: "Now" is soft with the old day struck out, "New" is in full ink with the new day strong.
+  const move = moveOf(rows)
+  return <dl className="slip-rows">{rows.map(row => {
+    const side = !move ? undefined : row.label === 'Now' ? 'was' : row.label === 'New' ? 'will' : undefined
+    return <div key={row.label} data-was={side === 'was' || undefined} data-will={side === 'will' || undefined}>
+      <dt>{row.label}</dt><dd className={row.exact ? 'exact' : undefined}>{move && side ? <Pieces parts={move[side]} side={side} /> : row.value}</dd></div>
+  })}</dl>
 }
 
 /**
