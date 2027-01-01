@@ -536,7 +536,7 @@ details[open] { display: grid; gap: 12px; }
   .stop::after { content: none; }
 
   /* Settings: five names in one row that slides when the phone is narrow. */
-  .tabs { margin: -16px -16px 24px; padding: 0 16px; gap: 20px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; font: var(--t-15) var(--sans); }
+  .tabs { margin: -16px -16px 24px; padding: 0 16px; gap: 20px; overflow-x: auto; overscroll-behavior-x: contain; scroll-padding-inline: 16px; scrollbar-width: none; font: var(--t-15) var(--sans); }
   .tabs::-webkit-scrollbar { display: none; }
   .tabs a { flex: none; padding: 12px 0; }
   /* Under 16px a phone zooms in when a field is tapped. */
