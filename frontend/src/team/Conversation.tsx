@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import { MarkdownReply } from '../MarkdownReply'
-import { team, type JobRun, type TeamMessage, type TeamState, type Thread, type ThreadDetail, type Words } from './api'
+import { team, type Ask, type JobRun, type TeamMessage, type TeamState, type Thread, type ThreadDetail, type Words } from './api'
 import { arriveAt } from './arriving'
 import { Asks } from './Asks'
 import { replyHint, time, usesBrowser, type SetupStep } from './chats'
@@ -65,6 +65,11 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
   const watch = computer.online && (usesBrowser(runs) || open.some(ask => ask.kind === 'takeover'))
   const missing = steps.some(step => step.id !== 'google' && step.state === 'now')
   const live = waiting.length > 0 || runs.some(item => OPEN.includes(item.status))
+  // The box on a phone is narrow, and what it says must fit on one line. "Yes to all" is right above it there.
+  const kinds = (kind: Ask['kind']) => open.filter(ask => ask.kind === kind).length
+  // A typed yes never buys, so the hint never sounds as if it did: "Yes, buy it" is the only way, and its slip says so.
+  const short = !phone || kinds('question') || kinds('takeover') || !kinds('approval') ? null : kinds('approval') > 1 ? 'Or type “yes”' : 'Type “yes” or “no”'
+  const hint = short ?? replyHint(open) ?? `Message ${owner?.name ?? 'chomiii'}`
 
   useEffect(() => { arriveAt(heading.current, area.current) }, [])
   useEffect(() => { if (detail) settle(detail) }, [detail, settle, outbox.outbox])
@@ -195,7 +200,7 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
       {notice}
       {computer.paired && !computer.online && <p className="quiet-note">{computer.name} is off. Your message waits here until it is back on.</p>}
       <div className="thread-dock" ref={setDock} />
-      <Composer area={area} text={text} onText={setText} hint={replyHint(open) ?? `Message ${owner?.name ?? 'chomiii'}`} busy={mine.some(item => item.state === 'sending')}
+      <Composer area={area} text={text} onText={setText} hint={hint} busy={mine.some(item => item.state === 'sending')}
         online={computer.online} voice={voice} onSend={say} />
     </div>
   </>, <div className="thread-buttons">
