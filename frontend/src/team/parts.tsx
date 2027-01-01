@@ -21,8 +21,8 @@ export function Sheet({ label, onClose, children, className = 'sheet', onCancel 
     const sheet = box.current
     if (!sheet || sheet.open || typeof sheet.showModal !== 'function') return
     sheet.showModal()
-    // The sheet itself has the focus, unless something in it asked for it: no button looks pressed, and no keyboard comes up.
-    if (!sheet.querySelector(':focus')) sheet.focus()
+    // The sheet itself has the focus, not the first thing in it: no button looks pressed, and no keyboard comes up.
+    sheet.focus()
   }, [])
   // The dialog fills nothing but its own box, so a press that lands on the dialog itself landed on the page behind.
   return <dialog ref={box} className={className} aria-label={label} tabIndex={-1} onClose={onClose} onCancel={onCancel}
