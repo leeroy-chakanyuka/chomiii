@@ -211,12 +211,18 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
 
 /**
  * What the owner asked for. It is the heading of everything that came of it.
- * On a phone the day stands on the line of the time.
+ * On a phone the day stands on the line of the time, and a request of many lines shows its first few until it is asked for whole,
+ * so the heading never fills the screen before anything it led to.
  */
 function Request({ message, day }: { message: TeamMessage; /** The day, when this is the first thing said on it. */ day?: string }) {
-  return <article className="row request" data-long={message.text.length > 140 || message.text.includes('\n') || undefined}>
+  const [whole, setWhole] = useState(false)
+  const many = message.text.length > 240 || message.text.split('\n').length > 6
+  return <article className="row request" data-long={message.text.length > 140 || message.text.includes('\n') || undefined} data-cut={many && !whole || undefined}>
     <span className="in-margin"><time dateTime={message.at}>{clock(message.at)}</time>{day && <span className="request-day">{day}</span>}</span>
-    <h3 className="in-body"><span className="visually-hidden">You: </span>{message.text}</h3>
+    <div className="in-body">
+      <h3><span className="visually-hidden">You: </span>{message.text}</h3>
+      {many && <button type="button" className="text-button request-whole" aria-expanded={whole} onClick={() => setWhole(!whole)}>{whole ? 'Show less' : 'Show all of it'}</button>}
+    </div>
   </article>
 }
 
