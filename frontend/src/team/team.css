@@ -496,4 +496,9 @@ details[open] { display: grid; gap: 12px; }
     .figure-where { display: block; position: relative; height: 2px; margin-top: -2px; pointer-events: none; }
     .figure-where i { display: block; width: calc(100% / var(--larger)); height: 100%; background: var(--ink); }
   }
+  /* The live screen in a sheet, the same way: a window on the page that slides sideways. A tap lands where it is made. */
+  .panel.sheet .screen { display: block; aspect-ratio: auto; margin-inline: -16px; border-inline: 0; border-radius: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .panel.sheet .screen::-webkit-scrollbar { display: none; }
+  .panel.sheet .screen img { width: 175%; max-width: none; height: auto; }
+  .panel.sheet .screen:focus { outline-offset: -2px; }
 }
