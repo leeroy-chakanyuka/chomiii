@@ -72,7 +72,9 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
   const kinds = (kind: Ask['kind']) => open.filter(ask => ask.kind === kind).length
   // A typed yes never buys, so the hint never sounds as if it did: "Yes, buy it" is the only way, and its slip says so.
   const short = !phone || kinds('question') || kinds('takeover') || !kinds('approval') ? null : kinds('approval') > 1 ? 'Or type “yes”' : 'Type “yes” or “no”'
-  const hint = short ?? replyHint(open) ?? `Message ${owner?.name ?? 'chomiii'}`
+  // One question is open: what is typed in the box is its answer, so the box says so.
+  const asked = open.filter(ask => ask.kind === 'question')
+  const hint = asked.length === 1 && asked[0].choices.length ? 'Or type an answer' : short ?? replyHint(open) ?? `Message ${owner?.name ?? 'chomiii'}`
   // A phone shows one chat at a time, so the way back says how many of the others are waiting.
   const others = state.threads.filter(each => each.id !== id && (each.activity === 'waiting' || state.asks.some(ask => ask.threadId === each.id))).length
 
@@ -82,7 +84,8 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
   const say = (said: string, spoken = false) => {
     follow.current = true
     aloud.current = spoken ? id : null
-    void outbox.say(id, said)
+    if (asked.length === 1) void run(() => team.decide([asked[0].id], 'answered', said))
+    else void outbox.say(id, said)
   }
 
   // Someone who spoke gets the answer spoken, and hears when a yes is needed.
