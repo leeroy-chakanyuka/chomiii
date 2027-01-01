@@ -88,6 +88,10 @@
 .record { max-width: 944px; margin: 0 auto; padding: 32px 32px 48px; }
 .older { display: block; margin: 0 0 24px calc(var(--margin) + var(--gap)); }
 .chat-list .older { margin: 16px 24px 0; }
+.gone { margin: auto; padding: 24px; max-width: 26rem; display: grid; gap: 12px; justify-items: start; }
+.gone h2 { font: 600 var(--t-28) var(--sans); letter-spacing: -.01em; }
+.gone p { color: var(--soft); font: var(--t-17) var(--sans); overflow-wrap: anywhere; }
+.gone .primary-button { margin-top: 12px; }
 
 /* An entry: what was asked, what was done, what was answered. A hairline between one and the next. */
 .entry + .entry, .entry + .slips, .entry + .setup { margin-top: 48px; padding-top: 48px; border-top: 1px solid var(--line); }
@@ -100,8 +104,6 @@
 .unsent { margin-top: 12px; padding-left: 16px; border-left: 3px solid var(--danger); display: grid; gap: 12px; }
 .unsent p { color: var(--danger); }
 .unsent div { display: flex; gap: 8px; }
-.gone { margin: auto; padding: 24px; max-width: 420px; display: grid; gap: 14px; justify-items: center; text-align: center; line-height: 1.5; }
-.gone p { margin: 0; color: var(--soft); overflow-wrap: anywhere; }
 .quiet-line { color: var(--soft); padding: 2px 0; }
 .letter + .quiet-line, .figure + .quiet-line { margin-top: 16px; }
 .letter { margin-top: 24px; }
@@ -350,12 +352,12 @@ details[open] { display: grid; gap: 12px; }
 .shot-name span + span { font-family: var(--sans); color: var(--link); }
 .viewer-keys { flex: none; font: var(--t-13) var(--sans); color: var(--soft); white-space: nowrap; }
 
-/* sign in */
-.gate { min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; align-items: stretch; gap: 16px; width: min(100% - 40px, 380px); margin: 0 auto; }
-.gate .wordmark { font-size: 46px; }
-.gate > p { margin: 0 0 10px; color: var(--soft); line-height: 1.5; }
+/* ---- sign in, and the moment before the page is there ---- */
+.gate { min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; align-items: stretch; gap: 16px; width: min(100% - 48px, 360px); margin: 0 auto; }
+.gate .wordmark { margin-bottom: 16px; }
+.gate > p { margin-bottom: 8px; color: var(--soft); font: var(--t-17) var(--sans); }
 .gate .stack > .primary-button { align-self: stretch; }
-.gate > .text-button { align-self: center; }
+.gate > .text-button { align-self: flex-start; margin-top: 8px; }
 
 /* ---- what moves, and only to say that something changed ---- */
 @keyframes turn { to { transform: rotate(1turn); } }
