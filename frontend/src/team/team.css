@@ -563,6 +563,23 @@ details[open] { display: grid; gap: 12px; }
   .viewer-count { min-width: 3.5em; margin-inline: 0; text-align: center; }
 }
 
+/* A phone on its side, or any window this low: the picture gets the whole height, and what is pressed stands in a column
+   beside it, under the right thumb. The strip is left out: a swipe, Back and Next go through the pictures. */
+@media (max-height: 500px) and (min-width: 761px) {
+  .viewer[open] { padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+    grid-template: "track says says says" minmax(0, 1fr) "track back count next" auto "track close size size" auto / minmax(0, 1fr) 48px minmax(72px, auto) 48px; }
+  .viewer-track { border-top: 0; border-right: 1px solid var(--line); }
+  .viewer-stage, .viewer[data-full] .viewer-stage { padding: 8px; }
+  .viewer-says { align-self: start; max-width: 208px; padding: 16px 12px 8px 16px; flex-direction: column; gap: 4px; font: 600 var(--t-15) var(--sans); }
+  .viewer > nav { display: none; }
+  .viewer-count { min-width: 0; margin: 0; text-align: center; }
+  .viewer-turn { align-self: center; width: 48px; height: 48px; border: 0; border-radius: var(--r-2); background: none; }
+  .viewer-turn:disabled { color: var(--ink); opacity: .25; }
+  .viewer-close { justify-self: center; margin: 4px 0 max(8px, env(safe-area-inset-bottom)); }
+  .viewer .viewer-size { justify-self: stretch; min-height: 44px; margin: 4px 8px max(8px, env(safe-area-inset-bottom)) 0; font: 600 var(--t-15) var(--sans); }
+  .viewer-size::after { content: none; }
+}
+
 /* A finger: nothing waits for a pointer to come near, and what was pressed does not stay lit. */
 @media (hover: none) {
   .chat-list li:hover:not([data-open]) { background: none; }
