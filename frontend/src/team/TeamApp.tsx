@@ -86,8 +86,8 @@ function Team({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
   }, [place, route, last, state, threads])
   useEffect(() => { if (place !== 'settings' && place !== 'pair') from.current = at }, [place, at])
   // Back at the list, the chat that was open is where the focus is. Not when the page opens on the list: nothing was open then.
-  const arrived = useRef(false)
-  useEffect(() => { if (place === 'chats' && arrived.current) document.querySelector<HTMLElement>('.chat-list [aria-current]')?.focus(); arrived.current = true }, [place])
+  const was = useRef(place)
+  useEffect(() => { if (place === 'chats' && was.current !== 'chats') document.querySelector<HTMLElement>('.chat-list [aria-current]')?.focus(); was.current = place }, [place])
   useNudge(waiting)
   useEffect(watchKeyboard, [])
 
