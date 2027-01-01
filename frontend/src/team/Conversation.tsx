@@ -9,7 +9,7 @@ import { Composer } from './Composer'
 import { Job } from './Job'
 import { useDraft } from './keep'
 import { Icon } from './parts'
-import { PHONE, useMedia } from './phone'
+import { PHONE, TOUCH, matches, useMedia } from './phone'
 import { SetupCard } from './SetupCard'
 import { Unsent } from './Unsent'
 import { useAction } from './useAction'
@@ -138,13 +138,28 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
     if (box && tall.current !== null) box.scrollTop += box.scrollHeight - tall.current
     tall.current = null
   }, [older])
+  // The newest of these, for the watcher below that is set up once.
+  const place = useRef(toEnd)
+  place.current = toEnd
+  const going = useRef(live)
+  going.current = live
   useEffect(() => {
-    // Also when the chat first appears on a phone, or the keyboard changes its height.
-    if (!scroll.current || typeof ResizeObserver === 'undefined') return
-    const sized = new ResizeObserver(toEnd)
-    sized.observe(scroll.current)
+    const box = scroll.current
+    if (!box || typeof ResizeObserver === 'undefined') return
+    let before = box.clientHeight
+    const sized = new ResizeObserver(() => {
+      const less = before - box.clientHeight
+      const first = !before
+      before = box.clientHeight
+      // Under a finger the height changes because the keyboard came up or went away: the last line that could be read
+      // stays where it was, as in any chat. Not when the chat has just appeared, not while work is followed at its end,
+      // and not while the record is held at the first of the questions: that one stays on top.
+      if (matches(TOUCH) && !first && !held.current && !(going.current && follow.current)) box.scrollTop += less
+      // Anywhere else the record stands where it stands when the chat is opened, as it always did on a computer.
+      else place.current()
+    })
+    sized.observe(box)
     return () => sized.disconnect()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const frame = (body: ReactNode) => <section className="thread" aria-label={`Chat: ${title}`}>
