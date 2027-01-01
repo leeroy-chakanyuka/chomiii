@@ -11,9 +11,13 @@ function warm() {
   void team.ask('warm').catch(() => {})
 }
 
-export function Composer({ area, text, onText, hint, busy, online, voice, onSend, children }: {
+/**
+ * The one place to type. When chomiii has something to ask, the questions (`asking`) grow out of the top of it,
+ * in the same card, so the answer is where the hands already are.
+ */
+export function Composer({ area, text, onText, hint, busy, online, voice, onSend, asking, children }: {
   area: RefObject<HTMLTextAreaElement>; text: string; onText: (text: string) => void; hint: string; busy: boolean; online: boolean
-  voice: Voice; onSend: (text: string, aloud: boolean) => void; children?: ReactNode
+  voice: Voice; onSend: (text: string, aloud: boolean) => void; asking?: ReactNode; children?: ReactNode
 }) {
   const send = (said: string, aloud: boolean) => {
     if (!said.trim()) return
@@ -34,6 +38,7 @@ export function Composer({ area, text, onText, hint, busy, online, voice, onSend
   return <>
     {voice.problem && <p role="alert" className="error">{voice.problem}</p>}
     <div className="composer-card">
+      {asking}
       <form className="team-composer" onSubmit={event => { event.preventDefault(); send(text, false) }}>
         <label className="visually-hidden" htmlFor="team-message">Message</label>
         <textarea ref={area} id="team-message" rows={1} maxLength={8000} value={voice.heard || text} placeholder={hint} readOnly={!!voice.heard}

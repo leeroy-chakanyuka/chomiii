@@ -2,10 +2,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefO
 import { MarkdownReply } from '../MarkdownReply'
 import { team, type Ask, type JobRun, type TeamMessage, type TeamState, type Thread, type ThreadDetail, type Words } from './api'
 import { arriveAt } from './arriving'
-import { Asks } from './Asks'
 import { ChatMenu } from './ChatMenu'
 import { replyHint, time, usesBrowser, type SetupStep } from './chats'
 import { Composer } from './Composer'
+import { Dock } from './Dock'
 import { Job } from './Job'
 import { useDraft } from './keep'
 import { Icon, Tick } from './parts'
@@ -38,10 +38,8 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
   const follow = useRef(true)
   const tall = useRef<number | null>(null)
   const { settle } = outbox
-  // On a phone the thumb is at the bottom: "Yes to all" stands there, above the box to type in, and the rest of
-  // what can be done with a chat waits in a sheet behind one button.
+  // On a phone the rest of what can be done with a chat waits in a sheet behind one button.
   const phone = useMedia(PHONE)
-  const [dock, setDock] = useState<HTMLElement | null>(null)
   const [menu, setMenu] = useState(false)
 
   const pages = detail ? [...older, detail] : older
@@ -61,14 +59,13 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
   const waiting = mine.filter(item => !item.message && !(item.state === 'sent' && messages.length))
   const asks = detail?.asks ?? []
   const open = asks.filter(ask => ask.status === 'pending')
-  const loose = open.filter(ask => !runs.some(item => item.id === ask.runId))
   const title = thread?.title ?? detail?.thread.title ?? mine[0]?.text ?? 'Chat'
   const owner = bots.get((thread ?? detail?.thread)?.botId ?? '')
   const { computer } = state
   const watch = computer.online && (usesBrowser(runs) || open.some(ask => ask.kind === 'takeover'))
   const missing = steps.some(step => step.id !== 'google' && step.state === 'now')
   const live = waiting.length > 0 || runs.some(item => OPEN.includes(item.status))
-  // The box on a phone is narrow, and what it says must fit on one line. "Yes to all" is right above it there.
+  // The box on a phone is narrow, and what it says must fit on one line. "Yes to all" is right above it.
   const kinds = (kind: Ask['kind']) => open.filter(ask => ask.kind === kind).length
   // A typed yes never buys, so the hint never sounds as if it did: "Yes, buy it" is the only way, and its slip says so.
   const short = !phone || kinds('question') || kinds('takeover') || !kinds('approval') ? null : kinds('approval') > 1 ? 'Or type “yes”' : 'Type “yes” or “no”'
@@ -215,11 +212,10 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
           {(index === 0 || !sameDay(entries[index - 1].at, entry.at)) && <p className="row day"><span className="in-margin" /><span className="in-body">{dayLine(entry.at)}</span></p>}
           {entry.request && <Request message={entry.request} />}
           {entry.items.map(item => item.run ? <Job key={item.run.id} job={item.run} bot={bots.get(item.run.botId)} helper={item.run.origin === 'teammate'} online={computer.online} computer={computer.name}
-            asks={asks.filter(ask => ask.runId === item.run!.id)} writing={!!words[item.run.id]?.text} answer={answerOf(item.run, entry)} dock={phone ? dock : null} onWatch={onWatch} />
+            asks={asks.filter(ask => ask.runId === item.run!.id)} writing={!!words[item.run.id]?.text} answer={answerOf(item.run, entry)} />
             // An answer stands with the work it came from. Anything else that was said stands on its own.
             : item.message!.runId && entry.items.some(other => other.run?.id === item.message!.runId) ? null : <Letter key={item.message!.id} message={item.message!} after={entry.request} />)}
         </section>)}
-        {loose.length > 0 && <Asks asks={loose} bot={bots.get(loose[0].botId)} dock={phone ? dock : null} onScreen={onWatch} />}
         {waiting.map(item => <section key={item.key} className="entry" data-entry><Unsent item={item} onRetry={() => void outbox.retry(item.key)}
           onEdit={() => { setText([item.text, text].filter(Boolean).join('\n')); outbox.take(item.key); area.current?.focus() }} /></section>)}
         {missing && <SetupCard steps={steps} onSkip={onSkip} />}
@@ -228,9 +224,8 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
     <div className="thread-foot">
       {notice}
       {computer.paired && !computer.online && <p className="quiet-note">{computer.name} is off. Your message waits here until it is back on.</p>}
-      <div className="thread-dock" ref={setDock} />
       <Composer area={area} text={text} onText={setText} hint={hint} busy={mine.some(item => item.state === 'sending')}
-        online={computer.online} voice={voice} onSend={say} />
+        online={computer.online} voice={voice} onSend={say} asking={<Dock asks={asks} bot={bots.get(open[0]?.botId ?? '') ?? owner} onScreen={onWatch} />} />
     </div>
   </>)
 }

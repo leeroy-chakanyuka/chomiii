@@ -237,9 +237,13 @@ button.figure-frame:hover { border-color: var(--edge); }
 .setup-buttons { display: flex; align-items: center; gap: 24px; margin-top: 8px; }
 
 /* ---- the composer: the next line of the record ---- */
-.thread-foot { flex: none; width: 100%; max-width: 944px; margin: 0 auto; padding: 8px 32px 24px; }
+/* The foot gives way before the top bar does: when what is asked is taller than the window, the words of the open
+   question scroll, and every question and every button stays in sight. */
+.thread-foot { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; width: 100%; max-width: 944px; margin: 0 auto; padding: 8px 32px 24px; }
 /* The composer is the next line of the record, so it keeps the measure of the words above it. */
-.thread-foot > * { margin-left: calc(var(--margin) + var(--gap)); max-width: 38rem; }
+.thread-foot > * { flex: none; margin-left: calc(var(--margin) + var(--gap)); max-width: 38rem; }
+.thread-foot > .composer-card { flex: 0 1 auto; }
+/* One card: the box to type in, and above it, when there is one, what chomiii asks. One edge, no shadow, no tint. */
 .composer-card { display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--edge); border-radius: var(--r-3); background: var(--card); }
 .composer-card:has(.team-composer:focus-within) { border-color: var(--green); outline: 1px solid var(--green); }
 .team-composer { flex: none; display: flex; align-items: flex-end; gap: 4px; padding: 5px; }
