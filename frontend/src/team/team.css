@@ -555,7 +555,7 @@ details[open] { display: grid; gap: 12px; }
   .shot { width: 72px; }
   .viewer-close, .viewer-turn, .viewer-count { margin-block: 4px 8px; }
   .viewer-close { justify-self: start; width: 48px; height: 48px; margin-inline: 4px 0; }
-  .viewer .viewer-size { justify-self: start; min-height: 44px; margin: 4px 0 8px 4px; padding: 0 16px; font: 600 var(--t-15) var(--sans); }
+  .viewer .viewer-size { justify-self: start; min-height: 44px; margin: 4px 0 8px 8px; padding: 0 16px; font: 600 var(--t-15) var(--sans); }
   .viewer-size::after { content: none; }
   .viewer-turn { align-self: center; width: 48px; height: 48px; border: 0; border-radius: var(--r-2); background: none; }
   .viewer-turn:disabled { color: var(--ink); opacity: .25; }
