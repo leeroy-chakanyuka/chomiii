@@ -2,12 +2,37 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Icon } from './parts'
 import type { Picture } from './useShots'
 
-/** One page your teammate picked for you: as wide as the record, with its number and what it shows underneath. */
+/**
+ * One page your teammate picked for you: as wide as the record, with its number and what it shows underneath.
+ * A whole page is too small to read in the width of a phone. There the frame is a window on the page, larger than the phone:
+ * it opens on the middle, slides sideways under a finger, and the rule under it shows which part is in view.
+ */
 export function Figure({ picture, number, onOpen }: { picture: Picture; /** Its place among the picked ones. Missing for a page nobody picked. */ number?: number; onOpen: () => void }) {
+  const pan = useRef<HTMLDivElement>(null)
+  const part = useRef<HTMLElement>(null)
+  /** A finger has moved the page, so it is left where it was put. */
+  const moved = useRef(false)
+  const here = !!picture.src
+  useLayoutEffect(() => {
+    const box = pan.current
+    if (!box || !here) return
+    const centre = () => { if (!moved.current) box.scrollLeft = (box.scrollWidth - box.clientWidth) / 2 }
+    centre()
+    if (typeof ResizeObserver === 'undefined') return
+    const sized = new ResizeObserver(centre)
+    sized.observe(box)
+    return () => sized.disconnect()
+  }, [here])
+  /** The part of the rule that stands for what is in view. It moves only by `transform`. */
+  const mark = () => { const box = pan.current; if (box && part.current) part.current.style.transform = `translateX(${box.scrollLeft / box.clientWidth * 100}%)` }
+  useLayoutEffect(mark)
   return <figure className="figure">
-    {picture.src
-      ? <button type="button" className="figure-frame" aria-label={`See it larger: ${picture.caption}`} onClick={onOpen}><img src={picture.src} alt={`The page: ${picture.caption}`} draggable={false} decoding="async" /></button>
-      : <div className="figure-frame"><p>Fetching this picture from your computer…</p></div>}
+    <div className="figure-pan" ref={pan} onScroll={mark} onTouchStart={() => { moved.current = true }}>
+      {picture.src
+        ? <button type="button" className="figure-frame" aria-label={`See it larger: ${picture.caption}`} onClick={onOpen}><img src={picture.src} alt={`The page: ${picture.caption}`} draggable={false} decoding="async" /></button>
+        : <div className="figure-frame"><p>Fetching this picture from your computer…</p></div>}
+    </div>
+    {here && <span className="figure-where" aria-hidden="true"><i ref={part} /></span>}
     <figcaption className="row"><span className="in-margin">{number ? `Fig. ${number}` : ''}</span><span className="in-body">{picture.caption}</span></figcaption>
   </figure>
 }
