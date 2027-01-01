@@ -22,6 +22,9 @@ const RECENT = 8
 const PICKED = 'show_page'
 const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`
 
+/** What came of a step that was asked about first, for the foot of its slip. */
+const outcome = (step?: Step) => step?.state === 'done' ? `${quoted(step.label)}.` : step?.state === 'failed' ? `${ongoing(step.label)} did not work.` : undefined
+
 /** One line of the record: a step, a question, or a step that was asked about first. */
 interface Line { key: string; step?: Step; ask?: Ask }
 
@@ -78,13 +81,21 @@ export function Job({ job, bot, helper, online, computer, asks, writing, answer,
   old.current ??= new Set(lines.map(line => line.key))
   const fresh = (key: string) => !old.current!.has(key)
 
+  // A slip that was answered on this page stays where it is, with the answer in the place of its buttons:
+  // nothing moves under the hand that just pressed Yes. It folds to a line once the job is done.
+  const signed = useRef(new Set<string>())
+  for (const line of lines) if (line.ask?.status === 'pending') signed.current.add(line.ask.id)
+  const inPlace = (line: Line) => !!line.ask && (line.ask.status === 'pending' || (!done && signed.current.has(line.ask.id)))
+
   // What is being done right now is one line at the end, not a line among the others.
-  const going = job.steps.filter(step => step.state === 'running')
-  const settled = lines.filter(line => line.ask?.status === 'pending' || line.step?.state !== 'running')
+  const going = job.steps.filter(step => step.state === 'running' && !lines.some(line => line.step === step && inPlace(line)))
+  const settled = lines.filter(line => inPlace(line) || line.step?.state !== 'running')
   const waiting = settled.filter(line => line.ask?.status === 'pending')
-  const hidden = done ? settled.length : Math.max(0, settled.filter(line => line.ask?.status !== 'pending').length - RECENT)
+  // A question that is open is never folded away, whatever the job says about itself.
+  const lesser = settled.filter(line => !inPlace(line)).length
+  const hidden = done ? lesser : Math.max(0, lesser - RECENT)
   let skip = open ? 0 : hidden
-  const shown = settled.filter(line => line.ask?.status === 'pending' || skip-- <= 0)
+  const shown = settled.filter(line => inPlace(line) || skip-- <= 0)
   const permits = (batch: string) => waiting.flatMap(line => line.ask!.batchId === batch && line.ask!.kind === 'approval' ? [line.ask!] : [])
   const heads = new Set(waiting.flatMap(line => permits(line.ask!.batchId).length > 1 ? [waiting.find(other => other.ask!.batchId === line.ask!.batchId)!.key] : []))
 
@@ -101,24 +112,27 @@ export function Job({ job, bot, helper, online, computer, asks, writing, answer,
   const others = pictures.length > figures.length && figures.length > 0 && <div className="row"><span className="in-margin" /><div className="in-body">
     <button type="button" className="text-button" onClick={() => look(figures[figures.length - 1].seq)}>All {pictures.length} pictures</button></div></div>
 
-  // A job can still say it waits for a moment after the last yes. Then it is not waiting for anyone.
-  const forYou = job.status === 'waiting' && waiting.length > 0
-  const now = going.length ? atWork(going[going.length - 1].label) : job.status === 'queued' ? (online ? 'Up next' : 'Waiting for your computer') : forYou ? 'Waiting for you' : writing ? 'Writing to you…' : job.status === 'waiting' ? 'Carrying on…' : 'Thinking…'
-  const moving = going.length > 0 || (job.status !== 'queued' && !forYou)
+  // While a question is open the job waits for the owner, whatever else it says. A job can also still say
+  // it waits for a moment after the last yes: then it is not waiting for anyone.
+  const forYou = waiting.length > 0
+  const now = forYou ? 'Waiting for you' : going.length ? atWork(going[going.length - 1].label) : job.status === 'queued' ? (online ? 'Up next' : 'Waiting for your computer')
+    : writing ? 'Writing to you…' : job.status === 'waiting' ? 'Carrying on…' : 'Thinking…'
+  const moving = !forYou && (going.length > 0 || job.status !== 'queued')
   const stop = active && <button type="button" className="outline-button stop" disabled={stopping.busy} onClick={() => void stopping.run(() => team.stop(job.id))}>Stop</button>
   const head = done ? sum(job, asks) : open ? 'Fewer steps' : `${plural(hidden, 'earlier step')}`
 
   if (!active && !job.steps.length && !asks.length) return <>{answer}</>
   return <div className="job" role="group" ref={box} aria-label={`${name}’s work`} data-active={active || undefined}>
     {helper && <p className="row job-who"><span className="in-margin" /><span className="in-body">{bot?.name ?? 'A teammate'} helped</span></p>}
-    {(done ? settled.length > 0 : hidden > 0) && <div className="row trail-fold">
+    {hidden > 0 && <div className="row trail-fold">
       <span className="in-margin">{done && <Tick kind="done" />}</span>
       <div className="in-body"><button type="button" className="fold" aria-expanded={open} onClick={() => setOpen(!open)}>{head}<Icon name="down" size={16} /></button></div>
     </div>}
     {shown.length > 0 && <ol className="trail">{shown.flatMap(line => [
       heads.has(line.key) && <li key="all" className="slips-top"><SlipsHead name={name} count={permits(line.ask!.batchId).length} busy={asking.busy} onAll={() => decide(permits(line.ask!.batchId).map(ask => ask.id), 'once')} /></li>,
       <li key={line.key} className={fresh(line.key) ? 'arrive' : undefined}>
-        {line.ask?.status === 'pending' ? <SlipRow ask={line.ask} busy={asking.busy} decide={decide} onScreen={onWatch} shared={permits(line.ask.batchId).length > 1} timed={timed(line.ask)} />
+        {line.ask?.status === 'pending' ? <SlipRow ask={line.ask} name={name} busy={asking.busy} decide={decide} onScreen={onWatch} shared={permits(line.ask.batchId).length > 1} timed={timed(line.ask)} />
+          : inPlace(line) && !open ? <SlipRow ask={line.ask!} name={name} busy={asking.busy} decide={decide} onScreen={onWatch} timed={false} outcome={outcome(line.step)} />
           : <TrailLine line={line} whole={open} number={line.step && done ? number(line.step.seq) : undefined} busy={asking.busy} decide={decide} onScreen={onWatch} />}
         {!done && line.step && figure(line.step.seq)}
       </li>,

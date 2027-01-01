@@ -89,9 +89,10 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
   const toEnd = () => {
     const box = scroll.current
     if (!box || !follow.current) return
-    const last = [...box.querySelectorAll<HTMLElement>('[data-entry]')].at(-1)
+    const entries = [...box.querySelectorAll<HTMLElement>('[data-entry]')], last = entries.at(-1)
     const end = box.scrollHeight - box.clientHeight
-    const top = last && !live ? last.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - 24 : end
+    // The first entry starts where the page starts. A later one starts just under the rule that parts it from the one before.
+    const top = !last || live ? end : entries.length === 1 ? 0 : last.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop + 17
     box.scrollTop = Math.min(end, top)
   }
   useLayoutEffect(toEnd, [detail, words, outbox.outbox, missing, live])
@@ -108,6 +109,10 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
         follow.current = false
         held.current = true
       }
+    } else if (batch && box && first && held.current) {
+      // One answer settled several, and the next question is out of sight: bring it to the same place.
+      const edge = box.getBoundingClientRect(), place = first.getBoundingClientRect()
+      if (place.top > edge.bottom - 120 || place.bottom < edge.top) box.scrollTop += place.top - edge.top - 16
     } else if (!batch && held.current) {
       held.current = false
       follow.current = true

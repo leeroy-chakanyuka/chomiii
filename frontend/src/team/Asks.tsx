@@ -21,8 +21,8 @@ export function SlipsHead({ name, count, busy, onAll }: { name: string; count: n
 const mark = (ask: Ask): TickKind => ask.status === 'denied' || ask.status === 'closed' ? 'no' : 'done'
 
 /** What was said to a question, in the same place the buttons were. */
-export function Said({ ask }: { ask: Ask }) {
-  return <p className="said" data-status={ask.status}><Tick kind={mark(ask)} />{said(ask)}</p>
+export function Said({ ask, outcome }: { ask: Ask; /** What came of it, once that is known. */ outcome?: string }) {
+  return <p className="said" data-status={ask.status}><Tick kind={mark(ask)} /><span>{said(ask)}</span>{outcome && <span className="said-then">{outcome}</span>}</p>
 }
 
 function Rows({ rows }: { rows: Row[] }) {
@@ -35,8 +35,9 @@ function Rows({ rows }: { rows: Row[] }) {
  * One thing that needs an answer, laid out like the thing itself, with the answer right under it.
  * Once answered it stays as it was, with what was said in the place of the buttons.
  */
-export function Slip({ ask, busy, decide, onScreen, shared = false, kept = false }: {
-  ask: Ask; busy: boolean; decide: Decide; onScreen: () => void; /** Other things in this round can be settled together. */ shared?: boolean; /** It stands under a line that already says what was answered. */ kept?: boolean
+export function Slip({ ask, busy, decide, onScreen, shared = false, kept = false, outcome }: {
+  ask: Ask; busy: boolean; decide: Decide; onScreen: () => void; /** Other things in this round can be settled together. */ shared?: boolean
+  /** It stands under a line that already says what was answered. */ kept?: boolean; outcome?: string
 }) {
   const [answer, setAnswer] = useState('')
   const [all, setAll] = useState(false)
@@ -54,7 +55,7 @@ export function Slip({ ask, busy, decide, onScreen, shared = false, kept = false
     {long && <button type="button" className="text-button" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show less' : 'Show all'}</button>}
     {(shape.kind === 'plain' || shape.kind === 'order') && shape.notes.map(note => <p key={note} className="slip-note">{note}</p>)}
     {shape.kind === 'order' && shared && pending && <p className="slip-note">Buying always gets its own yes.</p>}
-    {!pending ? !kept && <Said ask={ask} />
+    {!pending ? !kept && <Said ask={ask} outcome={outcome} />
       : ask.kind === 'question' ? <form className="slip-answer" onSubmit={event => { event.preventDefault(); if (answer.trim()) say('answered', answer.trim()) }}>
         {ask.choices.length > 0 && <div className="choices" data-columns={inColumns ? inColumns[0].length : undefined}>
           {ask.choices.map((choice, index) => <button type="button" key={choice} aria-label={choice} disabled={busy} onClick={() => say('answered', choice)}>
@@ -79,12 +80,14 @@ export function Slip({ ask, busy, decide, onScreen, shared = false, kept = false
 }
 
 /** A slip in its place in the record: the time it was asked in the margin, the slip beside it. */
-export function SlipRow({ ask, busy, decide, onScreen, shared, timed = true }: {
-  ask: Ask; busy: boolean; decide: Decide; onScreen: () => void; shared?: boolean; /** The slip above was asked in another minute, so this one says when. */ timed?: boolean
+export function SlipRow({ ask, name = 'chomiii', busy, decide, onScreen, shared, timed = true, outcome }: {
+  ask: Ask; /** Who asks. */ name?: string; busy: boolean; decide: Decide; onScreen: () => void; shared?: boolean
+  /** The slip above was asked in another minute, so this one says when. */ timed?: boolean; outcome?: string
 }) {
-  return <div className="row slip-row" data-needs-you={ask.status === 'pending' || undefined}>
+  const pending = ask.status === 'pending'
+  return <div className="row slip-row" role="group" aria-label={`${name} ${pending ? 'is asking' : 'asked'}: ${shapeOf(ask).title}`} data-needs-you={pending || undefined}>
     {timed ? <time className="in-margin" dateTime={ask.createdAt}>{clock(ask.createdAt)}</time> : <span className="in-margin" />}
-    <Slip ask={ask} busy={busy} decide={decide} onScreen={onScreen} shared={shared} />
+    <Slip ask={ask} busy={busy} decide={decide} onScreen={onScreen} shared={shared} outcome={outcome} />
   </div>
 }
 
@@ -96,7 +99,7 @@ export function Asks({ asks, bot, onScreen }: { asks: Ask[]; bot?: Bot; onScreen
   if (!asks.length) return null
   return <section className="slips" aria-label={`${bot?.name ?? 'chomiii'} is asking`}>
     {permits.length > 1 && <SlipsHead name={bot?.name ?? 'chomiii'} count={permits.length} busy={busy} onAll={() => decide(permits.map(ask => ask.id), 'once')} />}
-    {asks.map((ask, index) => <SlipRow key={ask.id} ask={ask} busy={busy} decide={decide} onScreen={onScreen} shared={permits.length > 1} timed={!index || clock(asks[index - 1].createdAt) !== clock(ask.createdAt)} />)}
+    {asks.map((ask, index) => <SlipRow key={ask.id} ask={ask} name={bot?.name} busy={busy} decide={decide} onScreen={onScreen} shared={permits.length > 1} timed={!index || clock(asks[index - 1].createdAt) !== clock(ask.createdAt)} />)}
     {notice}
   </section>
 }
