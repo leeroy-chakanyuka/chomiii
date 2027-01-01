@@ -8,7 +8,7 @@ import { replyHint, time, usesBrowser, type SetupStep } from './chats'
 import { Composer } from './Composer'
 import { Job } from './Job'
 import { useDraft } from './keep'
-import { Icon } from './parts'
+import { Icon, Tick } from './parts'
 import { PHONE, TOUCH, matches, useMedia } from './phone'
 import { SetupCard } from './SetupCard'
 import { Unsent } from './Unsent'
@@ -73,6 +73,8 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
   // A typed yes never buys, so the hint never sounds as if it did: "Yes, buy it" is the only way, and its slip says so.
   const short = !phone || kinds('question') || kinds('takeover') || !kinds('approval') ? null : kinds('approval') > 1 ? 'Or type “yes”' : 'Type “yes” or “no”'
   const hint = short ?? replyHint(open) ?? `Message ${owner?.name ?? 'chomiii'}`
+  // A phone shows one chat at a time, so the way back says how many of the others are waiting.
+  const others = state.threads.filter(each => each.id !== id && (each.activity === 'waiting' || state.asks.some(ask => ask.threadId === each.id))).length
 
   useEffect(() => { arriveAt(heading.current, area.current) }, [])
   useEffect(() => { if (detail) settle(detail) }, [detail, settle, outbox.outbox])
@@ -164,7 +166,8 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
 
   const frame = (body: ReactNode) => <section className="thread" aria-label={`Chat: ${title}`}>
     <header className="thread-head">
-      <a className="back" href="#/chats" aria-label="All chats"><Icon name="back" size={24} /></a>
+      <a className="back" href="#/chats" aria-label={others ? `All chats, ${others} more ${others === 1 ? 'needs' : 'need'} you` : 'All chats'}>
+        <Icon name="back" size={24} />{others > 0 && <span className="back-needs"><Tick kind="ask" />{others}</span>}</a>
       <div className="thread-title"><h2 ref={heading} tabIndex={-1}>{title}</h2>{owner && !owner.front && <small>with {owner.name}</small>}</div>
       {phone ? <button type="button" className="icon-button thread-more" aria-label="More about this chat" aria-haspopup="dialog" onClick={() => setMenu(true)}><Icon name="dots" /></button>
         : <div className="thread-buttons">
