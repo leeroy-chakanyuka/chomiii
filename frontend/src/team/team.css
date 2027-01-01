@@ -256,8 +256,9 @@ button.figure-frame:hover { border-color: var(--edge); }
 .check > input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--green); }
 .check > span { display: grid; gap: 4px; font-weight: 600; }
 .stack .good { color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
-.confirm { border: 1px solid var(--danger); border-radius: 12px; padding: 14px; display: grid; gap: 12px; font-size: 14px; line-height: 1.5; }
-.next { background: var(--tint); border-radius: 14px; padding: 16px; display: grid; gap: 12px; font-size: 15px; }
+/* Something that cannot be undone is asked once more, behind one red edge. */
+.confirm { padding-left: 16px; border-left: 3px solid var(--danger); display: grid; gap: 12px; }
+.next { padding-left: 16px; border-left: 3px solid var(--green); display: grid; gap: 12px; font: var(--t-17) var(--sans); }
 details > summary { cursor: pointer; color: var(--link); font-weight: 600; padding: 10px 0; border-radius: var(--r-1); }
 details[open] { display: grid; gap: 12px; }
 .plain-steps { margin: 0; padding-left: 24px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
@@ -280,7 +281,7 @@ details[open] { display: grid; gap: 12px; }
 .memories li > .row { gap: 24px; margin-top: 4px; }
 .memories li p { font: var(--t-17) var(--sans); overflow-wrap: anywhere; }
 .memories li[data-status='superseded'] p { color: var(--soft); }
-.memories li[data-status='suggested'] { background: var(--warm); border-radius: 12px; padding: 14px; border-top: 0; }
+.memories li[data-status='suggested'] { padding-left: 16px; border-left: 3px solid var(--warn); }
 
 /* connections */
 .link-card { border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
