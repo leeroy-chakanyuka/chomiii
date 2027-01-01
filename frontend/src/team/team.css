@@ -82,7 +82,10 @@
 .thread-title h2, .thread-title strong { display: block; font: 400 var(--t-15) var(--sans); color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .thread-title small { display: block; color: var(--soft); font: var(--t-13) var(--sans); }
 .thread h2:focus { outline: none; }
-.thread-buttons { flex: none; display: flex; gap: 8px; }
+.thread-buttons { flex: none; display: flex; gap: 4px; }
+/* The two doors out of the record are words, not boxes: they are there, and they do not compete with a yes. */
+.thread-buttons .outline-button { border-color: transparent; background: none; padding: 0 12px; }
+.thread-buttons .outline-button:hover { background: var(--mist); border-color: transparent; }
 .back { display: none; }
 .thread-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .record { max-width: 944px; margin: 0 auto; padding: 32px 32px 48px; }
