@@ -480,6 +480,12 @@ details[open] { display: grid; gap: 12px; }
   .slip-row > .in-margin { padding-left: 16px; }
   .slip-row > .slip { max-width: none; padding: 0 16px 0 12px; border-left-width: 4px; }
   .slip-rows { column-gap: 16px; }
+  /* Yes is the larger of the two, No is a thumb's width away, and "Always allow" has a line to itself. */
+  .slip-buttons { display: grid; grid-template-columns: 2fr 1fr; gap: 8px 12px; }
+  .slip-buttons .primary-button, .slip-buttons .outline-button { min-width: 0; min-height: 48px; }
+  .slip-buttons .text-button { grid-column: 1 / -1; justify-self: start; min-height: 44px; margin-left: 0; }
+  .slip-buttons .text-button::after { inset: 0 -8px; }
+  .slip[data-ask='takeover'] .slip-buttons { grid-template-columns: minmax(0, 1fr); }
 
   /* Settings: five names in one row that slides when the phone is narrow. */
   .tabs { margin: -16px -16px 24px; padding: 0 16px; gap: 20px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; font: var(--t-15) var(--sans); }
