@@ -488,6 +488,8 @@ details[open] { display: grid; gap: 12px; }
   .slip[data-ask='takeover'] .slip-buttons { grid-template-columns: minmax(0, 1fr); }
   /* The box to type in is right under the question and says "Type your answer". A second one in the slip is one too many. */
   .slip-typed { display: none; }
+  /* What waits for an answer waits now: it does not need the time above it. */
+  .slip-row[data-needs-you] > time.in-margin { display: none; }
 
   /* Settings: five names in one row that slides when the phone is narrow. */
   .tabs { margin: -16px -16px 24px; padding: 0 16px; gap: 20px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; font: var(--t-15) var(--sans); }
