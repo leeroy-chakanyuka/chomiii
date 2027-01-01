@@ -6,7 +6,7 @@ import type { Picture } from './useShots'
 export function Figure({ picture, number, onOpen }: { picture: Picture; /** Its place among the picked ones. Missing for a page nobody picked. */ number?: number; onOpen: () => void }) {
   return <figure className="figure">
     {picture.src
-      ? <button type="button" className="figure-frame" aria-label={`See it larger: ${picture.caption}`} onClick={onOpen}><img src={picture.src} alt={`The page: ${picture.caption}`} draggable={false} /></button>
+      ? <button type="button" className="figure-frame" aria-label={`See it larger: ${picture.caption}`} onClick={onOpen}><img src={picture.src} alt={`The page: ${picture.caption}`} draggable={false} decoding="async" /></button>
       : <div className="figure-frame"><p>Fetching this picture from your computer…</p></div>}
     <figcaption className="row"><span className="in-margin">{number ? `Fig. ${number}` : ''}</span><span className="in-body">{picture.caption}</span></figcaption>
   </figure>
@@ -45,14 +45,14 @@ export function Viewer({ pictures, at, by, onAt, onClose }: { pictures: Picture[
     <div className="viewer-body">
       <button type="button" className="viewer-turn" aria-label="Back" disabled={index === 0} onClick={() => go(index - 1)}><Icon name="back" size={24} /></button>
       <div className="viewer-stage" ref={stage} data-full={full || undefined}>
-        {picture.src ? <img key={picture.seq} src={picture.src} alt={`The page: ${picture.caption}`} draggable={false} onClick={() => setFull(!full)} /> : <p role="status">Fetching this picture from your computer…</p>}
+        {picture.src ? <img key={picture.seq} src={picture.src} alt={`The page: ${picture.caption}`} draggable={false} decoding="async" onClick={() => setFull(!full)} /> : <p role="status">Fetching this picture from your computer…</p>}
       </div>
       <button type="button" className="viewer-turn" aria-label="Next" disabled={index === pictures.length - 1} onClick={() => go(index + 1)}><Icon name="next" size={24} /></button>
     </div>
     <nav aria-label="All pictures">
       <ul className="viewer-strip" ref={strip}>
         {pictures.map((each, place) => <li key={each.seq}><button type="button" className="shot" aria-current={each.seq === picture.seq} aria-label={`Picture: ${each.caption}`} title={each.caption}
-          onClick={() => onAt(each.seq)}><span className="shot-page">{each.src && <img src={each.src} alt="" draggable={false} />}</span>
+          onClick={() => onAt(each.seq)}><span className="shot-page">{each.src && <img src={each.src} alt="" draggable={false} decoding="async" />}</span>
           <span className="shot-name"><span>{place + 1}</span>{each.picked && <span>Picked</span>}</span></button></li>)}
       </ul>
       <p className="viewer-keys" aria-hidden="true">Arrow keys to move, Esc to close</p>
