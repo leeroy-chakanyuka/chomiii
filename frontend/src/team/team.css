@@ -171,7 +171,8 @@
 .slip-buttons .primary-button { min-width: 88px; }
 .slip-buttons .text-button { margin-left: 8px; }
 .slip > .text-button { margin-top: 8px; }
-.said { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 16px; font: 600 var(--t-15) var(--sans); color: var(--ink); }
+.said { display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; min-height: 44px; margin-top: 16px; font: 600 var(--t-15) var(--sans); color: var(--ink); }
+.said-then { font-weight: 400; color: var(--soft); }
 .said .tick { vertical-align: 0; color: var(--good); }
 .said[data-status='denied'] .tick, .said[data-status='closed'] .tick { color: var(--soft); }
 .slips > .error, .job > .error { margin: 8px 0 8px calc(var(--margin) + var(--gap)); max-width: 38rem; }
