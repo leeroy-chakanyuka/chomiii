@@ -104,6 +104,7 @@
 .request h3 { max-width: 40rem; font: 600 var(--t-28) var(--sans); letter-spacing: -.01em; white-space: pre-wrap; overflow-wrap: anywhere; text-wrap: pretty; }
 .request[data-long] h3 { font: 600 var(--t-17) var(--sans); letter-spacing: 0; }
 .request[data-state='failed'] h3, .request[data-state='sending'] h3 { color: var(--soft); }
+.request-day { display: none; }
 .sending { margin-top: 8px; color: var(--soft); }
 .unsent { margin-top: 12px; padding-left: 16px; border-left: 3px solid var(--danger); display: grid; gap: 12px; }
 .unsent p { color: var(--danger); }
@@ -437,6 +438,9 @@ details[open] { display: grid; gap: 12px; }
   .slips-head strong { font: 600 var(--t-15) var(--sans); }
   .line p { flex-wrap: wrap; }
   .line-said, .line-fig { flex: 1 1 100%; }
+  /* The day stands on the line of the time. */
+  .thread .row.day:has(+ .request) { display: none; }
+  .request-day { display: inline; margin-left: 12px; font-family: var(--sans); }
   /* A picture of a whole page is small here, so it gets every pixel of the width. */
   .figure, .trail .figure { margin-inline: -16px; }
   .figure-frame { border-inline: 0; border-radius: 0; }

@@ -184,7 +184,7 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
         {detail === undefined && !waiting.length && <p className="row quiet-line"><span className="in-margin" /><span className="in-body">Opening…</span></p>}
         {entries.map((entry, index) => <section key={entry.key} className="entry" data-entry>
           {(index === 0 || !sameDay(entries[index - 1].at, entry.at)) && <p className="row day"><span className="in-margin" /><span className="in-body">{dayLine(entry.at)}</span></p>}
-          {entry.request && <Request message={entry.request} />}
+          {entry.request && <Request message={entry.request} day={index === 0 || !sameDay(entries[index - 1].at, entry.at) ? dayLine(entry.at) : undefined} />}
           {entry.items.map(item => item.run ? <Job key={item.run.id} job={item.run} bot={bots.get(item.run.botId)} helper={item.run.origin === 'teammate'} online={computer.online} computer={computer.name}
             asks={asks.filter(ask => ask.runId === item.run!.id)} writing={!!words[item.run.id]?.text} answer={answerOf(item.run, entry)} dock={phone ? dock : null} onWatch={onWatch} />
             // An answer stands with the work it came from. Anything else that was said stands on its own.
@@ -209,10 +209,13 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
   </div>)
 }
 
-/** What the owner asked for. It is the heading of everything that came of it. */
-function Request({ message }: { message: TeamMessage }) {
+/**
+ * What the owner asked for. It is the heading of everything that came of it.
+ * On a phone the day stands on the line of the time.
+ */
+function Request({ message, day }: { message: TeamMessage; /** The day, when this is the first thing said on it. */ day?: string }) {
   return <article className="row request" data-long={message.text.length > 140 || message.text.includes('\n') || undefined}>
-    <time className="in-margin" dateTime={message.at}>{clock(message.at)}</time>
+    <span className="in-margin"><time dateTime={message.at}>{clock(message.at)}</time>{day && <span className="request-day">{day}</span>}</span>
     <h3 className="in-body"><span className="visually-hidden">You: </span>{message.text}</h3>
   </article>
 }
