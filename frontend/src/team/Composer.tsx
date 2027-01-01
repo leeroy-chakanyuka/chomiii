@@ -43,7 +43,8 @@ export function Composer({ area, text, onText, hint, busy, online, voice, onSend
         }} />
       {voice.supported && <button type="button" className="mic" aria-pressed={voice.saying} aria-label={voice.saying ? 'Stop listening' : 'Speak a message'}
         onClick={() => voice.say(!voice.saying)}><Icon name="mic" /></button>}
-      <button type="submit" className="primary-button" disabled={busy || !text.trim()}>Send</button>
+      {/* A press on Send leaves the focus in the box, so a phone keeps its keyboard up for the next message. */}
+      <button type="submit" className="primary-button" disabled={busy || !text.trim()} onMouseDown={event => event.preventDefault()}>Send</button>
     </form>
     {children}
     {voice.awake && <p className="quiet-note">Listening for “hey chomiii”. You can turn this off in <a href="#/settings/account">Settings</a>.</p>}
