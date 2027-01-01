@@ -49,19 +49,13 @@ export function Thing({ ask, shared = false, whole = false }: {
 export function Answer({ ask, busy, decide, onScreen, lead }: {
   ask: Ask; busy: boolean; decide: Decide; onScreen: () => void; /** Its yes is the one filled button in sight. */ lead: boolean
 }) {
-  const [answer, setAnswer] = useState('')
   const say = (decision: string, text?: string) => decide([ask.id], decision, text)
   const inColumns = columns(ask.choices)
-  if (ask.kind === 'question') return <form className="slip-answer" onSubmit={event => { event.preventDefault(); if (answer.trim()) say('answered', answer.trim()) }}>
-    {ask.choices.length > 0 && <div className="choices" data-columns={inColumns ? inColumns[0].length : undefined}>
-      {ask.choices.map((choice, index) => <button type="button" key={choice} aria-label={choice} disabled={busy} onClick={() => say('answered', choice)}>
-        {inColumns ? inColumns[index].map((part, place) => <span key={place}>{part}</span>) : <span>{choice}</span>}</button>)}
-    </div>}
-    <div className="slip-typed">
-      <input aria-label="Your answer" enterKeyHint="send" autoComplete="off" placeholder={ask.choices.length ? 'Or type an answer' : 'Type an answer'} value={answer} onChange={event => setAnswer(event.target.value)} />
-      <button type="submit" className="outline-button" disabled={busy || !answer.trim()}>Answer</button>
-    </div>
-  </form>
+  // A question is answered by one of its choices, or in words in the box to type in, which stands right under it.
+  if (ask.kind === 'question') return ask.choices.length > 0 ? <div className="choices" data-columns={inColumns ? inColumns[0].length : undefined}>
+    {ask.choices.map((choice, index) => <button type="button" key={choice} aria-label={choice} disabled={busy} onClick={() => say('answered', choice)}>
+      {inColumns ? inColumns[index].map((part, place) => <span key={place}>{part}</span>) : <span>{choice}</span>}</button>)}
+  </div> : null
   if (ask.kind === 'takeover') return <div className="slip-buttons">
     <button type="button" className="primary-button" disabled={busy} onClick={onScreen}>Open the screen</button>
     <button type="button" className="outline-button" disabled={busy} onClick={() => say('answered')}>I’m done, carry on</button>

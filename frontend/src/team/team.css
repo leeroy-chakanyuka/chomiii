@@ -182,8 +182,7 @@
 .said[data-status='denied'] .tick, .said[data-status='closed'] .tick { color: var(--soft); }
 .job > .error { margin: 8px 0 8px calc(var(--margin) + var(--gap)); max-width: 38rem; }
 /* Choices: each one a line you can press, its parts in columns that line up. */
-.slip-answer { margin-top: 16px; display: grid; gap: 8px; }
-.choices { display: grid; gap: 8px; }
+.choices { display: grid; gap: 8px; margin-top: 12px; }
 .choices button { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: baseline; column-gap: 24px; min-height: 44px; padding: 10px 16px; border: 1px solid var(--edge); border-radius: var(--r-2); background: var(--card); text-align: left; font-variant-numeric: tabular-nums; }
 .choices[data-columns='2'] { grid-template-columns: minmax(0, 1fr) auto; }
 .choices[data-columns='3'] { grid-template-columns: minmax(0, 1fr) auto auto; }
@@ -191,8 +190,6 @@
 .choices button:hover:not(:disabled) { border-color: var(--edge-strong); }
 .choices span:first-child { font-weight: 600; color: var(--link); }
 .choices span + span { font: var(--t-mono) var(--mono); text-align: right; }
-.slip-typed { display: flex; gap: 8px; }
-.slip-typed input { flex: 1; min-width: 0; }
 
 /* A figure: a page chomiii picked, as wide as the record, its number in the margin and what it shows beside it. */
 .figure { margin: 32px 0 0; }
@@ -270,6 +267,7 @@ button.figure-frame:hover { border-color: var(--edge); }
    gives way: its words scroll, and its buttons stay at its foot. */
 .dock-row[data-fold='open'] { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 16px 0; }
 .dock-answer { position: sticky; bottom: 0; margin: 0 -16px; padding: 12px 16px; background: var(--card); }
+.dock-answer:empty { padding: 0 0 12px; }
 .dock-answer .slip-buttons, .dock-answer .choices { margin-top: 0; }
 .dock-row[data-more] .dock-answer { box-shadow: 0 -1px 0 var(--line); }
 /* One yes for every plain yes, as wide as the card: the one filled button here. */
@@ -295,8 +293,8 @@ button.figure-frame:hover { border-color: var(--edge); }
 .field label > span, .colours legend { font: 600 var(--t-13) var(--sans); }
 .field small, .check small { display: block; color: var(--soft); font: 400 var(--t-13) var(--sans); }
 .field small { margin-top: 4px; }
-.field input, .field select, .field textarea, .address input, .slip-typed input, .rows textarea { width: 100%; min-height: 44px; padding: 9px 12px; border: 1px solid var(--edge); border-radius: var(--r-2); background: var(--card); font: var(--t-15) var(--sans); }
-.field input:focus-visible, .field select:focus-visible, .field textarea:focus-visible, .address input:focus-visible, .slip-typed input:focus-visible, .rows textarea:focus-visible, .chat-rename input:focus-visible, .who select:focus-visible { outline: 1px solid var(--green); outline-offset: 0; border-color: var(--green); }
+.field input, .field select, .field textarea, .address input, .rows textarea { width: 100%; min-height: 44px; padding: 9px 12px; border: 1px solid var(--edge); border-radius: var(--r-2); background: var(--card); font: var(--t-15) var(--sans); }
+.field input:focus-visible, .field select:focus-visible, .field textarea:focus-visible, .address input:focus-visible, .rows textarea:focus-visible, .chat-rename input:focus-visible, .who select:focus-visible { outline: 1px solid var(--green); outline-offset: 0; border-color: var(--green); }
 .field textarea, .rows textarea { resize: vertical; }
 .check { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
 .check > input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--green); }
@@ -555,8 +553,6 @@ details[open] { display: grid; gap: 12px; }
   }
   .slip-buttons .primary-button, .slip-buttons .outline-button { min-height: 48px; }
   .choices button { min-height: 48px; }
-  /* The box to type in is right under the question and says "Type your answer". A second one in the slip is one too many. */
-  .slip-typed { display: none; }
   .stop { min-height: 44px; padding: 0 16px; font: 600 var(--t-15) var(--sans); }
   .stop::after { content: none; }
 
