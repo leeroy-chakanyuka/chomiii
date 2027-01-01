@@ -164,7 +164,7 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
     const said = entry.items.flatMap(item => item.message?.runId === job.id && item.message.author === 'bot' ? [item.message] : [])
     const now = job.status === 'running' ? words[job.id]?.text : ''
     return <>
-      {said.map(message => <Letter key={message.id} message={message} />)}
+      {said.map(message => <Letter key={message.id} message={message} after={entry.request} />)}
       {now && <article className="row letter" aria-busy="true" aria-live="off"><span className="in-margin" /><div className="in-body"><MarkdownReply content={now} /></div></article>}
     </>
   }
@@ -188,7 +188,7 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
           {entry.items.map(item => item.run ? <Job key={item.run.id} job={item.run} bot={bots.get(item.run.botId)} helper={item.run.origin === 'teammate'} online={computer.online} computer={computer.name}
             asks={asks.filter(ask => ask.runId === item.run!.id)} writing={!!words[item.run.id]?.text} answer={answerOf(item.run, entry)} dock={phone ? dock : null} onWatch={onWatch} />
             // An answer stands with the work it came from. Anything else that was said stands on its own.
-            : item.message!.runId && entry.items.some(other => other.run?.id === item.message!.runId) ? null : <Letter key={item.message!.id} message={item.message!} />)}
+            : item.message!.runId && entry.items.some(other => other.run?.id === item.message!.runId) ? null : <Letter key={item.message!.id} message={item.message!} after={entry.request} />)}
         </section>)}
         {loose.length > 0 && <Asks asks={loose} bot={bots.get(loose[0].botId)} dock={phone ? dock : null} onScreen={onWatch} />}
         {waiting.map(item => <section key={item.key} className="entry" data-entry><Unsent item={item} onRetry={() => void outbox.retry(item.key)}
@@ -221,11 +221,11 @@ function Request({ message, day }: { message: TeamMessage; /** The day, when thi
 }
 
 /** Something that was said back: set as a short letter, with no box around it. */
-function Letter({ message }: { message: TeamMessage }) {
+function Letter({ message, after }: { message: TeamMessage; /** What it answers. An answer in the same minute does not say the time again where the time has a line of its own. */ after?: TeamMessage }) {
   if (message.author === 'system') return <p className="row quiet-line"><span className="in-margin" /><span className="in-body">{message.text}</span></p>
   if (message.author === 'user') return <Request message={message} />
   return <article className="row letter">
-    <time className="in-margin" dateTime={message.at}>{clock(message.at)}</time>
+    <time className="in-margin" dateTime={message.at} data-said={after && clock(after.at) === clock(message.at) || undefined}>{clock(message.at)}</time>
     <div className="in-body"><span className="visually-hidden">chomiii: </span><MarkdownReply content={message.text} /></div>
   </article>
 }

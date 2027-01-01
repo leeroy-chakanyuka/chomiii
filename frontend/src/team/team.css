@@ -438,9 +438,10 @@ details[open] { display: grid; gap: 12px; }
   .slips-head strong { font: 600 var(--t-15) var(--sans); }
   .line p { flex-wrap: wrap; }
   .line-said, .line-fig { flex: 1 1 100%; }
-  /* The day stands on the line of the time. */
+  /* The day stands on the line of the time, and an answer in the same minute does not say the time again. */
   .thread .row.day:has(+ .request) { display: none; }
   .request-day { display: inline; margin-left: 12px; font-family: var(--sans); }
+  .letter > .in-margin[data-said] { display: none; }
   /* A picture of a whole page is small here, so it gets every pixel of the width. */
   .figure, .trail .figure { margin-inline: -16px; }
   .figure-frame { border-inline: 0; border-radius: 0; }
