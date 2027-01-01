@@ -391,7 +391,7 @@ details[open] { display: grid; gap: 12px; }
   .thread-head { padding-left: 16px; padding-right: 12px; }
   .record { padding: 24px 16px 32px; }
   .request, .letter, .slip-row, .day, .hello, .ideas .row, .setup > .row, .figure figcaption, .quiet-line, .job-who, .row:has(> .in-margin:empty):not(.trail-fold, .line) { display: block; }
-  .request > .in-margin, .letter > .in-margin, .slip-row > .in-margin { display: block; text-align: left; margin-bottom: 4px; }
+  .request > .in-margin, .letter > .in-margin, .slip-row > .in-margin { display: block; justify-self: start; text-align: left; margin-bottom: 4px; }
   .in-margin:empty { display: none; }
   .figure figcaption .in-margin { margin-right: 8px; }
   .request h3 { font: 600 var(--t-21) var(--sans); letter-spacing: 0; }
