@@ -7,6 +7,7 @@ import { Files } from './Files'
 import { Gate } from './Gate'
 import { keep, recall } from './keep'
 import { NewChat } from './NewChat'
+import { PHONE, matches } from './phone'
 import { Screen } from './Screen'
 import { Settings } from './Settings'
 import { useOutbox } from './useOutbox'
@@ -87,7 +88,7 @@ function Team({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
   useEffect(() => { if (place === 'chats') document.querySelector<HTMLElement>('.chat-list [aria-current]')?.focus() }, [place])
   useNudge(waiting)
 
-  const reads = place === 't' || (typeof matchMedia !== 'undefined' && matchMedia('(min-width: 761px)').matches)
+  const reads = place === 't' || !matches(PHONE)
   const thread = useMemo(() => threads.find(item => item.id === chat), [threads, chat])
   const isUnseen = useSeen(state && threads, reads ? thread : undefined)
   const steps = useMemo(() => state ? setupSteps(state.computer, skipped) : [], [state, skipped])
