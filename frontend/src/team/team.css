@@ -441,7 +441,7 @@ details[open] { display: grid; gap: 12px; }
   .back { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: 0 -4px 0 -12px; color: var(--ink); border-radius: var(--r-2); }
   .thread-head, .thread-head.only-phone { display: flex; min-height: 56px; padding: 4px 12px 4px 16px; }
   .thread-foot { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
-  .panel, .panel.wide { width: 100%; box-shadow: none; }
+  .panel, .panel.wide { width: 100%; box-shadow: none; border-left: 0; }
   .panel > header { padding-left: 16px; }
   .panel-body { padding: 16px 16px 32px; }
   .tabs { margin-inline: -16px; padding: 0 16px; gap: 12px; justify-content: space-between; font: var(--t-13) var(--sans); }
