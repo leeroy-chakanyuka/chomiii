@@ -563,6 +563,18 @@ details[open] { display: grid; gap: 12px; }
   .viewer-count { min-width: 3.5em; margin-inline: 0; text-align: center; }
 }
 
+/* A finger: nothing waits for a pointer to come near, and what was pressed does not stay lit. */
+@media (hover: none) {
+  .chat-list li:hover:not([data-open]) { background: none; }
+  .chat-list li[data-here]:hover { background: var(--here); }
+  .chat-list li:active:not([data-open]) { background: var(--hover); }
+  .ideas button:hover { color: var(--link); text-decoration: none; }
+  .ideas button:active, .sheet-list button:active { background: var(--mist); }
+  .choices button:active:not(:disabled) { background: var(--tint); border-color: var(--edge-strong); }
+  .icon-button:active, .mic:active, .back:active, .viewer-turn:active:not(:disabled) { background: var(--hover); color: var(--ink); }
+  .fold:active, .tabs a:active { color: var(--ink); }
+}
+
 /* A whole page in the width of a phone cannot be read. So there the frame is a window on the page, one and three quarter
    times as wide as the phone: wide enough for what stands in the middle of most pages, large enough to read it.
    It opens on the middle and slides sideways under a finger, and the rule under it shows which part of the page is in view. */
