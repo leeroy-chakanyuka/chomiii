@@ -37,24 +37,69 @@ export function Figure({ picture, number, onOpen }: { picture: Picture; /** Its 
   </figure>
 }
 
-/** Every picture of a job, one at a time, as large as the window allows. */
+/**
+ * Every picture of a job, one at a time, as large as the window allows.
+ * The pictures stand side by side in a row that snaps: a swipe goes to the next one, and so do Back, Next, the arrow keys
+ * and the strip.
+ */
 export function Viewer({ pictures, at, by, onAt, onClose }: { pictures: Picture[]; at: number; /** Who picked the picked ones. */ by: string; onAt: (seq: number) => void; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const stage = useRef<HTMLDivElement>(null)
+  const track = useRef<HTMLDivElement>(null)
   const strip = useRef<HTMLUListElement>(null)
   /** Full size: every dot of the page, to scroll around in. Otherwise the whole page fits the window. */
   const [full, setFull] = useState(false)
-  useEffect(() => {
+  /** The picture changed because the row was swiped, so the row is already where it should be. */
+  const byHand = useRef(false)
+  const first = useRef(true)
+  const index = Math.max(0, pictures.findIndex(picture => picture.seq === at))
+  const picture = pictures[index]
+  /** The picture in view, for what is done a moment after it changed. */
+  const seen = useRef(index)
+  seen.current = index
+  const go = (to: number) => { const next = pictures[Math.min(pictures.length - 1, Math.max(0, to))]; if (next) onAt(next.seq) }
+
+  const stageAt = (place: number) => track.current?.children[place]?.firstElementChild as HTMLElement | null | undefined
+  /** A page keeps what matters in the middle and at the top, so that is where a picture stands until it is moved. */
+  const rest = (stage: HTMLElement) => { stage.scrollLeft = (stage.scrollWidth - stage.clientWidth) / 2; stage.scrollTop = 0 }
+  /** Every picture but the one in view goes back to where it stands by itself, so the next one is never found half way down. */
+  const tidy = (also = false) => { [...track.current?.children ?? []].forEach((slide, place) => { const stage = slide.firstElementChild as HTMLElement | null; if (stage && (also || place !== seen.current)) rest(stage) }) }
+
+  useLayoutEffect(() => {
     const box = dialog.current
     if (box && !box.open && typeof box.showModal === 'function') box.showModal()
   }, [])
-  const index = Math.max(0, pictures.findIndex(picture => picture.seq === at))
-  const picture = pictures[index]
-  const go = (to: number) => { const next = pictures[Math.min(pictures.length - 1, Math.max(0, to))]; if (next) onAt(next.seq) }
-  // A page keeps what matters in the middle, so full size starts there.
-  useLayoutEffect(() => { const box = stage.current; if (box) { box.scrollLeft = full ? (box.scrollWidth - box.clientWidth) / 2 : 0; box.scrollTop = 0 } }, [full, at])
+  // Fit or full size was chosen: every picture takes that size.
+  useLayoutEffect(() => {
+    tidy(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [full])
+  // Another picture was chosen with a button or a key: the row goes there at once, and the picture shows that it changed.
+  useLayoutEffect(() => {
+    const row = track.current
+    if (!row) return
+    if (byHand.current) { byHand.current = false; return }
+    row.scrollLeft = index * row.clientWidth
+    tidy()
+    if (first.current) { first.current = false; return }
+    const calm = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (!calm) stageAt(index)?.querySelector('img')?.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [index])
   useEffect(() => { strip.current?.querySelector('[aria-current="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }) }, [at])
-  return <dialog ref={dialog} className="viewer" aria-label="Pictures of the steps" onClose={onClose}
+
+  // A swipe: the row moves by itself and snaps. The picture nearest the middle is the one in view.
+  const still = useRef<ReturnType<typeof setTimeout>>()
+  const swiped = () => {
+    const row = track.current
+    if (!row || !row.clientWidth) return
+    const place = Math.round(row.scrollLeft / row.clientWidth)
+    if (place !== index && pictures[place]) { byHand.current = true; onAt(pictures[place].seq) }
+    clearTimeout(still.current)
+    still.current = setTimeout(() => tidy(), 160)
+  }
+  useEffect(() => () => clearTimeout(still.current), [])
+
+  return <dialog ref={dialog} className="viewer" data-full={full || undefined} aria-label="Pictures of the steps" onClose={onClose}
     onKeyDown={event => {
       if (event.key === 'ArrowLeft') go(index - 1)
       else if (event.key === 'ArrowRight') go(index + 1)
@@ -69,8 +114,15 @@ export function Viewer({ pictures, at, by, onAt, onClose }: { pictures: Picture[
     </header>
     <div className="viewer-body">
       <button type="button" className="viewer-turn" aria-label="Back" disabled={index === 0} onClick={() => go(index - 1)}><Icon name="back" size={24} /></button>
-      <div className="viewer-stage" ref={stage} data-full={full || undefined}>
-        {picture.src ? <img key={picture.seq} src={picture.src} alt={`The page: ${picture.caption}`} draggable={false} decoding="async" onClick={() => setFull(!full)} /> : <p role="status">Fetching this picture from your computer…</p>}
+      <div className="viewer-track" ref={track} onScroll={swiped}>
+        {pictures.map((each, place) => <div key={each.seq} className="viewer-slide" aria-hidden={place !== index}>
+          <div className="viewer-stage">
+            {each.src ? <img src={each.src} alt={`The page: ${each.caption}`} draggable={false} decoding="async" onClick={() => setFull(!full)}
+              // It can only be measured once it is here.
+              onLoad={event => { const stage = event.currentTarget.parentElement; if (stage) rest(stage) }} />
+              : <p role="status">Fetching this picture from your computer…</p>}
+          </div>
+        </div>)}
       </div>
       <button type="button" className="viewer-turn" aria-label="Next" disabled={index === pictures.length - 1} onClick={() => go(index + 1)}><Icon name="next" size={24} /></button>
     </div>
