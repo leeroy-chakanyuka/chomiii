@@ -14,8 +14,9 @@
 .tick[data-kind='failed'] { color: var(--danger); }
 
 /* A teammate's face is the three strokes of the name, in its own colour. */
-.face { flex: none; display: inline-flex; align-items: flex-end; justify-content: center; gap: 12%; padding-bottom: 14%; }
-.face i { width: 12%; height: 42%; border-radius: 9px; background: var(--tone); position: relative; }
+.face { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 12%; }
+/* The dot stands above its stroke, so the strokes start a little under the middle. */
+.face i { width: 12%; height: 42%; margin-top: 22%; border-radius: 9px; background: var(--tone); position: relative; }
 .face i::before { content: ''; position: absolute; left: 0; bottom: 118%; width: 100%; aspect-ratio: 1; border-radius: 50%; background: var(--tone); }
 .face i:nth-child(2) { height: 52%; }
 [data-colour='green'] { --tone: #137767; }
