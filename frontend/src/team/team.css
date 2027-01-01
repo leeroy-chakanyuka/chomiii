@@ -151,7 +151,7 @@
 .slip-rows > div { display: contents; }
 .slip-rows dt { color: var(--soft); }
 .slip-rows dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
-.slip-rows .exact { font-family: var(--mono); font-size: 14px; }
+.slip-rows .exact { font: var(--t-mono) var(--mono); }
 .slip-rows [data-was] dd { color: var(--soft); }
 .slip-rows [data-will] dd { font-weight: 600; }
 .slip-words { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font: var(--t-17) var(--sans); color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -180,7 +180,7 @@
 .choices[data-columns='4'] { grid-template-columns: minmax(0, 1fr) auto auto auto; }
 .choices button:hover:not(:disabled) { border-color: var(--edge-strong); }
 .choices span:first-child { font-weight: 600; color: var(--link); }
-.choices span + span { font-family: var(--mono); font-size: 14px; text-align: right; }
+.choices span + span { font: var(--t-mono) var(--mono); text-align: right; }
 .slip-typed { display: flex; gap: 8px; }
 .slip-typed input { flex: 1; min-width: 0; }
 
@@ -266,7 +266,7 @@ details[open] { display: grid; gap: 12px; }
 .plain-steps { margin: 0; padding-left: 24px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .plain-steps li::marker { font: var(--t-13) var(--mono); color: var(--soft); }
 .copy-line { display: flex; align-items: center; gap: 12px; margin-top: 8px; padding: 0 12px; min-height: 44px; border-radius: var(--r-2); background: var(--mist); }
-.copy-line code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; font: 14px/24px var(--mono); }
+.copy-line code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; font: var(--t-mono) var(--mono); }
 .tabs { display: flex; gap: 16px; margin: -16px -24px 24px; padding: 0 24px; border-bottom: 1px solid var(--line); }
 .tabs a { margin-bottom: -1px; padding: 10px 0; border-bottom: 2px solid transparent; color: var(--soft); text-decoration: none; text-align: center; }
 /* The name once more in bold, unseen, so the tabs do not move when one is picked. */
@@ -307,16 +307,16 @@ details[open] { display: grid; gap: 12px; }
 .colours input:checked + .face { border-color: var(--ink); outline: 1px solid var(--ink); }
 .colours input:focus-visible + .face { outline: 2px solid var(--ring); outline-offset: 2px; }
 
-.files pre { margin: 0; padding: 12px 16px; border-radius: var(--r-2); background: var(--mist); font: 14px/24px var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.files pre { margin: 0; padding: 12px 16px; border-radius: var(--r-2); background: var(--mist); font: var(--t-mono) var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .files .rows li { padding: 0; }
-.files .rows .text-button { width: 100%; min-height: 44px; font: 14px/24px var(--mono); overflow-wrap: anywhere; }
+.files .rows .text-button { width: 100%; min-height: 44px; font: var(--t-mono) var(--mono); overflow-wrap: anywhere; }
 .files .rows .text-button::after { inset: 0; }
 
 /* the live screen */
 .address { display: flex; gap: 8px; margin-bottom: 12px; }
 .address input { flex: 1; min-width: 0; }
 .address .outline-button { padding-inline: 12px; }
-.address:first-child input { font-family: var(--mono); font-size: 14px; }
+.address:first-child input { font: var(--t-mono) var(--mono); }
 .screen { display: grid; place-items: center; aspect-ratio: 16 / 10; margin-bottom: 12px; border: 1px solid var(--edge); border-radius: var(--r-2); overflow: hidden; background: var(--mist); cursor: default; }
 .screen:focus { outline: 2px solid var(--ring); outline-offset: 2px; }
 .screen img { width: 100%; height: 100%; display: block; user-select: none; }
