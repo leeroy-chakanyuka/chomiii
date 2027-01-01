@@ -137,7 +137,7 @@ export function Job({ job, bot, helper, online, computer, asks, writing, answer,
     {shown.length > 0 && <ol className="trail">{shown.flatMap(line => [
       heads.has(line.key) && (dock ? createPortal(yesToAll(line.ask!.batchId), dock, 'all') : <li key="all" className="slips-top">{yesToAll(line.ask!.batchId)}</li>),
       <li key={line.key} className={fresh(line.key) ? 'arrive' : undefined}>
-        {line.ask?.status === 'pending' ? <SlipRow ask={line.ask} name={name} busy={asking.busy} decide={decide} onScreen={onWatch} shared={permits(line.ask.batchId).length > 1} timed={timed(line.ask)} />
+        {line.ask?.status === 'pending' ? <SlipRow ask={line.ask} name={name} busy={asking.busy} decide={decide} onScreen={onWatch} shared={permits(line.ask.batchId).length > 1} docked={!!dock} timed={timed(line.ask)} />
           : inPlace(line) && !open ? <SlipRow ask={line.ask!} name={name} busy={asking.busy} decide={decide} onScreen={onWatch} timed={false} outcome={outcome(line.step)} />
           : <TrailLine line={line} whole={open} number={line.step && done ? number(line.step.seq) : undefined} busy={asking.busy} decide={decide} onScreen={onWatch} />}
         {!done && line.step && figure(line.step.seq)}
