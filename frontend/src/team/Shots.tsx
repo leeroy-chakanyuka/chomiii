@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Icon } from './parts'
+import { TOUCH, matches, useMedia } from './phone'
 import type { Picture } from './useShots'
 
 /**
@@ -47,6 +48,16 @@ function room(stage: HTMLElement, page: HTMLImageElement) {
 }
 /** The whole page in the window. */
 function whole(stage: HTMLElement, page: HTMLImageElement) { const { tall, wide } = room(stage, page); return Math.min(page.naturalWidth, wide, tall) }
+/**
+ * How wide the page is when it is shown large. With a mouse that is every dot of it. Under a finger, a page at full size is
+ * three phones wide and is moved two ways at once, so there it fills the window in one direction and slides in the other.
+ * Two fingers still make it any size.
+ */
+function large(stage: HTMLElement, page: HTMLImageElement) {
+  if (!matches(TOUCH)) return page.naturalWidth
+  const { tall, wide } = room(stage, page), fills = Math.max(tall, wide)
+  return fills >= whole(stage, page) * 1.2 && fills < page.naturalWidth ? fills : page.naturalWidth
+}
 
 /**
  * Every picture of a job, one at a time, as large as the window allows.
@@ -57,8 +68,12 @@ export function Viewer({ pictures, at, by, onAt, onClose }: { pictures: Picture[
   const dialog = useRef<HTMLDialogElement>(null)
   const track = useRef<HTMLDivElement>(null)
   const strip = useRef<HTMLUListElement>(null)
-  /** Full size: every dot of the page, to scroll around in. Otherwise the whole page fits the window. */
+  /** Large: the page to move around in. Otherwise the whole page fits the window. */
   const [full, setFull] = useState(false)
+  const touch = useMedia(TOUCH)
+  /** The latest of it, for what is done by a picture that arrives later. */
+  const shown = useRef(full)
+  shown.current = full
   /**
    * Where the picture in view was asked to stand: this place of it, under this place of the window.
    * It is kept until another picture is in view, so standing there can be done again after anything that lays the picture out anew.
@@ -79,10 +94,13 @@ export function Viewer({ pictures, at, by, onAt, onClose }: { pictures: Picture[
   const stageAt = (place: number) => track.current?.children[place]?.firstElementChild as HTMLElement | null | undefined
   /** A page keeps what matters in the middle and at the top, so that is where a picture stands until it is moved. */
   const rest = (stage: HTMLElement) => { stage.scrollLeft = (stage.scrollWidth - stage.clientWidth) / 2; stage.scrollTop = 0 }
-  /** The picture loses a size that two fingers gave it. */
+  /** The picture takes the size of the way it is shown, and loses a size that two fingers gave it. */
   const plain = (stage: HTMLElement) => {
     const page = stage.querySelector('img')
-    if (page) page.style.width = ''
+    if (!page) return
+    const wide = shown.current && page.naturalWidth ? large(stage, page) : 0
+    // Every dot of it needs no width: that is the size a picture has by itself.
+    page.style.width = wide && wide < page.naturalWidth ? `${wide}px` : ''
   }
   /** Puts the picture on the screen where it was asked to be looked at, once it is there to be measured. */
   const stand = () => {
@@ -193,7 +211,7 @@ export function Viewer({ pictures, at, by, onAt, onClose }: { pictures: Picture[
     }}>
     <span className="viewer-count">{index + 1} of {pictures.length}</span>
     <p className="viewer-says">{picture.caption}{picture.picked && <small>Picked by {by}</small>}</p>
-    <button type="button" className="outline-button viewer-size" aria-pressed={full} onClick={() => size(!full)}>{full ? 'Fit to window' : 'Full size'}</button>
+    <button type="button" className="outline-button viewer-size" aria-pressed={full} onClick={() => size(!full)}>{full ? 'Whole page' : touch ? 'Zoom in' : 'Full size'}</button>
     <button type="button" className="icon-button viewer-close" aria-label="Close the pictures" onClick={onClose}><Icon name="close" /></button>
     <button type="button" className="viewer-turn" data-way="back" aria-label="Back" disabled={index === 0} onClick={() => go(index - 1)}><Icon name="back" size={24} /></button>
     <div className="viewer-track" ref={track} onScroll={swiped}>
@@ -201,7 +219,7 @@ export function Viewer({ pictures, at, by, onAt, onClose }: { pictures: Picture[
         <div className="viewer-stage">
           {each.src ? <img src={each.src} alt={`The page: ${each.caption}`} draggable={false} decoding="async" onClick={event => size(!full, event)}
             // It can only be measured once it is here. The one in view may be waiting to stand where it was pressed.
-            onLoad={event => { const stage = event.currentTarget.parentElement; if (stage && !pinching.current && (place !== seen.current || !aim.current)) rest(stage) }} />
+            onLoad={event => { const stage = event.currentTarget.parentElement; if (stage && !pinching.current) { plain(stage); if (place !== seen.current || !aim.current) rest(stage) } }} />
             : <p role="status">Fetching this picture from your computer…</p>}
         </div>
       </div>)}
