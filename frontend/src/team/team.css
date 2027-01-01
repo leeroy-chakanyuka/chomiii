@@ -328,6 +328,20 @@ details[open] { display: grid; gap: 12px; }
 .screen img { width: 100%; height: 100%; display: block; user-select: none; }
 .screen p { color: var(--soft); padding: 24px; text-align: center; }
 
+/* ---- a sheet: it comes up from the bottom of a phone, over the page, and stays above the keyboard ---- */
+.sheet { position: fixed; inset: auto 0 var(--keyboard, 0px) 0; width: 100%; max-width: 560px; height: auto; max-height: calc(100dvh - var(--keyboard, 0px) - env(safe-area-inset-top) - 40px); margin: 0 auto; padding: 0; border: 0; border-radius: var(--r-3) var(--r-3) 0 0; background: var(--card); color: var(--ink); box-shadow: var(--float); overflow: hidden; }
+.sheet:not([open]) { display: none; }
+.sheet:focus { outline: none; }
+.sheet[open] { display: flex; flex-direction: column; }
+.sheet::backdrop { background: var(--shade); }
+/* A panel as a sheet: its name on top, what is in it, and Done under the thumb. */
+.panel.sheet { inset: auto 0 var(--keyboard, 0px) 0; z-index: auto; width: 100%; border-left: 0; }
+.panel.sheet.tall { height: calc(100dvh - var(--keyboard, 0px) - env(safe-area-inset-top) - 40px); }
+.panel.sheet > header { min-height: 56px; padding: 8px 16px; }
+.panel.sheet .panel-body { padding: 16px 16px 24px; }
+.panel.sheet > footer { flex: none; padding: 12px 16px max(12px, calc(12px + env(safe-area-inset-bottom) - var(--keyboard, 0px))); border-top: 1px solid var(--line); }
+.panel.sheet > footer .outline-button { width: 100%; min-height: 48px; }
+
 /* ---- the viewer: one picture as large as the window allows ---- */
 .viewer { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--paper); color: var(--ink); flex-direction: column; }
 .viewer[open] { display: flex; }
@@ -372,12 +386,15 @@ details[open] { display: grid; gap: 12px; }
 @keyframes slide-in { from { transform: translateX(24px); opacity: 0; } }
 @keyframes open-up { from { opacity: 0; transform: scale(.985); } }
 @keyframes show { from { opacity: 0; } }
+@keyframes sheet-up { from { transform: translateY(100%); } }
 @media (prefers-reduced-motion: no-preference) {
   .now .tick[data-kind='now'] { animation: turn 1.2s linear infinite; transform-origin: 50% 50%; }
   .arrive { animation: arrive 160ms ease-out both; }
   .said { animation: show 160ms ease-out both; }
   .panel { animation: slide-in 240ms ease-out both; }
   .viewer[open] { animation: open-up 200ms ease-out both; }
+  .sheet[open], .panel.sheet[open] { animation: sheet-up 280ms cubic-bezier(.2, .8, .2, 1) both; }
+  .sheet::backdrop { animation: show 200ms ease-out both; }
   .viewer-stage img { animation: show 160ms ease-out both; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -441,13 +458,10 @@ details[open] { display: grid; gap: 12px; }
   .back { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: 0 -4px 0 -12px; color: var(--ink); border-radius: var(--r-2); }
   .thread-head, .thread-head.only-phone { display: flex; min-height: calc(56px + env(safe-area-inset-top)); padding: calc(4px + env(safe-area-inset-top)) 12px 4px 16px; }
   .thread-foot { padding: 8px 12px max(12px, calc(12px + env(safe-area-inset-bottom) - var(--keyboard, 0px))); }
-  .panel, .panel.wide { width: 100%; box-shadow: none; border-left: 0; }
-  .panel > header { padding-left: 16px; }
-  .panel-body { padding: 16px 16px 32px; }
   .tabs { margin-inline: -16px; padding: 0 16px; gap: 12px; justify-content: space-between; font: var(--t-13) var(--sans); }
   .tabs a { padding: 12px 0; }
   /* Under 16px a phone zooms in when a field is tapped. */
-  .team input, .team textarea, .team select, .chat-rename input, .gate input { font-size: 17px; }
+  .team input, .team textarea, .team select, .chat-rename input, .gate input, .sheet input, .sheet textarea, .sheet select { font-size: 17px; }
   .address:first-child input { font-size: 16px; }
   .address { flex-wrap: wrap; }
   .address input { flex: 1 1 60%; }

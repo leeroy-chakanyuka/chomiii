@@ -10,7 +10,7 @@ export function Files({ computer, onClose }: { computer: Computer; onClose: () =
   const { run, notice, busy } = useAction()
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (computer.online) void run(async () => setFiles((await team.ask<{ files: string[] }>('files.list')).files)) }, [computer.online])
-  return <Panel title="Files" onClose={onClose}><div className="stack files">
+  return <Panel title="Files" short onClose={onClose}><div className="stack files">
     {open ? <><button type="button" className="text-button" autoFocus onClick={() => setOpen(null)}>‹ All files</button><strong>{open.path}</strong><pre tabIndex={0}>{open.content}</pre></>
       : !computer.online ? <p>{computer.name} is off. Your files are on it, so turn it on to see them.</p>
         : <><p className="quiet-note">These are on your computer. All your chats use the same files.</p>

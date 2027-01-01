@@ -1,5 +1,6 @@
 import { cloneElement, useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import type { Bot } from './api'
+import { PHONE, useMedia } from './phone'
 
 /** A teammate's face: the three strokes of the name, in its own colour. */
 export function Face({ bot, size = 40 }: { bot?: Pick<Bot, 'colour'>; size?: number }) {
@@ -8,15 +9,46 @@ export function Face({ bot, size = 40 }: { bot?: Pick<Bot, 'colour'>; size?: num
   </span>
 }
 
-/** A side panel on a wide screen and a full page on a phone. */
-export function Panel({ title, onClose, children, wide = false }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+/**
+ * A sheet that comes up from the bottom of a phone, over the page. It is a real dialog: the button in it closes it,
+ * and so do a tap on the page behind it and Esc.
+ */
+export function Sheet({ label, onClose, children, className = 'sheet', onCancel }: {
+  label: string; onClose: () => void; children: ReactNode; className?: string; /** Esc was pressed. Stop it to keep the sheet open. */ onCancel?: (event: { preventDefault: () => void }) => void
+}) {
+  const box = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const sheet = box.current
+    if (!sheet || sheet.open || typeof sheet.showModal !== 'function') return
+    sheet.showModal()
+    // The sheet itself has the focus, unless something in it asked for it: no button looks pressed, and no keyboard comes up.
+    if (!sheet.querySelector(':focus')) sheet.focus()
+  }, [])
+  // The dialog fills nothing but its own box, so a press that lands on the dialog itself landed on the page behind.
+  return <dialog ref={box} className={className} aria-label={label} tabIndex={-1} onClose={onClose} onCancel={onCancel}
+    onClick={event => { if (event.target === event.currentTarget) onClose() }}>{children}</dialog>
+}
+
+/** A side panel on a wide screen. On a phone, a sheet from the bottom with its Done button under the thumb. */
+export function Panel({ title, onClose, children, wide = false, short = false }: {
+  title: string; onClose: () => void; children: ReactNode; wide?: boolean; /** On a phone, only as tall as what is in it. */ short?: boolean
+}) {
   const close = useRef<HTMLButtonElement>(null)
+  const phone = useMedia(PHONE)
   useEffect(() => {
     const before = document.activeElement
-    close.current?.focus()
+    // On a phone the sheet starts at its first line, as it is read. Done waits at the bottom.
+    if (!phone) close.current?.focus()
     // Back to the button that opened it, unless closing led somewhere else.
     return () => { if (before instanceof HTMLElement && before.isConnected) before.focus() }
-  }, [])
+  }, [phone])
+  if (phone) return <Sheet label={title} className={short ? 'panel sheet' : 'panel sheet tall'} onClose={onClose}
+    // Esc belongs to the page in the live browser while that has the focus.
+    onCancel={event => { if (document.activeElement?.closest('.screen')) event.preventDefault() }}>
+    <header><h2>{title}</h2></header>
+    <div className="panel-body">{children}</div>
+    <footer><button ref={close} type="button" className="outline-button" aria-label={`Close ${title.toLowerCase()}`} onClick={onClose}>Done</button></footer>
+  </Sheet>
   return <aside className={wide ? 'panel wide' : 'panel'} aria-label={title} onKeyDown={event => {
     if (event.key === 'Escape' && !event.defaultPrevented && !(event.target as HTMLElement).closest('.screen')) onClose()
   }}>

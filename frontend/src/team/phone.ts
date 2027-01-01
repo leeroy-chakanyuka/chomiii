@@ -1,5 +1,6 @@
 // What the page needs to know to sit well in a hand. A phone is told by the width of the window and by
 // what the finger can do (`pointer: coarse`, `hover: none`), never by the name of the device.
+import { useEffect, useState } from 'react'
 
 /** One column: the list or a chat, never both. The same width the style sheet turns at. */
 export const PHONE = '(max-width: 760px)'
@@ -7,6 +8,20 @@ export const PHONE = '(max-width: 760px)'
 export const TOUCH = '(pointer: coarse)'
 
 export const matches = (query: string): boolean => typeof matchMedia !== 'undefined' && matchMedia(query).matches
+
+/** Whether the window is like that right now. It follows a turn of the phone and a window being resized. */
+export function useMedia(query: string): boolean {
+  const [yes, setYes] = useState(() => matches(query))
+  useEffect(() => {
+    if (typeof matchMedia === 'undefined') return
+    const list = matchMedia(query)
+    const change = () => setYes(list.matches)
+    change()
+    list.addEventListener('change', change)
+    return () => list.removeEventListener('change', change)
+  }, [query])
+  return yes
+}
 
 /**
  * Tells the style sheet how much of the page the keyboard covers, as `--keyboard`.

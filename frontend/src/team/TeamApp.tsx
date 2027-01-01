@@ -107,7 +107,9 @@ function Team({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
   }
   const skip = () => { keep('google.skipped', true); setSkipped(true) }
   const fresh = chat === null
-  const view = section || side ? 'side' : place === 't' || place === 'new' || (fresh && place !== 'chats') ? 'chat' : 'list'
+  // A phone shows the list or a chat. A setting or a panel is a sheet over whichever of the two it was opened from.
+  const under = section ? from.current.split('/')[0] : place
+  const view = under === 't' || under === 'new' || (fresh && under !== 'chats') ? 'chat' : 'list'
 
   return <main className="team" data-view={view}>
     <ChatList state={state} threads={threads} more={more} current={chat ?? null} fresh={fresh} isUnseen={isUnseen} onOlder={loadOlder} onRename={rename}
