@@ -46,8 +46,11 @@
 }
 
 * { box-sizing: border-box; }
+/* On a phone: no grey flash under a tap (each control shows its own pressed state), no wait for a second tap, and text keeps its size when the phone is turned. */
+html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { margin: 0; min-width: 320px; }
 button, input, select, textarea { font: inherit; color: inherit; }
+a, button, input, select, textarea, summary, label { touch-action: manipulation; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: .55; }
 a { color: var(--link); text-underline-offset: 3px; text-decoration-thickness: 1px; }
