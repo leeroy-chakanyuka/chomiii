@@ -449,7 +449,15 @@ details[open] { display: grid; gap: 12px; }
   .team input, .team textarea, .team select, .chat-rename input { font-size: 17px; }
   .address { flex-wrap: wrap; }
   .address input { flex: 1 1 60%; }
-  .viewer > header { padding-left: 16px; gap: 8px; }
-  .viewer-turn { width: 44px; }
+  /* The count and the two buttons on one line, what the picture shows on the next. */
+  .viewer > header { flex-wrap: wrap; padding: 4px 4px 8px 16px; gap: 0 8px; }
+  .viewer-count { flex: 1; }
+  .viewer > header p { order: 3; flex: 1 1 100%; padding-right: 12px; font: 600 var(--t-15) var(--sans); }
+  /* The picture gets the whole width. Back and Next move under it. */
+  .viewer-body { display: grid; grid-template: minmax(0, 1fr) auto / 1fr 1fr; }
+  .viewer-stage { grid-area: 1 / 1 / 2 / 3; padding: 12px 0; }
+  .viewer-stage img { border-inline: 0; border-radius: 0; }
+  .viewer-turn { grid-row: 2; width: 64px; height: 48px; }
+  .viewer-turn:last-child { justify-self: end; }
   .viewer > nav { padding-inline: 12px; }
 }
