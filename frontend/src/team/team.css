@@ -10,7 +10,8 @@
 .tick[data-kind='now'] { color: var(--green); }
 .tick[data-kind='now'] .tick-track { stroke: var(--edge); }
 .tick[data-kind='next'] { color: var(--edge); }
-.tick[data-kind='ask'] { color: var(--warn); }
+/* Waiting for the owner: a diamond in the one green. Its shape says it, since the dot of a computer that is on is green too. */
+.tick[data-kind='ask'] { color: var(--green); }
 .tick[data-kind='failed'] { color: var(--danger); }
 
 /* A teammate's face is the three strokes of the name, in its own colour. */
@@ -49,7 +50,7 @@
 .chat-time { grid-column: 2; grid-row: 1; justify-self: end; font: var(--t-13) var(--mono); color: var(--soft); font-variant-numeric: tabular-nums; }
 .chat-note { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin-top: -6px; padding-bottom: 10px; font: var(--t-13) var(--sans); color: var(--soft); }
 .chat-note .tick { vertical-align: 0; }
-.chat-list li[data-state='needs'] .chat-note { color: var(--warn-ink); font-weight: 600; }
+.chat-list li[data-state='needs'] .chat-note { color: var(--link); font-weight: 600; }
 .chat-list li[data-state='new'] .chat-note { color: var(--link); }
 .chat-list li[data-state='new'] .chat-note .tick { color: var(--green); }
 .chat-more { grid-column: 2; grid-row: 1; justify-self: end; position: relative; z-index: 1; width: 32px; height: 32px; margin-right: -8px; display: grid; place-items: center; border: 0; border-radius: var(--r-2); background: none; color: var(--soft); }
@@ -150,7 +151,7 @@
 .slips-head strong { font: 600 var(--t-17) var(--sans); }
 .slip-row { padding: 24px 0 8px; }
 .slips > .slip-row:first-child { padding-top: 0; }
-.slip { grid-column: 2; min-width: 0; max-width: 38rem; padding-left: 20px; border-left: 3px solid var(--warn); }
+.slip { grid-column: 2; min-width: 0; max-width: 38rem; padding-left: 20px; border-left: 3px solid var(--green); }
 .slip[data-state='said'] { border-left-color: var(--edge); }
 .slip-title { font: 600 var(--t-17) var(--sans); color: var(--ink); overflow-wrap: anywhere; }
 .slip-rows { margin: 8px 0 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 24px; font: var(--t-15) var(--sans); font-variant-numeric: tabular-nums; }
