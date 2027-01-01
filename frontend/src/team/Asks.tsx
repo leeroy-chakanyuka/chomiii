@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { team, type Ask, type Bot } from './api'
 import { Tick, type TickKind } from './parts'
 import { columns, said, shapeOf, type Row } from './slip'
@@ -8,11 +9,13 @@ import { clock } from './when'
 export type Decide = (ids: string[], decision: string, answer?: string) => void
 
 /** The line above a round of questions: all of them can be settled in one go. Buying is never part of it. */
-export function SlipsHead({ name, count, busy, onAll }: { name: string; count: number; busy: boolean; onAll: () => void }) {
+export function SlipsHead({ name, count, busy, docked = false, onAll }: {
+  name: string; count: number; busy: boolean; /** It stands at the foot of a phone, in one narrow line beside its button. */ docked?: boolean; onAll: () => void
+}) {
   return <div className="row slips-head">
     <span className="in-margin"><Tick kind="ask" /></span>
     <div className="in-body">
-      <strong>{name} needs your yes for {count} things</strong>
+      <strong>{docked ? `${count} things need your yes` : `${name} needs your yes for ${count} things`}</strong>
       <button type="button" className="primary-button" disabled={busy} onClick={onAll}>Yes to all {count}</button>
     </div>
   </div>
@@ -92,13 +95,14 @@ export function SlipRow({ ask, name = 'chomiii', busy, decide, onScreen, shared,
 }
 
 /** Questions that belong to no job on this page. Everything that was asked in one go can be settled in one go. */
-export function Asks({ asks, bot, onScreen }: { asks: Ask[]; bot?: Bot; onScreen: () => void }) {
+export function Asks({ asks, bot, dock, onScreen }: { asks: Ask[]; bot?: Bot; /** On a phone: where "Yes to all" stands, under the thumb. */ dock?: HTMLElement | null; onScreen: () => void }) {
   const { busy, notice, run } = useAction()
   const permits = asks.filter(ask => ask.status === 'pending' && ask.kind === 'approval')
   const decide: Decide = (ids, decision, answer) => void run(() => team.decide(ids, decision, answer))
   if (!asks.length) return null
+  const head = <SlipsHead name={bot?.name ?? 'chomiii'} count={permits.length} busy={busy} docked={!!dock} onAll={() => decide(permits.map(ask => ask.id), 'once')} />
   return <section className="slips" aria-label={`${bot?.name ?? 'chomiii'} is asking`}>
-    {permits.length > 1 && <SlipsHead name={bot?.name ?? 'chomiii'} count={permits.length} busy={busy} onAll={() => decide(permits.map(ask => ask.id), 'once')} />}
+    {permits.length > 1 && (dock ? createPortal(head, dock) : head)}
     {asks.map((ask, index) => <SlipRow key={ask.id} ask={ask} name={bot?.name} busy={busy} decide={decide} onScreen={onScreen} shared={permits.length > 1} timed={!index || clock(asks[index - 1].createdAt) !== clock(ask.createdAt)} />)}
     {notice}
   </section>

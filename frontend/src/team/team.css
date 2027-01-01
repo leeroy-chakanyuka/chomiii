@@ -239,6 +239,12 @@ button.figure-frame:hover { border-color: var(--edge); }
 .thread-foot .quiet-note, .thread-foot .error { margin-bottom: 8px; }
 .team-composer + .quiet-note { margin: 8px 0 0 calc(var(--margin) + var(--gap)); }
 .offline-bar { padding: 12px 32px; background: var(--warn-wash); color: var(--warn-ink); }
+/* On a phone "Yes to all" stands here, where the thumb is, with a rule between it and the record. */
+.thread-dock:empty { display: none; }
+.thread-dock .slips-head { padding: 0 0 12px; }
+.thread-dock .slips-head .in-body { max-width: none; flex-wrap: nowrap; }
+.thread-dock .primary-button { min-height: 48px; }
+.thread-foot:has(.thread-dock:not(:empty)) { max-width: none; padding-top: 12px; border-top: 1px solid var(--line); }
 
 /* ---- panels ---- */
 .panel { width: 464px; flex: none; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--line); background: var(--card); }

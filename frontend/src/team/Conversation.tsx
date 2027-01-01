@@ -8,6 +8,7 @@ import { Composer } from './Composer'
 import { Job } from './Job'
 import { useDraft } from './keep'
 import { Icon } from './parts'
+import { PHONE, useMedia } from './phone'
 import { SetupCard } from './SetupCard'
 import { Unsent } from './Unsent'
 import { useAction } from './useAction'
@@ -36,6 +37,9 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
   const follow = useRef(true)
   const tall = useRef<number | null>(null)
   const { settle } = outbox
+  // On a phone the thumb is at the bottom: "Yes to all" stands there, above the box to type in.
+  const phone = useMedia(PHONE)
+  const [dock, setDock] = useState<HTMLElement | null>(null)
 
   const pages = detail ? [...older, detail] : older
   const mine = outbox.outbox.filter(item => item.chat === id)
@@ -177,11 +181,11 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
           {(index === 0 || !sameDay(entries[index - 1].at, entry.at)) && <p className="row day"><span className="in-margin" /><span className="in-body">{dayLine(entry.at)}</span></p>}
           {entry.request && <Request message={entry.request} />}
           {entry.items.map(item => item.run ? <Job key={item.run.id} job={item.run} bot={bots.get(item.run.botId)} helper={item.run.origin === 'teammate'} online={computer.online} computer={computer.name}
-            asks={asks.filter(ask => ask.runId === item.run!.id)} writing={!!words[item.run.id]?.text} answer={answerOf(item.run, entry)} onWatch={onWatch} />
+            asks={asks.filter(ask => ask.runId === item.run!.id)} writing={!!words[item.run.id]?.text} answer={answerOf(item.run, entry)} dock={phone ? dock : null} onWatch={onWatch} />
             // An answer stands with the work it came from. Anything else that was said stands on its own.
             : item.message!.runId && entry.items.some(other => other.run?.id === item.message!.runId) ? null : <Letter key={item.message!.id} message={item.message!} />)}
         </section>)}
-        {loose.length > 0 && <Asks asks={loose} bot={bots.get(loose[0].botId)} onScreen={onWatch} />}
+        {loose.length > 0 && <Asks asks={loose} bot={bots.get(loose[0].botId)} dock={phone ? dock : null} onScreen={onWatch} />}
         {waiting.map(item => <section key={item.key} className="entry" data-entry><Unsent item={item} onRetry={() => void outbox.retry(item.key)}
           onEdit={() => { setText([item.text, text].filter(Boolean).join('\n')); outbox.take(item.key); area.current?.focus() }} /></section>)}
         {missing && <SetupCard steps={steps} onSkip={onSkip} />}
@@ -190,6 +194,7 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
     <div className="thread-foot">
       {notice}
       {computer.paired && !computer.online && <p className="quiet-note">{computer.name} is off. Your message waits here until it is back on.</p>}
+      <div className="thread-dock" ref={setDock} />
       <Composer area={area} text={text} onText={setText} hint={replyHint(open) ?? `Message ${owner?.name ?? 'chomiii'}`} busy={mine.some(item => item.state === 'sending')}
         online={computer.online} voice={voice} onSend={say} />
     </div>

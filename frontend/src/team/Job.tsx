@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { team, type Ask, type Bot, type JobRun, type Step } from './api'
 import { Slip, SlipRow, SlipsHead, type Decide } from './Asks'
 import { Icon, Tick, type TickKind } from './parts'
@@ -61,9 +62,10 @@ function sum(job: JobRun, asks: Ask[]): string {
  * What was done for one request, line by line. While it works the newest lines show and the last one moves.
  * Once done it folds to one line, the answer follows, and the picked pages follow the answer.
  */
-export function Job({ job, bot, helper, online, computer, asks, writing, answer, onWatch }: {
+export function Job({ job, bot, helper, online, computer, asks, writing, answer, dock, onWatch }: {
   job: JobRun; bot?: Bot; helper: boolean; online: boolean; /** The name of the computer the pictures are on. */ computer: string | null; asks: Ask[]
-  /** The answer is being written right now. */ writing: boolean; /** The answer, once there is one. */ answer?: ReactNode; onWatch: () => void
+  /** The answer is being written right now. */ writing: boolean; /** The answer, once there is one. */ answer?: ReactNode
+  /** On a phone: the place at the foot of the chat, under the thumb, where "Yes to all" stands. */ dock?: HTMLElement | null; onWatch: () => void
 }) {
   const active = BUSY.includes(job.status)
   const done = job.status === 'done'
@@ -101,6 +103,8 @@ export function Job({ job, bot, helper, online, computer, asks, writing, answer,
   const permits = (batch: string) => waiting.flatMap(line => line.ask!.batchId === batch && line.ask!.kind === 'approval' ? [line.ask!] : [])
   const heads = new Set(waiting.flatMap(line => permits(line.ask!.batchId).length > 1 ? [waiting.find(other => other.ask!.batchId === line.ask!.batchId)!.key] : []))
 
+  const yesToAll = (batch: string) => <SlipsHead name={name} count={permits(batch).length} busy={asking.busy} docked={!!dock} onAll={() => decide(permits(batch).map(ask => ask.id), 'once')} />
+
   // A time is said once. The slips that were asked in the same minute stand under it.
   const timed = (ask: Ask) => { const before = waiting[waiting.findIndex(line => line.ask === ask) - 1]?.ask; return !before || clock(before.createdAt) !== clock(ask.createdAt) }
 
@@ -131,7 +135,7 @@ export function Job({ job, bot, helper, online, computer, asks, writing, answer,
       <div className="in-body"><button type="button" className="fold" aria-expanded={open} onClick={() => setOpen(!open)}>{head}<Icon name="down" size={16} /></button></div>
     </div>}
     {shown.length > 0 && <ol className="trail">{shown.flatMap(line => [
-      heads.has(line.key) && <li key="all" className="slips-top"><SlipsHead name={name} count={permits(line.ask!.batchId).length} busy={asking.busy} onAll={() => decide(permits(line.ask!.batchId).map(ask => ask.id), 'once')} /></li>,
+      heads.has(line.key) && (dock ? createPortal(yesToAll(line.ask!.batchId), dock, 'all') : <li key="all" className="slips-top">{yesToAll(line.ask!.batchId)}</li>),
       <li key={line.key} className={fresh(line.key) ? 'arrive' : undefined}>
         {line.ask?.status === 'pending' ? <SlipRow ask={line.ask} name={name} busy={asking.busy} decide={decide} onScreen={onWatch} shared={permits(line.ask.batchId).length > 1} timed={timed(line.ask)} />
           : inPlace(line) && !open ? <SlipRow ask={line.ask!} name={name} busy={asking.busy} decide={decide} onScreen={onWatch} timed={false} outcome={outcome(line.step)} />
