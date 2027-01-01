@@ -3,6 +3,7 @@ import { MarkdownReply } from '../MarkdownReply'
 import { team, type Ask, type JobRun, type TeamMessage, type TeamState, type Thread, type ThreadDetail, type Words } from './api'
 import { arriveAt } from './arriving'
 import { Asks } from './Asks'
+import { ChatMenu } from './ChatMenu'
 import { replyHint, time, usesBrowser, type SetupStep } from './chats'
 import { Composer } from './Composer'
 import { Job } from './Job'
@@ -22,10 +23,10 @@ interface Entry { key: string; at: string; request?: TeamMessage; items: Item[] 
 const OPEN = ['queued', 'running', 'waiting']
 
 /** One chat. `detail` is missing while it is on its way, and null when the chat does not exist any more. */
-export function Conversation({ id, thread, detail, state, words, steps, outbox, voice, aloud, onSkip, onWatch, onFiles }: {
+export function Conversation({ id, thread, detail, state, words, steps, outbox, voice, aloud, onSkip, onWatch, onFiles, onRename, onRemove }: {
   id: string; thread?: Thread; detail: ThreadDetail | null | undefined; state: TeamState; words: Record<string, Words>; steps: SetupStep[]
   outbox: Outbox; voice: Voice; /** The chat that was last spoken to. */ aloud: MutableRefObject<string | null>
-  onSkip: () => void; onWatch: () => void; onFiles: () => void
+  onSkip: () => void; onWatch: () => void; onFiles: () => void; onRename: (title: string) => Promise<void>; onRemove: () => Promise<void>
 }) {
   const bots = useMemo(() => new Map(state.bots.map(bot => [bot.id, bot])), [state.bots])
   const [older, setOlder] = useState<ThreadDetail[]>([])
@@ -37,9 +38,11 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
   const follow = useRef(true)
   const tall = useRef<number | null>(null)
   const { settle } = outbox
-  // On a phone the thumb is at the bottom: "Yes to all" stands there, above the box to type in.
+  // On a phone the thumb is at the bottom: "Yes to all" stands there, above the box to type in, and the rest of
+  // what can be done with a chat waits in a sheet behind one button.
   const phone = useMedia(PHONE)
   const [dock, setDock] = useState<HTMLElement | null>(null)
+  const [menu, setMenu] = useState(false)
 
   const pages = detail ? [...older, detail] : older
   const mine = outbox.outbox.filter(item => item.chat === id)
@@ -144,13 +147,18 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const frame = (body: ReactNode, buttons?: ReactNode) => <section className="thread" aria-label={`Chat: ${title}`}>
+  const frame = (body: ReactNode) => <section className="thread" aria-label={`Chat: ${title}`}>
     <header className="thread-head">
       <a className="back" href="#/chats" aria-label="All chats"><Icon name="back" size={24} /></a>
       <div className="thread-title"><h2 ref={heading} tabIndex={-1}>{title}</h2>{owner && !owner.front && <small>with {owner.name}</small>}</div>
-      {buttons}
+      {phone ? <button type="button" className="icon-button thread-more" aria-label="More about this chat" aria-haspopup="dialog" onClick={() => setMenu(true)}><Icon name="dots" /></button>
+        : <div className="thread-buttons">
+          {watch && <button type="button" className="outline-button" onClick={onWatch}>Watch</button>}
+          {computer.paired && <button type="button" className="outline-button" onClick={onFiles}>Files</button>}
+        </div>}
     </header>
     {body}
+    {menu && phone && <ChatMenu title={title} watch={watch} files={computer.paired} onWatch={onWatch} onFiles={onFiles} onRename={onRename} onRemove={onRemove} onClose={() => setMenu(false)} />}
   </section>
 
   if (detail === null) return <section className="thread" aria-label="Chat not found"><div className="gone">
@@ -203,10 +211,7 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
       <Composer area={area} text={text} onText={setText} hint={hint} busy={mine.some(item => item.state === 'sending')}
         online={computer.online} voice={voice} onSend={say} />
     </div>
-  </>, <div className="thread-buttons">
-    {watch && <button type="button" className="outline-button" onClick={onWatch}>Watch</button>}
-    {computer.paired && <button type="button" className="outline-button" onClick={onFiles}>Files</button>}
-  </div>)
+  </>)
 }
 
 /**

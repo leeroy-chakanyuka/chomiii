@@ -110,15 +110,20 @@ function Team({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
   // A phone shows the list or a chat. A setting or a panel is a sheet over whichever of the two it was opened from.
   const under = section ? from.current.split('/')[0] : place
   const view = under === 't' || under === 'new' || (fresh && under !== 'chats') ? 'chat' : 'list'
+  const removed = async (id: string) => {
+    await remove(id)
+    // On a phone the list is where a deleted chat was, so that is where to go back to.
+    if (id === chat) location.hash = view === 'list' || matches(PHONE) ? '#/chats' : '#/new'
+    if (id === last) setLast(null)
+  }
 
   return <main className="team" data-view={view}>
-    <ChatList state={state} threads={threads} more={more} current={chat ?? null} fresh={fresh} isUnseen={isUnseen} onOlder={loadOlder} onRename={rename}
-      onRemove={async id => { await remove(id); if (id === chat) location.hash = view === 'list' ? '#/chats' : '#/new'; if (id === last) setLast(null) }} />
+    <ChatList state={state} threads={threads} more={more} current={chat ?? null} fresh={fresh} isUnseen={isUnseen} onOlder={loadOlder} onRename={rename} onRemove={removed} />
     <div className="team-main">
       {error && <p role="alert" className="offline-bar">{error}</p>}
       {fresh ? <NewChat state={state} steps={steps} outbox={outbox} voice={voice} onSkip={skip} onStarted={started} />
         : chat && <Conversation key={chat} id={chat} thread={thread} detail={detail} state={state} words={words} steps={steps} outbox={outbox} voice={voice} aloud={aloud} onSkip={skip}
-          onWatch={() => open({ kind: 'screen', threadId: chat })} onFiles={() => open({ kind: 'files' })} />}
+          onWatch={() => open({ kind: 'screen', threadId: chat })} onFiles={() => open({ kind: 'files' })} onRename={title => rename(chat, title)} onRemove={() => removed(chat)} />}
     </div>
     {side?.kind === 'screen' ? <Screen key={side.threadId} threadId={side.threadId} onClose={close} />
       : side?.kind === 'files' ? <Files computer={state.computer} onClose={close} />

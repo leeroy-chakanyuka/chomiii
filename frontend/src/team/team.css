@@ -342,6 +342,16 @@ details[open] { display: grid; gap: 12px; }
 .sheet:focus { outline: none; }
 .sheet[open] { display: flex; flex-direction: column; }
 .sheet::backdrop { background: var(--shade); }
+.sheet-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px 16px max(16px, calc(16px + env(safe-area-inset-bottom) - var(--keyboard, 0px))); }
+.sheet-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font: 600 var(--t-17) var(--sans); overflow-wrap: anywhere; }
+.sheet-ask { font: var(--t-17) var(--sans); color: var(--soft); }
+.sheet-list { list-style: none; margin: 8px 0 16px; padding: 0; }
+.sheet-list li + li { border-top: 1px solid var(--line); }
+.sheet-list button { display: block; width: 100%; min-height: 52px; padding: 0; border: 0; background: none; color: var(--ink); text-align: left; font: var(--t-17) var(--sans); }
+.sheet-list .danger { color: var(--danger); }
+.sheet-wide { width: 100%; min-height: 48px; }
+.sheet-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.sheet-pair > * { min-height: 48px; }
 /* A panel as a sheet: its name on top, what is in it, and Done under the thumb. */
 .panel.sheet { inset: auto 0 var(--keyboard, 0px) 0; z-index: auto; width: 100%; border-left: 0; }
 .panel.sheet.tall { height: calc(100dvh - var(--keyboard, 0px) - env(safe-area-inset-top) - 40px); }
@@ -479,8 +489,9 @@ details[open] { display: grid; gap: 12px; }
   .team-main { display: none; }
   .team[data-view='chat'] .chat-list { display: none; }
   .team[data-view='chat'] .team-main { display: flex; }
+  /* The top bar holds the way back and the things that are rarely needed. */
   .back { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: 0 -4px 0 -12px; color: var(--ink); border-radius: var(--r-2); }
-  .thread-head, .thread-head.only-phone { display: flex; min-height: calc(56px + env(safe-area-inset-top)); padding: calc(4px + env(safe-area-inset-top)) 12px 4px 16px; }
+  .thread-head, .thread-head.only-phone { display: flex; min-height: calc(56px + env(safe-area-inset-top)); padding: calc(4px + env(safe-area-inset-top)) 4px 4px 16px; }
   .thread-foot { padding: 8px 12px max(12px, calc(12px + env(safe-area-inset-bottom) - var(--keyboard, 0px))); }
 
   /* A slip's strong left edge is the edge of the phone. Its words start where every other line of the record starts. */
