@@ -100,7 +100,7 @@
 .gone .primary-button { margin-top: 12px; }
 
 /* An entry: what was asked, what was done, what was answered. A hairline between one and the next. */
-.entry + .entry, .entry + .slips, .entry + .setup { margin-top: 48px; padding-top: 48px; border-top: 1px solid var(--line); }
+.entry + .entry, .entry + .setup { margin-top: 48px; padding-top: 48px; border-top: 1px solid var(--line); }
 .day { margin-bottom: 8px; font: var(--t-13) var(--sans); color: var(--soft); }
 .request { margin-bottom: 24px; }
 /* What the owner said is the one thing in a bubble, and it stands on the right. What chomiii says stays plain, on the left. */
@@ -123,7 +123,7 @@
 /* The trail: one line for each thing that was done. */
 .trail { list-style: none; margin: 0; padding: 0; }
 .line, .trail-fold, .ended, .job-who { padding: 2px 0; }
-.line .in-body, .now .in-body, .slips-head .in-body { max-width: 38rem; }
+.line .in-body, .now .in-body { max-width: 38rem; }
 .line p { display: flex; align-items: baseline; gap: 4px 16px; color: var(--soft); }
 .line-words { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .line[data-state='refused'] .line-words { flex: none; text-decoration: line-through; }
@@ -149,15 +149,8 @@
 .stop { position: relative; min-height: 32px; padding: 0 12px; font: 600 var(--t-13) var(--sans); }
 .stop::after { content: ''; position: absolute; inset: -6px; }
 
-/* A slip: the thing that needs your yes, laid out like the thing itself. One strong left edge, no box. */
-.slips-top { position: sticky; top: 0; z-index: 2; margin-top: 16px; background: var(--paper); border-bottom: 1px solid var(--line); }
-.slips-head { align-items: center; padding: 8px 0; }
-.slips-head .in-body { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
-.slips-head strong { font: 600 var(--t-17) var(--sans); }
-.slip-row { padding: 24px 0 8px; }
-.slips > .slip-row:first-child { padding-top: 0; }
-.slip { grid-column: 2; min-width: 0; max-width: 38rem; padding-left: 20px; border-left: 3px solid var(--green); }
-.slip[data-state='said'] { border-left-color: var(--edge); }
+/* A slip: what was asked, laid out like the thing itself. In the record it stands under the line that says what was answered. */
+.slip { grid-column: 2; min-width: 0; max-width: 38rem; padding-left: 20px; border-left: 3px solid var(--edge); }
 .slip-title { font: 600 var(--t-17) var(--sans); color: var(--ink); overflow-wrap: anywhere; }
 .slip-rows { margin: 8px 0 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 24px; font: var(--t-15) var(--sans); font-variant-numeric: tabular-nums; }
 .slip-rows > div { display: contents; }
@@ -187,7 +180,7 @@
 .said-then { font-weight: 400; color: var(--soft); }
 .said .tick { vertical-align: 0; color: var(--good); }
 .said[data-status='denied'] .tick, .said[data-status='closed'] .tick { color: var(--soft); }
-.slips > .error, .job > .error { margin: 8px 0 8px calc(var(--margin) + var(--gap)); max-width: 38rem; }
+.job > .error { margin: 8px 0 8px calc(var(--margin) + var(--gap)); max-width: 38rem; }
 /* Choices: each one a line you can press, its parts in columns that line up. */
 .slip-answer { margin-top: 16px; display: grid; gap: 8px; }
 .choices { display: grid; gap: 8px; }
@@ -257,12 +250,6 @@ button.figure-frame:hover { border-color: var(--edge); }
 .thread-foot .quiet-note, .thread-foot .error { margin-bottom: 8px; }
 .composer-card + .quiet-note { margin: 8px 0 0 calc(var(--margin) + var(--gap)); }
 .offline-bar { padding: 12px 32px; background: var(--warn-wash); color: var(--warn-ink); }
-/* On a phone "Yes to all" stands here, where the thumb is, with a rule between it and the record. */
-.thread-dock:empty { display: none; }
-.thread-dock .slips-head { padding: 0 0 12px; }
-.thread-dock .slips-head .in-body { max-width: none; flex-wrap: nowrap; }
-.thread-dock .primary-button { min-height: 48px; }
-.thread-foot:has(.thread-dock:not(:empty)) { max-width: none; padding-top: 12px; border-top: 1px solid var(--line); }
 
 /* ---- the dock: what waits for a yes, in the place where the hands already are ---- */
 .dock { display: flex; flex-direction: column; min-height: 0; }
@@ -477,17 +464,15 @@ details[open] { display: grid; gap: 12px; }
   .thread { --margin: 20px; --gap: 12px; }
   .thread-head { padding-left: 16px; padding-right: 12px; }
   .record { padding: 24px 16px 32px; }
-  .request, .letter, .slip-row, .day, .hello, .ideas .row, .setup > .row, .figure figcaption, .quiet-line, .job-who, .row:has(> .in-margin:empty):not(.trail-fold, .line) { display: block; }
-  .request > .in-margin, .letter > .in-margin, .slip-row > .in-margin { display: block; justify-self: start; text-align: left; margin-bottom: 4px; }
+  .request, .letter, .day, .hello, .ideas .row, .setup > .row, .figure figcaption, .quiet-line, .job-who, .row:has(> .in-margin:empty):not(.trail-fold, .line) { display: block; }
+  .request > .in-margin, .letter > .in-margin { display: block; justify-self: start; text-align: left; margin-bottom: 4px; }
   .in-margin:empty { display: none; }
   .figure figcaption .in-margin { margin-right: 8px; }
   .bubble { max-width: 88%; }
   .hello h2 { font: 600 var(--t-28) var(--sans); letter-spacing: -.01em; }
   .blank { justify-content: flex-start; gap: 32px; }
-  .entry + .entry, .entry + .slips, .entry + .setup { margin-top: 32px; padding-top: 32px; }
+  .entry + .entry, .entry + .setup { margin-top: 32px; padding-top: 32px; }
   .slip { padding-left: 16px; }
-  .slips-head .in-body { flex-wrap: nowrap; }
-  .slips-head strong { font: 600 var(--t-15) var(--sans); }
   .line p { flex-wrap: wrap; }
   .line-said, .line-fig { flex: 1 1 100%; }
   /* An answer in the same minute as what was asked does not say the time again. */
@@ -499,7 +484,7 @@ details[open] { display: grid; gap: 12px; }
   .figure, .trail .figure { margin-inline: -16px; }
   .figure-frame { border-inline: 0; border-radius: 0; }
   .figure figcaption { padding: 0 16px; }
-  .older, .slips > .error, .job > .error { margin-left: 0; }
+  .older, .job > .error { margin-left: 0; }
   .thread-foot { padding: 8px 12px 12px; }
   .thread-foot > *, .composer-card + .quiet-note { margin-left: 0; }
 }
@@ -560,10 +545,6 @@ details[open] { display: grid; gap: 12px; }
 
   /* Where the record is one narrow column (every phone held upright): */
   @container main (max-width: 640px) {
-    /* A slip's strong left edge is the edge of the phone. Its words start where every other line of the record starts. */
-    .slip-row { margin-inline: -16px; }
-    .slip-row > .in-margin { padding-left: 16px; }
-    .slip-row > .slip { max-width: none; padding: 0 16px 0 12px; border-left-width: 4px; }
     .slip-rows { column-gap: 16px; }
     /* Yes is the larger of the two, No is a thumb's width away, and "Always allow" has a line to itself. */
     .slip-buttons { display: grid; grid-template-columns: 2fr 1fr; gap: 8px 12px; }
@@ -571,8 +552,6 @@ details[open] { display: grid; gap: 12px; }
     .slip-buttons .text-button { grid-column: 1 / -1; justify-self: start; min-height: 44px; margin-left: 0; }
     .slip-buttons .text-button::after { inset: 0 -8px; }
     .slip[data-ask='takeover'] .slip-buttons { grid-template-columns: minmax(0, 1fr); }
-    /* What waits for an answer waits now: it does not need the time above it. */
-    .slip-row[data-needs-you] > time.in-margin { display: none; }
   }
   .slip-buttons .primary-button, .slip-buttons .outline-button { min-height: 48px; }
   .choices button { min-height: 48px; }
