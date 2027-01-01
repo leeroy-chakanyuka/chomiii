@@ -23,6 +23,11 @@ export function useMedia(query: string): boolean {
   return yes
 }
 
+/** A yes or a no was taken: where the phone can, the hand feels it. A computer and an iPhone feel nothing, and nothing depends on it. */
+export function tick(): void {
+  if (matches(TOUCH) && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(8)
+}
+
 /**
  * Tells the style sheet how much of the page the keyboard covers, as `--keyboard`.
  * Android makes the page shorter by itself (`interactive-widget=resizes-content`), and then this stays 0.

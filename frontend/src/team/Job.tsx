@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { team, type Ask, type Bot, type JobRun, type Step } from './api'
 import { Slip, SlipRow, SlipsHead, type Decide } from './Asks'
 import { Icon, Tick, type TickKind } from './parts'
+import { tick } from './phone'
 import { Figure, Viewer, type Point } from './Shots'
 import { said } from './slip'
 import { useAction } from './useAction'
@@ -77,7 +78,7 @@ export function Job({ job, bot, helper, online, computer, asks, writing, answer,
   const asking = useAction()
   const { box, expected, listed, pictures, all } = useShots(job, online)
   const name = bot?.name ?? 'chomiii'
-  const decide: Decide = (ids, decision, text) => void asking.run(() => team.decide(ids, decision, text))
+  const decide: Decide = (ids, decision, text) => { tick(); void asking.run(() => team.decide(ids, decision, text)) }
 
   const lines = record(job, asks)
   // Lines that were here when the chat was opened stay still. One that arrives later shows that it did.

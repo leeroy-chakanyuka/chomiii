@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { team, type Ask, type Bot } from './api'
 import { Tick, type TickKind } from './parts'
+import { tick } from './phone'
 import { columns, said, shapeOf, type Row } from './slip'
 import { useAction } from './useAction'
 import { clock } from './when'
@@ -99,7 +100,7 @@ export function SlipRow({ ask, name = 'chomiii', busy, decide, onScreen, shared,
 export function Asks({ asks, bot, dock, onScreen }: { asks: Ask[]; bot?: Bot; /** On a phone: where "Yes to all" stands, under the thumb. */ dock?: HTMLElement | null; onScreen: () => void }) {
   const { busy, notice, run } = useAction()
   const permits = asks.filter(ask => ask.status === 'pending' && ask.kind === 'approval')
-  const decide: Decide = (ids, decision, answer) => void run(() => team.decide(ids, decision, answer))
+  const decide: Decide = (ids, decision, answer) => { tick(); void run(() => team.decide(ids, decision, answer)) }
   if (!asks.length) return null
   const head = <SlipsHead name={bot?.name ?? 'chomiii'} count={permits.length} busy={busy} docked={!!dock} onAll={() => decide(permits.map(ask => ask.id), 'once')} />
   return <section className="slips" aria-label={`${bot?.name ?? 'chomiii'} is asking`}>
