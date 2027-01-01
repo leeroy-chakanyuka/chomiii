@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Icon } from './parts'
-import { TOUCH, matches, useMedia } from './phone'
+import { PHONE, TOUCH, matches, useMedia } from './phone'
 import type { Picture } from './useShots'
 
 /** A place in a picture: 0 to 1 across, 0 to 1 down. */
@@ -83,8 +83,11 @@ export function Viewer({ pictures, at, by, start, onAt, onClose }: {
   const dialog = useRef<HTMLDialogElement>(null)
   const track = useRef<HTMLDivElement>(null)
   const strip = useRef<HTMLUListElement>(null)
-  /** Large: the page to move around in. Otherwise the whole page fits the window. */
-  const [full, setFull] = useState(!!start)
+  /**
+   * Large: the page to move around in. Otherwise the whole page fits the window.
+   * A whole page across an upright phone is too small to read, so there the viewer opens large, however it was opened.
+   */
+  const [full, setFull] = useState(() => !!start || (matches(PHONE) && matches(TOUCH) && matches('(orientation: portrait)')))
   const touch = useMedia(TOUCH)
   /** The latest of it, for what is done by a picture that arrives later. */
   const shown = useRef(full)
