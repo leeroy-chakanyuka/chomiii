@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { team, type Ask, type Bot, type JobRun, type Step } from './api'
 import { Slip, SlipRow, SlipsHead, type Decide } from './Asks'
 import { Icon, Tick, type TickKind } from './parts'
@@ -73,6 +73,10 @@ export function Job({ job, bot, helper, online, computer, asks, writing, answer,
   const decide: Decide = (ids, decision, text) => void asking.run(() => team.decide(ids, decision, text))
 
   const lines = record(job, asks)
+  // Lines that were here when the chat was opened stay still. One that arrives later shows that it did.
+  const old = useRef<Set<string> | null>(null)
+  old.current ??= new Set(lines.map(line => line.key))
+  const fresh = (key: string) => !old.current!.has(key)
 
   // What is being done right now is one line at the end, not a line among the others.
   const going = job.steps.filter(step => step.state === 'running')
@@ -113,7 +117,7 @@ export function Job({ job, bot, helper, online, computer, asks, writing, answer,
     </div>}
     {shown.length > 0 && <ol className="trail">{shown.flatMap(line => [
       heads.has(line.key) && <li key="all" className="slips-top"><SlipsHead name={name} count={permits(line.ask!.batchId).length} busy={asking.busy} onAll={() => decide(permits(line.ask!.batchId).map(ask => ask.id), 'once')} /></li>,
-      <li key={line.key}>
+      <li key={line.key} className={fresh(line.key) ? 'arrive' : undefined}>
         {line.ask?.status === 'pending' ? <SlipRow ask={line.ask} busy={asking.busy} decide={decide} onScreen={onWatch} shared={permits(line.ask.batchId).length > 1} timed={timed(line.ask)} />
           : <TrailLine line={line} whole={open} number={line.step && done ? number(line.step.seq) : undefined} busy={asking.busy} decide={decide} onScreen={onWatch} />}
         {!done && line.step && figure(line.step.seq)}

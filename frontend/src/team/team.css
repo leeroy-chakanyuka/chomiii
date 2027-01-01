@@ -361,8 +361,17 @@ details[open] { display: grid; gap: 12px; }
 
 /* ---- what moves, and only to say that something changed ---- */
 @keyframes turn { to { transform: rotate(1turn); } }
+@keyframes arrive { from { opacity: 0; transform: translateY(4px); } }
+@keyframes slide-in { from { transform: translateX(24px); opacity: 0; } }
+@keyframes open-up { from { opacity: 0; transform: scale(.985); } }
+@keyframes show { from { opacity: 0; } }
 @media (prefers-reduced-motion: no-preference) {
   .now .tick[data-kind='now'] { animation: turn 1.2s linear infinite; transform-origin: 50% 50%; }
+  .arrive { animation: arrive 160ms ease-out both; }
+  .said { animation: show 160ms ease-out both; }
+  .panel { animation: slide-in 240ms ease-out both; }
+  .viewer[open] { animation: open-up 200ms ease-out both; }
+  .viewer-stage img { animation: show 160ms ease-out both; }
 }
 @media (prefers-reduced-motion: reduce) {
   .fold svg { transition: none; }
