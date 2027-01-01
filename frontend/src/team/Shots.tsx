@@ -106,26 +106,22 @@ export function Viewer({ pictures, at, by, onAt, onClose }: { pictures: Picture[
       else if (event.key === 'Home') go(0)
       else if (event.key === 'End') go(pictures.length - 1)
     }}>
-    <header>
-      <span className="viewer-count">{index + 1} of {pictures.length}</span>
-      <p>{picture.caption}{picture.picked && <small>Picked by {by}</small>}</p>
-      <button type="button" className="outline-button" aria-pressed={full} onClick={() => setFull(!full)}>{full ? 'Fit to window' : 'Full size'}</button>
-      <button type="button" className="icon-button" aria-label="Close the pictures" onClick={onClose}><Icon name="close" /></button>
-    </header>
-    <div className="viewer-body">
-      <button type="button" className="viewer-turn" aria-label="Back" disabled={index === 0} onClick={() => go(index - 1)}><Icon name="back" size={24} /></button>
-      <div className="viewer-track" ref={track} onScroll={swiped}>
-        {pictures.map((each, place) => <div key={each.seq} className="viewer-slide" aria-hidden={place !== index}>
-          <div className="viewer-stage">
-            {each.src ? <img src={each.src} alt={`The page: ${each.caption}`} draggable={false} decoding="async" onClick={() => setFull(!full)}
-              // It can only be measured once it is here.
-              onLoad={event => { const stage = event.currentTarget.parentElement; if (stage) rest(stage) }} />
-              : <p role="status">Fetching this picture from your computer…</p>}
-          </div>
-        </div>)}
-      </div>
-      <button type="button" className="viewer-turn" aria-label="Next" disabled={index === pictures.length - 1} onClick={() => go(index + 1)}><Icon name="next" size={24} /></button>
+    <span className="viewer-count">{index + 1} of {pictures.length}</span>
+    <p className="viewer-says">{picture.caption}{picture.picked && <small>Picked by {by}</small>}</p>
+    <button type="button" className="outline-button viewer-size" aria-pressed={full} onClick={() => setFull(!full)}>{full ? 'Fit to window' : 'Full size'}</button>
+    <button type="button" className="icon-button viewer-close" aria-label="Close the pictures" onClick={onClose}><Icon name="close" /></button>
+    <button type="button" className="viewer-turn" data-way="back" aria-label="Back" disabled={index === 0} onClick={() => go(index - 1)}><Icon name="back" size={24} /></button>
+    <div className="viewer-track" ref={track} onScroll={swiped}>
+      {pictures.map((each, place) => <div key={each.seq} className="viewer-slide" aria-hidden={place !== index}>
+        <div className="viewer-stage">
+          {each.src ? <img src={each.src} alt={`The page: ${each.caption}`} draggable={false} decoding="async" onClick={() => setFull(!full)}
+            // It can only be measured once it is here.
+            onLoad={event => { const stage = event.currentTarget.parentElement; if (stage) rest(stage) }} />
+            : <p role="status">Fetching this picture from your computer…</p>}
+        </div>
+      </div>)}
     </div>
+    <button type="button" className="viewer-turn" data-way="next" aria-label="Next" disabled={index === pictures.length - 1} onClick={() => go(index + 1)}><Icon name="next" size={24} /></button>
     <nav aria-label="All pictures">
       <ul className="viewer-strip" ref={strip}>
         {pictures.map((each, place) => <li key={each.seq}><button type="button" className="shot" aria-current={each.seq === picture.seq} aria-label={`Picture: ${each.caption}`} title={each.caption}
