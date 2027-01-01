@@ -3,12 +3,18 @@ import { Icon } from './parts'
 import { TOUCH, matches, useMedia } from './phone'
 import type { Picture } from './useShots'
 
+/** A place in a picture: 0 to 1 across, 0 to 1 down. */
+export interface Point { x: number; y: number }
+
 /**
  * One page your teammate picked for you: as wide as the record, with its number and what it shows underneath.
  * A whole page is too small to read in the width of a phone. There the frame is a window on the page, larger than the phone:
  * it opens on the middle, slides sideways under a finger, and the rule under it shows which part is in view.
  */
-export function Figure({ picture, number, onOpen }: { picture: Picture; /** Its place among the picked ones. Missing for a page nobody picked. */ number?: number; onOpen: () => void }) {
+export function Figure({ picture, number, onOpen }: {
+  picture: Picture; /** Its place among the picked ones. Missing for a page nobody picked. */ number?: number
+  /** Open it in the viewer. A tap also says where in the page to look. */ onOpen: (at?: Point) => void
+}) {
   const pan = useRef<HTMLDivElement>(null)
   const part = useRef<HTMLElement>(null)
   /** A finger has moved the page, so it is left where it was put. */
@@ -30,7 +36,12 @@ export function Figure({ picture, number, onOpen }: { picture: Picture; /** Its 
   return <figure className="figure">
     <div className="figure-pan" ref={pan} onScroll={mark} onTouchStart={() => { moved.current = true }}>
       {picture.src
-        ? <button type="button" className="figure-frame" aria-label={`See it larger: ${picture.caption}`} onClick={onOpen}><img src={picture.src} alt={`The page: ${picture.caption}`} draggable={false} decoding="async" /></button>
+        ? <button type="button" className="figure-frame" aria-label={`See it larger: ${picture.caption}`} onClick={event => {
+          const box = pan.current, page = event.currentTarget.querySelector('img')?.getBoundingClientRect()
+          // Only where the frame is a window on the page does a tap say where to look. From the keyboard there is no such place.
+          if (box && page && event.detail > 0 && box.scrollWidth > box.clientWidth + 1) onOpen({ x: (event.clientX - page.left) / page.width, y: (event.clientY - page.top) / page.height })
+          else onOpen()
+        }}><img src={picture.src} alt={`The page: ${picture.caption}`} draggable={false} decoding="async" /></button>
         : <div className="figure-frame"><p>Fetching this picture from your computer…</p></div>}
     </div>
     {here && <span className="figure-where" aria-hidden="true"><i ref={part} /></span>}
@@ -64,12 +75,16 @@ function large(stage: HTMLElement, page: HTMLImageElement) {
  * The pictures stand side by side in a row that snaps: a swipe goes to the next one, and so do Back, Next, the arrow keys
  * and the strip. A tap on a picture shows it large at that place, a drag moves it, and two fingers make it any size between.
  */
-export function Viewer({ pictures, at, by, onAt, onClose }: { pictures: Picture[]; at: number; /** Who picked the picked ones. */ by: string; onAt: (seq: number) => void; onClose: () => void }) {
+export function Viewer({ pictures, at, by, start, onAt, onClose }: {
+  pictures: Picture[]; at: number; /** Who picked the picked ones. */ by: string
+  /** Open at full size on this place of the picture, as when it was tapped in the record on a phone. */ start?: Point | null
+  onAt: (seq: number) => void; onClose: () => void
+}) {
   const dialog = useRef<HTMLDialogElement>(null)
   const track = useRef<HTMLDivElement>(null)
   const strip = useRef<HTMLUListElement>(null)
   /** Large: the page to move around in. Otherwise the whole page fits the window. */
-  const [full, setFull] = useState(false)
+  const [full, setFull] = useState(!!start)
   const touch = useMedia(TOUCH)
   /** The latest of it, for what is done by a picture that arrives later. */
   const shown = useRef(full)
@@ -78,7 +93,7 @@ export function Viewer({ pictures, at, by, onAt, onClose }: { pictures: Picture[
    * Where the picture in view was asked to stand: this place of it, under this place of the window.
    * It is kept until another picture is in view, so standing there can be done again after anything that lays the picture out anew.
    */
-  const aim = useRef<{ x: number; y: number; left: number; top: number } | null>(null)
+  const aim = useRef<(Point & { left?: number; top?: number }) | null>(start ?? null)
   /** The picture changed because the row was swiped, so the row is already where it should be. */
   const byHand = useRef(false)
   const pinching = useRef(false)
@@ -107,9 +122,9 @@ export function Viewer({ pictures, at, by, onAt, onClose }: { pictures: Picture[
     const stage = stageAt(seen.current), page = stage?.querySelector('img'), wish = aim.current
     if (!stage || !wish || !page) return
     if (!page.complete || !page.naturalWidth) { page.addEventListener('load', stand, { once: true }); return }
-    const now = page.getBoundingClientRect()
-    stage.scrollLeft += now.left + wish.x * now.width - wish.left
-    stage.scrollTop += now.top + wish.y * now.height - wish.top
+    const box = stage.getBoundingClientRect(), now = page.getBoundingClientRect()
+    stage.scrollLeft += now.left + wish.x * now.width - (wish.left ?? box.left + box.width / 2)
+    stage.scrollTop += now.top + wish.y * now.height - (wish.top ?? box.top + box.height * .4)
   }
   /** Every picture but the one in view goes back to where it stands by itself, so the next one is never found half way down. */
   const tidy = (also = false) => { [...track.current?.children ?? []].forEach((slide, place) => { const stage = slide.firstElementChild as HTMLElement | null; if (stage && (also || place !== seen.current)) { plain(stage); rest(stage) } }) }

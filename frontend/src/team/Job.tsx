@@ -2,7 +2,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import { team, type Ask, type Bot, type JobRun, type Step } from './api'
 import { Slip, SlipRow, SlipsHead, type Decide } from './Asks'
 import { Icon, Tick, type TickKind } from './parts'
-import { Figure, Viewer } from './Shots'
+import { Figure, Viewer, type Point } from './Shots'
 import { said } from './slip'
 import { useAction } from './useAction'
 import { useShots } from './useShots'
@@ -69,6 +69,8 @@ export function Job({ job, bot, helper, online, computer, asks, writing, answer,
   const done = job.status === 'done'
   const [open, setOpen] = useState(false)
   const [at, setAt] = useState<number | null>(null)
+  /** Where in the picture it was tapped, so the viewer opens on that place. */
+  const [from, setFrom] = useState<Point | null>(null)
   const stopping = useAction()
   const asking = useAction()
   const { box, expected, listed, pictures, all } = useShots(job, online)
@@ -107,8 +109,8 @@ export function Job({ job, bot, helper, online, computer, asks, writing, answer,
   const picked = pictures.filter(picture => picture.picked)
   const figures = picked.length ? picked : ready.slice(-1)
   const number = (seq: number) => picked.findIndex(picture => picture.seq === seq) + 1 || undefined
-  const look = (seq: number) => { all(); setAt(seq) }
-  const figure = (seq: number) => { const picture = figures.find(each => each.seq === seq); return picture && <Figure picture={picture} number={number(seq)} onOpen={() => look(seq)} /> }
+  const look = (seq: number, place?: Point) => { all(); setFrom(place ?? null); setAt(seq) }
+  const figure = (seq: number) => { const picture = figures.find(each => each.seq === seq); return picture && <Figure picture={picture} number={number(seq)} onOpen={place => look(seq, place)} /> }
   const others = pictures.length > figures.length && figures.length > 0 && <div className="row"><span className="in-margin" /><div className="in-body">
     <button type="button" className="text-button" onClick={() => look(figures[figures.length - 1].seq)}>All {pictures.length} pictures</button></div></div>
 
@@ -146,12 +148,12 @@ export function Job({ job, bot, helper, online, computer, asks, writing, answer,
     {job.status === 'cancelled' && <p className="row ended"><span className="in-margin"><Tick kind="stopped" /></span><span className="in-body">You stopped this</span></p>}
     {stopping.notice}
     {answer}
-    {done && figures.map(picture => <Figure key={picture.seq} picture={picture} number={number(picture.seq)} onOpen={() => look(picture.seq)} />)}
+    {done && figures.map(picture => <Figure key={picture.seq} picture={picture} number={number(picture.seq)} onOpen={place => look(picture.seq, place)} />)}
     {done && others}
     {!done && !active && others}
     {expected && !online && <p className="row quiet-line"><span className="in-margin" /><span className="in-body">The pictures of this are kept on {computer ?? 'your computer'}. They show when it is back on.</span></p>}
     {expected && online && listed && done && !pictures.length && <p className="row quiet-line"><span className="in-margin" /><span className="in-body">The pictures of this are gone. Your computer keeps them for three days.</span></p>}
-    {at !== null && pictures.length > 0 && <Viewer pictures={pictures} at={at} by={name} onAt={setAt} onClose={() => setAt(null)} />}
+    {at !== null && pictures.length > 0 && <Viewer pictures={pictures} at={at} by={name} start={from} onAt={setAt} onClose={() => setAt(null)} />}
   </div>
 }
 
