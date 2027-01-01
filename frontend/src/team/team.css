@@ -512,22 +512,26 @@ details[open] { display: grid; gap: 12px; }
   .thread-foot { padding: 8px 12px max(12px, calc(12px + env(safe-area-inset-bottom) - var(--keyboard, 0px))); }
   .offline-bar { padding: 12px 16px; }
 
-  /* A slip's strong left edge is the edge of the phone. Its words start where every other line of the record starts. */
-  .slip-row { margin-inline: -16px; }
-  .slip-row > .in-margin { padding-left: 16px; }
-  .slip-row > .slip { max-width: none; padding: 0 16px 0 12px; border-left-width: 4px; }
-  .slip-rows { column-gap: 16px; }
-  /* Yes is the larger of the two, No is a thumb's width away, and "Always allow" has a line to itself. */
-  .slip-buttons { display: grid; grid-template-columns: 2fr 1fr; gap: 8px 12px; }
-  .slip-buttons .primary-button, .slip-buttons .outline-button { min-width: 0; min-height: 48px; }
-  .slip-buttons .text-button { grid-column: 1 / -1; justify-self: start; min-height: 44px; margin-left: 0; }
-  .slip-buttons .text-button::after { inset: 0 -8px; }
-  .slip[data-ask='takeover'] .slip-buttons { grid-template-columns: minmax(0, 1fr); }
+  /* Where the record is one narrow column (every phone held upright): */
+  @container main (max-width: 640px) {
+    /* A slip's strong left edge is the edge of the phone. Its words start where every other line of the record starts. */
+    .slip-row { margin-inline: -16px; }
+    .slip-row > .in-margin { padding-left: 16px; }
+    .slip-row > .slip { max-width: none; padding: 0 16px 0 12px; border-left-width: 4px; }
+    .slip-rows { column-gap: 16px; }
+    /* Yes is the larger of the two, No is a thumb's width away, and "Always allow" has a line to itself. */
+    .slip-buttons { display: grid; grid-template-columns: 2fr 1fr; gap: 8px 12px; }
+    .slip-buttons .primary-button, .slip-buttons .outline-button { min-width: 0; }
+    .slip-buttons .text-button { grid-column: 1 / -1; justify-self: start; min-height: 44px; margin-left: 0; }
+    .slip-buttons .text-button::after { inset: 0 -8px; }
+    .slip[data-ask='takeover'] .slip-buttons { grid-template-columns: minmax(0, 1fr); }
+    /* What waits for an answer waits now: it does not need the time above it. */
+    .slip-row[data-needs-you] > time.in-margin { display: none; }
+  }
+  .slip-buttons .primary-button, .slip-buttons .outline-button { min-height: 48px; }
   .choices button { min-height: 48px; }
   /* The box to type in is right under the question and says "Type your answer". A second one in the slip is one too many. */
   .slip-typed { display: none; }
-  /* What waits for an answer waits now: it does not need the time above it. */
-  .slip-row[data-needs-you] > time.in-margin { display: none; }
   .stop { min-height: 44px; padding: 0 16px; font: 600 var(--t-15) var(--sans); }
   .stop::after { content: none; }
 
