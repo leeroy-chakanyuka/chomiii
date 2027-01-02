@@ -39,7 +39,7 @@ export function ChatList({ state, threads, more, current, fresh, hidden, onHidde
   useEffect(() => {
     // Only when the focus was in what is gone now: someone who used the keys while typing goes on typing.
     const at = document.activeElement
-    if (was.current !== hidden && (!at || at === document.body || side.current?.contains(at))) side.current?.querySelector<HTMLElement>(hidden ? '.rail button' : '.list-hide')?.focus()
+    if (was.current !== hidden && (!at || at === document.body || side.current?.contains(at))) side.current?.querySelector<HTMLElement>(hidden ? '.rail button' : '.list-hide')?.focus({ preventScroll: true })
     was.current = hidden
   }, [hidden])
   const links = () => [...list.current?.querySelectorAll<HTMLAnchorElement>('a[data-chat]') ?? []]

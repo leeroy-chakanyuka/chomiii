@@ -1,7 +1,7 @@
 /* Ledger. The index of chats on the left, the record of one chat in the middle, one panel on the right. */
 /* --measure is how wide the words of a chat may run: what chomiii says, the steps, the questions and the place to type all keep to it.
    720px where there is room: at 17px that is about 87 characters in a line, and 92 in a line of narrow letters. At 760px such a line ran to 97. */
-.team { --measure: 48rem; height: calc(100dvh - var(--keyboard, 0px)); display: flex; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); background: var(--paper); overflow: hidden; }
+.team { --measure: 48rem; --list: 304px; height: calc(100dvh - var(--keyboard, 0px)); display: flex; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); background: var(--paper); overflow: hidden; }
 .team button:active:not(:disabled) { transform: translateY(1px); }
 
 /* ---- the record's grid: a narrow margin for the time or a mark, the words beside it ---- */
@@ -30,7 +30,7 @@
 [data-colour='slate'] { --tone: #4d5f66; }
 
 /* ---- the index: every chat, with times that line up and a plain word on the ones that need you ---- */
-.chat-list { width: 304px; flex: none; display: flex; flex-direction: column; background: var(--mist); border-right: 1px solid var(--line); min-height: 0; }
+.chat-list { width: var(--list); flex: none; display: flex; flex-direction: column; background: var(--mist); border-right: 1px solid var(--line); min-height: 0; }
 .chat-list > header { display: flex; align-items: center; justify-content: space-between; padding: 18px 12px 10px 24px; }
 .chat-list .home-menu { display: none; }
 /* Put away, the list is a narrow strip. What is pressed most keeps its place: the way back and a new chat at the top, the computer, files and settings at the foot. */
@@ -38,7 +38,11 @@
 @media (min-width: 761px) {
   .chat-list[data-hidden] { width: 56px; }
   .chat-list[data-hidden] > :not(.rail) { display: none; }
-  .chat-list[data-hidden] > .rail { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 6px 0; }
+  .chat-list[data-hidden] > .rail { flex: 1; align-self: flex-start; width: 55px; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 6px 0; }
+  /* While the list goes and comes, what is in it keeps its width and its place: nothing wraps anew or slides on the way. */
+  .chat-list { overflow: hidden; }
+  .chat-list > :not(.rail) { min-width: calc(var(--list) - 1px); }
+  .chat-list > .new-chat { min-width: calc(var(--list) - 25px); }
   .rail .icon-button { color: var(--ink); text-decoration: none; }
   .rail .icon-button:hover { background: var(--hover); }
   .rail .icon-button[aria-current] { color: var(--green); }
@@ -624,7 +628,8 @@ details[open] { display: grid; gap: 12px; }
   .panel.wide { width: min(100%, 860px); }
 }
 @media (max-width: 1100px) {
-  .chat-list, .settings-side { width: 272px; }
+  .team { --list: 272px; }
+  .settings-side { width: 272px; }
   /* The narrower list has no room for the two icons beside the name of the computer. The words stay. */
   .foot-links svg { display: none; }
 }
