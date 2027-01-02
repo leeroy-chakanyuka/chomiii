@@ -96,7 +96,8 @@ export function Dock({ asks, bot, onScreen, after }: { asks: Ask[]; bot?: Bot; o
     <div className="dock-rows">
       {shown.map(ask => ask.status !== 'pending' ? <Settled key={ask.id} ask={ask} />
         : ask === unfolded ? <Unfolded key={ask.id} ask={ask} name={name} busy={busy} decide={decide} onScreen={onScreen} shared={permits.length > 1} />
-          : <Folded key={ask.id} ask={ask} onOpen={() => { if (calm()) setPicked(ask.id) }} />)}
+          // Buying is not opened by a press that was on its way to something else, such as a second tap on "Yes to all".
+          : <Folded key={ask.id} ask={ask} onOpen={() => { if (ask.kind !== 'spend' || calm()) setPicked(ask.id) }} />)}
     </div>
     {permits.length > 1 && <div className="dock-all">
       <button type="button" className="primary-button" disabled={busy} onClick={() => decide(permits.map(ask => ask.id), 'once')}>Yes to all {permits.length}</button>
