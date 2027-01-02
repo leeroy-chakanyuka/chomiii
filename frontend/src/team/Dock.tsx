@@ -66,12 +66,27 @@ export function Dock({ asks, bot, onScreen, after }: { asks: Ask[]; bot?: Bot; o
   // Buying does not open by itself while a plain yes still waits, or while the others are still being ticked off:
   // its yes would land where "Yes to all" was a moment ago.
   const unfolded = open.find(ask => ask.id === picked) ?? open.find(ask => ask.kind !== 'spend') ?? (leaving.length ? undefined : open[0])
-  // Whenever the rows change, what is under the finger is new. A press in the next moment is not taken.
   const laid = `${unfolded?.id ?? ''} ${shown.map(ask => `${ask.id}:${ask.status}`).join()}`
-  const rows = useRef('')
+  // When another question opens, what is under the finger is new. A press in the next moment is not taken.
+  const facing = useRef<string | null>(null)
   const until = useRef(0)
-  if (rows.current !== laid) { rows.current = laid; until.current = Date.now() + REST }
+  if (facing.current !== (unfolded?.id ?? '')) { facing.current = unfolded?.id ?? ''; until.current = Date.now() + REST }
   const box = useRef<HTMLElement>(null)
+  // The same when the buttons of the open question moved on the screen, as they do when a row under them leaves.
+  // A row that leaves above them moves nothing, so the next yes can follow as soon as it is meant.
+  const spot = useRef<number | null>(null)
+  const where = useRef(() => box.current?.querySelector('.dock-answer')?.getBoundingClientRect().top ?? null)
+  useLayoutEffect(() => {
+    const now = where.current()
+    if (now !== null && spot.current !== null && Math.abs(now - spot.current) > 1) until.current = Date.now() + REST
+    spot.current = now
+  })
+  // The owner moving them, by scrolling the rows or turning the phone, is not the page moving them under a finger.
+  useEffect(() => {
+    const moved = () => { spot.current = where.current() }
+    window.addEventListener('resize', moved)
+    return () => window.removeEventListener('resize', moved)
+  }, [])
   /** An answer was given from in here, by a key or a screen reader as well as by a finger. */
   const here = useRef(false)
   const calm = () => Date.now() >= until.current
@@ -93,7 +108,7 @@ export function Dock({ asks, bot, onScreen, after }: { asks: Ask[]; bot?: Bot; o
   const name = bot?.name ?? 'chomiii'
   return <section ref={box} className="dock" aria-label={`${name} is asking`}>
     <p className="dock-head" aria-live="polite" data-settled={!open.length || undefined}><Tick kind={open.length ? 'ask' : 'done'} /><span>{open.length ? heading(open, name) : 'All settled'}</span></p>
-    <div className="dock-rows">
+    <div className="dock-rows" onScroll={() => { spot.current = where.current() }}>
       {shown.map(ask => ask.status !== 'pending' ? <Settled key={ask.id} ask={ask} />
         : ask === unfolded ? <Unfolded key={ask.id} ask={ask} name={name} busy={busy} decide={decide} onScreen={onScreen} shared={permits.length > 1} />
           // Buying is not opened by a press that was on its way to something else, such as a second tap on "Yes to all".
