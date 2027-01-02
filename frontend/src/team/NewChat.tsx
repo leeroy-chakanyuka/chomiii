@@ -3,15 +3,14 @@ import type { TeamState } from './api'
 import { arriveAt } from './arriving'
 import type { SetupStep } from './chats'
 import { Composer } from './Composer'
+import { Ideas } from './Ideas'
 import { useDraft } from './keep'
 import { Icon } from './parts'
 import { SetupCard } from './SetupCard'
+import { useTeammates } from './trying'
 import { Unsent } from './Unsent'
 import type { Outbox } from './useOutbox'
 import type { Voice } from './useVoice'
-
-const IDEAS = ['What does my week look like?', 'I’m feeling bad today. Check my calendar and move what you can.',
-  'Find me a good kettle and compare three prices.', 'Every weekday at 7, tell me what is on today.']
 
 /** An empty chat. It becomes a real one with the first message. */
 export function NewChat({ state, steps, outbox, voice, onSkip, onStarted }: {
@@ -19,7 +18,10 @@ export function NewChat({ state, steps, outbox, voice, onSkip, onStarted }: {
 }) {
   const [text, setText] = useDraft('new')
   const front = state.bots.find(bot => bot.front) ?? state.bots[0]
-  const [botId, setBotId] = useState(front?.id)
+  // Teammates are an experiment. While it is off, every chat starts with chomiii and nothing here speaks of anyone else.
+  const teammates = useTeammates()
+  const [picked, setBotId] = useState(front?.id)
+  const botId = teammates ? picked : front?.id
   const title = useRef<HTMLHeadingElement>(null)
   const area = useRef<HTMLTextAreaElement>(null)
   const shown = useRef(true)
@@ -45,11 +47,7 @@ export function NewChat({ state, steps, outbox, voice, onSkip, onStarted }: {
       <SetupCard steps={steps} onSkip={onSkip} />
       {!mine.length && <div className="ideas" role="group" aria-label="Things you can ask">
         <p className="row"><span className="in-margin" /><span className="in-body">Things you can ask</span></p>
-        <ul>{IDEAS.map(idea => <li key={idea} className="row"><span className="in-margin" />
-          <button type="button" className="in-body" onClick={() => {
-            setText(text.trim() && !IDEAS.includes(text) ? `${text}\n${idea}` : idea)
-            area.current?.focus()
-          }}>{idea}</button></li>)}</ul>
+        <div className="row"><span className="in-margin" /><div className="in-body"><Ideas text={text} onPick={next => { setText(next); area.current?.focus() }} /></div></div>
       </div>}
       {mine.map(item => <section key={item.key} className="entry"><Unsent item={item} onRetry={() => void go(outbox.retry(item.key))}
         onEdit={() => { setText([item.text, text].filter(Boolean).join('\n')); outbox.take(item.key); area.current?.focus() }} /></section>)}
@@ -59,7 +57,7 @@ export function NewChat({ state, steps, outbox, voice, onSkip, onStarted }: {
         : !computer.online && <p className="quiet-note">{computer.name} is off. You can write now, and chomiii starts when it is back on.</p>}
       <Composer area={area} text={text} onText={setText} hint={botId === front?.id ? 'Ask chomiii anything' : `Message ${bots.find(bot => bot.id === botId)?.name ?? 'chomiii'}`} busy={busy} online={computer.online} voice={voice}
         onSend={(said, aloud) => void go(outbox.start(said, botId === front?.id ? undefined : botId), aloud)}>
-        {bots.length > 1 && <label className="who">Who should help? <select value={botId} onChange={event => setBotId(event.target.value)}>
+        {teammates && bots.length > 1 && <label className="who">Who should help? <select value={botId} onChange={event => setBotId(event.target.value)}>
           {bots.map(bot => <option key={bot.id} value={bot.id}>{bot.name}</option>)}</select></label>}
       </Composer>
     </div>

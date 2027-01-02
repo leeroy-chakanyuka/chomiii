@@ -53,6 +53,45 @@ export function shapeOf(ask: Pick<Ask, 'kind' | 'title' | 'detail'>): Shape {
   return { kind: 'plain', title, rows, notes: notes(rest) }
 }
 
+/** What kind of thing a question is about, as the name of its icon: a meeting, an email, a message, something to buy. Null when it is none of these. */
+export function signOf(ask: Pick<Ask, 'kind' | 'title' | 'detail'>): 'calendar' | 'mail' | 'chat' | 'bag' | null {
+  const shape = shapeOf(ask)
+  if (shape.kind === 'email') return 'mail'
+  if (shape.kind === 'message') return 'chat'
+  if (shape.kind === 'order') return 'bag'
+  // A meeting that moves says what it is now and what is new. One that is cancelled says when it was.
+  return ask.kind === 'approval' && shape.rows.some(each => each.label === 'Now' || each.label === 'New' || each.label === 'When') ? 'calendar' : null
+}
+
+/** One piece of a day and time ("Thu 31 Dec", "11:00"), and whether the other side says something else there. */
+export interface Part { text: string; changed: boolean }
+/** Something that moves in time: what it is now and what it will be, piece by piece, so only what really changes is marked. */
+export interface Move { was: Part[]; will: Part[] }
+
+/** An hour and the same hour with its end ("11:00", "11:00 to 11:30") say the same start. */
+const sameStart = (one = '', other = '') => one === other || one.split(' to ')[0] === other.split(' to ')[0]
+
+/**
+ * The rows "Now" and "New" of a meeting that moves, read side by side. In "Thu 31 Dec, 11:00" and "Fri 1 Jan, 11:00 to 11:30"
+ * the day changes and the hour does not. Null when the rows are not there.
+ */
+export function moveOf(rows: Row[]): Move | null {
+  const was = rows.find(each => each.label === 'Now')?.value.split(', '), will = rows.find(each => each.label === 'New')?.value.split(', ')
+  if (!was || !will) return null
+  return { was: was.map((text, at) => ({ text, changed: !sameStart(text, will[at]) })), will: will.map((text, at) => ({ text, changed: !sameStart(text, was[at]) })) }
+}
+
+/** One line of what a question is about, for where it is folded to a row: the subject of an email, the first words of a message, the limit of an order. */
+export function gist(ask: Pick<Ask, 'kind' | 'title' | 'detail' | 'choices'>): string {
+  const shape = shapeOf(ask)
+  switch (shape.kind) {
+    case 'email': return shape.rows.find(each => each.label === 'Subject')?.value ?? shape.words
+    case 'message': return shape.words
+    case 'order': return shape.upTo ? `Up to ${shape.upTo}. Buying has its own yes.` : 'Buying has its own yes.'
+    default: return shape.rows[0]?.value ?? shape.notes[0] ?? (ask.choices.length ? `${ask.choices.length} to choose from` : '')
+  }
+}
+
 /** Choices that are all built the same way ("Name, 08:00, R650") can be set in columns that line up. */
 export function columns(choices: string[]): string[][] | null {
   const split = choices.map(choice => choice.split(', '))
@@ -72,9 +111,11 @@ export function said(ask: Pick<Ask, 'kind' | 'status' | 'answer'>): string {
   }
 }
 
-/** What a chat needs from its owner, in a few words, for the list of chats. */
+/** What a chat needs from its owner, in a few words, for the list of chats. Several yeses are counted as the chat counts them. */
 export function needs(asks: Pick<Ask, 'kind'>[]): string {
   if (asks.some(ask => ask.kind === 'takeover')) return 'Needs you at the screen'
   if (asks.some(ask => ask.kind === 'question')) return 'Has a question for you'
-  return asks.length > 1 ? `Needs your yes for ${asks.length} things` : asks.length ? 'Needs your yes' : 'Needs you'
+  const permits = asks.filter(ask => ask.kind === 'approval').length
+  if (asks.length > 1) return permits > 1 ? `${permits} things need your yes` : `${asks.length} things need you`
+  return asks[0]?.kind === 'spend' ? 'Needs your yes to buy' : asks.length ? 'Needs your yes' : 'Needs you'
 }

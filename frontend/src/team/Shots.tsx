@@ -1,52 +1,59 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon } from './parts'
-import { PHONE, TOUCH, matches, useMedia } from './phone'
+import { PHONE, TOUCH, matches, useMedia, useSize } from './phone'
+import { placeIn, useContentBox } from './trim'
 import type { Picture } from './useShots'
 
 /** A place in a picture: 0 to 1 across, 0 to 1 down. */
 export interface Point { x: number; y: number }
 
 /**
- * One page your teammate picked for you: as wide as the record, with its number and what it shows underneath.
- * A whole page is too small to read in the width of a phone. There the frame is a window on the page, larger than the phone:
- * it opens on the middle, slides sideways under a finger, and the rule under it shows which part is in view.
+ * One page your teammate picked for you: as wide as the column it stands in, with its number and what it shows underneath.
+ * A whole page in that width is too small to read, so the page's empty margins are left out and what it holds fills
+ * the frame. Nothing slides. The frame has its size from the start, so nothing moves when the picture comes from your computer.
  */
 export function Figure({ picture, number, onOpen }: {
   picture: Picture; /** Its place among the picked ones. Missing for a page nobody picked. */ number?: number
-  /** Open it in the viewer. A tap also says where in the page to look. */ onOpen: (at?: Point) => void
+  /** Open it in the viewer. A tap with a finger also says where in the page to look. */ onOpen: (at?: Point) => void
 }) {
-  const pan = useRef<HTMLDivElement>(null)
-  const part = useRef<HTMLElement>(null)
-  /** A finger has moved the page, so it is left where it was put. */
-  const moved = useRef(false)
-  const here = !!picture.src
-  useLayoutEffect(() => {
-    const box = pan.current
-    if (!box || !here) return
-    const centre = () => { if (!moved.current) box.scrollLeft = (box.scrollWidth - box.clientWidth) / 2 }
-    centre()
-    if (typeof ResizeObserver === 'undefined') return
-    const sized = new ResizeObserver(centre)
-    sized.observe(box)
-    return () => sized.disconnect()
-  }, [here])
-  /** The part of the rule that stands for what is in view. It moves only by `transform`. */
-  const mark = () => { const box = pan.current; if (box && part.current) part.current.style.transform = `translateX(${box.scrollLeft / box.clientWidth * 100}%)` }
-  useLayoutEffect(mark)
+  const frame = useRef<HTMLDivElement>(null)
+  const size = useSize(frame)
+  const box = useContentBox(picture.src)
+  const view = box && size?.w && size.h ? placeIn(box, size.w, size.h) : null
+  // Where the room cannot be measured, the whole page is shown in the frame.
+  const plain = typeof ResizeObserver === 'undefined'
   return <figure className="figure">
-    <div className="figure-pan" ref={pan} onScroll={mark} onTouchStart={() => { moved.current = true }}>
-      {picture.src
-        ? <button type="button" className="figure-frame" aria-label={`See it larger: ${picture.caption}`} onClick={event => {
-          const box = pan.current, page = event.currentTarget.querySelector('img')?.getBoundingClientRect()
-          // Only where the frame is a window on the page does a tap say where to look. From the keyboard there is no such place.
-          if (box && page && event.detail > 0 && box.scrollWidth > box.clientWidth + 1) onOpen({ x: (event.clientX - page.left) / page.width, y: (event.clientY - page.top) / page.height })
-          else onOpen()
-        }}><img src={picture.src} alt={`The page: ${picture.caption}`} draggable={false} decoding="async" /></button>
-        : <div className="figure-frame"><p>Fetching this picture from your computer…</p></div>}
-    </div>
-    {here && <span className="figure-where" aria-hidden="true"><i ref={part} /></span>}
+    <div className="row"><span className="in-margin" /><div className="in-body">
+      <div className="figure-frame" ref={frame}>
+        {picture.src && (view || plain)
+          ? <button type="button" aria-label={`See it larger: ${picture.caption}`} onClick={event => {
+            const page = event.currentTarget.querySelector('img')?.getBoundingClientRect()
+            // Pressed with a finger on a page shown close up: that spot is what to read. From the keyboard there is no such place.
+            if (view?.close && page && event.detail > 0 && matches(TOUCH)) onOpen({ x: (event.clientX - page.left) / page.width, y: (event.clientY - page.top) / page.height })
+            else onOpen()
+          }}><img src={picture.src} alt={`The page: ${picture.caption}`} draggable={false} decoding="async"
+            style={view ? { width: view.width, height: view.height, left: -view.left, top: -view.top } : undefined} data-whole={view ? undefined : ''} /></button>
+          : <p>Fetching this picture from your computer…</p>}
+      </div>
+    </div></div>
     <figcaption className="row"><span className="in-margin">{number ? `Fig. ${number}` : ''}</span><span className="in-body">{picture.caption}</span></figcaption>
   </figure>
+}
+
+/** The other picked pages, small, under the one that stands large. Each opens the viewer at itself. What follows them stands beside them. */
+export function Strip({ pictures, number, onOpen, children }: {
+  pictures: Picture[]; number: (seq: number) => number | undefined; onOpen: (seq: number) => void; children?: ReactNode
+}) {
+  if (!pictures.length && !children) return null
+  return <div className="row figure-more"><span className="in-margin" /><div className="in-body">
+    {pictures.length > 0 && <ul className="figure-strip">{pictures.map(picture => <li key={picture.seq}>
+      <button type="button" className="shot" aria-label={`See Fig. ${number(picture.seq) ?? ''}: ${picture.caption}`} onClick={() => onOpen(picture.seq)}>
+        <span className="shot-page">{picture.src && <img src={picture.src} alt="" draggable={false} decoding="async" />}</span>
+        <span className="shot-name">Fig. {number(picture.seq)}</span>
+      </button>
+    </li>)}</ul>}
+    {children}
+  </div></div>
 }
 
 const far = (touches: TouchList) => Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY)

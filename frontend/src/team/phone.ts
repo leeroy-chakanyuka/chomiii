@@ -1,6 +1,6 @@
 // What the page needs to know to sit well in a hand. A phone is told by the width of the window and by
 // what the finger can do (`pointer: coarse`, `hover: none`), never by the name of the device.
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState, type RefObject } from 'react'
 
 /** One column: the list or a chat, never both. The same width the style sheet turns at. */
 export const PHONE = '(max-width: 760px)'
@@ -21,6 +21,24 @@ export function useMedia(query: string): boolean {
     return () => list.removeEventListener('change', change)
   }, [query])
   return yes
+}
+
+/** The room an element has inside its border, in the pixels the styles count in. Null until it has been measured. */
+export function useSize(box: RefObject<HTMLElement>): { w: number; h: number } | null {
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null)
+  useLayoutEffect(() => {
+    const element = box.current
+    if (!element || typeof ResizeObserver === 'undefined') return
+    const measure = () => {
+      const w = element.clientWidth, h = element.clientHeight
+      setSize(before => before && before.w === w && before.h === h ? before : { w, h })
+    }
+    measure()
+    const watch = new ResizeObserver(measure)
+    watch.observe(element)
+    return () => watch.disconnect()
+  }, [box])
+  return size
 }
 
 /** A yes or a no was taken: where the phone can, the hand feels it. A computer and an iPhone feel nothing, and nothing depends on it. */

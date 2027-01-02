@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { team, type Me, type Rule } from './api'
 import { forgetAll } from './keep'
 import { Confirm } from './parts'
+import { useTeammates } from './trying'
 import { useAction } from './useAction'
 import type { Voice } from './useVoice'
 
@@ -9,6 +10,7 @@ export function Account({ me, revision, voice }: { me: Me; revision: number; voi
   const { busy, notice, run } = useAction()
   const [tells, setTells] = useState(() => typeof Notification === 'undefined' ? 'missing' : Notification.permission)
   const leave = () => { forgetAll(); location.hash = '#/'; location.reload() }
+  const teammates = useTeammates()
   return <div className="stack">
     {me.email && <p>Signed in as <strong>{me.email}</strong>.</p>}
     {voice.supported && <label className="check"><input type="checkbox" checked={voice.awake} onChange={event => voice.wake(event.target.checked)} />
@@ -20,7 +22,7 @@ export function Account({ me, revision, voice }: { me: Me; revision: number; voi
     <section className="stack part"><h3>Leaving</h3>
       {me.email && <button type="button" className="outline-button" disabled={busy} onClick={() => void run(async () => { await team.signOut(); leave() })}>Sign out</button>}
       <Confirm label="Delete everything" busy={busy} yes="Delete everything"
-        question={`This deletes your chats, teammates and memories${me.email ? ', and your account,' : ''} from this site. You cannot undo it. Files and logins on your own computer stay there.`}
+        question={`This deletes your chats${teammates ? ', teammates' : ''} and memories${me.email ? ', and your account,' : ''} from this site. You cannot undo it. Files and logins on your own computer stay there.`}
         onYes={() => void run(async () => { await team.deleteEverything(); leave() })} />
       {notice}
     </section>

@@ -1,5 +1,7 @@
 /* Ledger. The index of chats on the left, the record of one chat in the middle, one panel on the right. */
-.team { height: calc(100dvh - var(--keyboard, 0px)); display: flex; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); background: var(--paper); overflow: hidden; }
+/* --measure is how wide the words of a chat may run: what chomiii says, the steps, the questions and the place to type all keep to it.
+   720px where there is room: at 17px that is about 87 characters in a line, and 92 in a line of narrow letters. At 760px such a line ran to 97. */
+.team { --measure: 48rem; --list: 304px; height: calc(100dvh - var(--keyboard, 0px)); display: flex; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); background: var(--paper); overflow: hidden; }
 .team button:active:not(:disabled) { transform: translateY(1px); }
 
 /* ---- the record's grid: a narrow margin for the time or a mark, the words beside it ---- */
@@ -10,7 +12,8 @@
 .tick[data-kind='now'] { color: var(--green); }
 .tick[data-kind='now'] .tick-track { stroke: var(--edge); }
 .tick[data-kind='next'] { color: var(--edge); }
-.tick[data-kind='ask'] { color: var(--warn); }
+/* Waiting for the owner: a diamond in the one green. Its shape says it, since the dot of a computer that is on is green too. */
+.tick[data-kind='ask'] { color: var(--green); }
 .tick[data-kind='failed'] { color: var(--danger); }
 
 /* A teammate's face is the three strokes of the name, in its own colour. */
@@ -27,18 +30,47 @@
 [data-colour='slate'] { --tone: #4d5f66; }
 
 /* ---- the index: every chat, with times that line up and a plain word on the ones that need you ---- */
-.chat-list { width: 304px; flex: none; display: flex; flex-direction: column; background: var(--mist); border-right: 1px solid var(--line); min-height: 0; }
-.chat-list > header { padding: 24px 24px 16px; }
+.chat-list { width: var(--list); flex: none; display: flex; flex-direction: column; background: var(--mist); border-right: 1px solid var(--line); min-height: 0; }
+.chat-list > header { display: flex; align-items: center; justify-content: space-between; padding: 18px 12px 10px 24px; }
+.chat-list .home-menu { display: none; }
+/* Put away, the list is a narrow strip. What is pressed most keeps its place: the way back and a new chat at the top, the computer, files and settings at the foot. */
+.rail { display: none; }
+@media (min-width: 761px) {
+  .chat-list[data-hidden] { width: 56px; }
+  .chat-list[data-hidden] > :not(.rail) { display: none; }
+  .chat-list[data-hidden] > .rail { flex: 1; align-self: flex-start; width: 55px; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 6px 0; }
+  /* While the list goes and comes, what is in it keeps its width and its place: nothing wraps anew or slides on the way. */
+  .chat-list { overflow: hidden; }
+  .chat-list > :not(.rail) { min-width: calc(var(--list) - 1px); }
+  .chat-list > .new-chat { min-width: calc(var(--list) - 25px); }
+  .rail .icon-button { color: var(--ink); text-decoration: none; }
+  .rail .icon-button:hover { background: var(--hover); }
+  .rail .icon-button[aria-current] { color: var(--green); }
+  .rail-needs { display: grid; justify-items: center; gap: 2px; width: 44px; min-height: 44px; padding: 6px 0; border: 0; border-radius: var(--r-2); background: none; color: var(--link); font: 600 var(--t-13) var(--sans); font-variant-numeric: tabular-nums; }
+  .rail-needs:hover { background: var(--hover); }
+  .rail-needs .tick { color: var(--green); }
+  .rail-foot { margin-top: auto; display: grid; gap: 8px; }
+  .rail .computer-line { justify-content: center; }
+}
 .new-chat { flex: none; display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0 12px 8px; padding: 0 12px; border: 1px solid var(--edge); border-radius: var(--r-2); background: var(--card); color: var(--link); font-weight: 600; text-decoration: none; }
 .new-chat:hover { border-color: var(--edge-strong); }
 .new-chat[aria-current] { border-color: var(--green); }
-.chat-list nav { flex: 1; overflow-y: auto; padding-bottom: 16px; overscroll-behavior: contain; }
-.chat-list h2 { padding: 16px 24px 4px; font: var(--t-13) var(--sans); color: var(--soft); }
+.chat-scroll { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 16px; overscroll-behavior: contain; }
+.home-top { display: none; }
+/* A day is a header over its chats: in ink and bold, not a grey crumb. */
+.chat-list h2 { padding: 20px 24px 4px; font: 600 var(--t-13) var(--sans); color: var(--ink); }
 .chat-list ul { list-style: none; margin: 0; padding: 0; }
 .chat-list li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; padding: 0 24px 0 22px; border-left: 2px solid transparent; }
 .chat-list li:hover, .chat-list li[data-open] { background: var(--hover); }
 /* The chat on the page: a white band with one strong left edge. */
 .chat-list li[data-here] { background: var(--here); border-left-color: var(--ink); }
+/* Beside the chat, the open one is a closed shape: a white row with rounded ends, a hairline round it and a short bar before its name.
+   The row under the pointer is a flat band from edge to edge, and a row that needs you is green: the three do not look alike. */
+@media (min-width: 761px) {
+  .chat-list li[data-here] { margin: 0 8px; padding: 0 16px 0 14px; border-left-color: transparent; border-radius: var(--r-2); outline: 1px solid var(--line); outline-offset: -1px; }
+  .chat-list li[data-here]::before { content: ''; position: absolute; left: 0; top: 12px; width: 3px; height: 20px; border-radius: 2px; background: var(--ink); }
+  .chat-list li[data-here] > a::after { border-radius: var(--r-2); }
+}
 .chat-list li > a { grid-column: 1; min-width: 0; padding: 10px 0; color: inherit; text-decoration: none; }
 /* The whole band is the link, also the line under the title. */
 .chat-list li > a::after { content: ''; position: absolute; inset: 0; }
@@ -49,9 +81,10 @@
 .chat-time { grid-column: 2; grid-row: 1; justify-self: end; font: var(--t-13) var(--mono); color: var(--soft); font-variant-numeric: tabular-nums; }
 .chat-note { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin-top: -6px; padding-bottom: 10px; font: var(--t-13) var(--sans); color: var(--soft); }
 .chat-note .tick { vertical-align: 0; }
-.chat-list li[data-state='needs'] .chat-note { color: var(--warn-ink); font-weight: 600; }
+.chat-list li[data-state='needs'] .chat-note { color: var(--link); font-weight: 600; }
 .chat-list li[data-state='new'] .chat-note { color: var(--link); }
 .chat-list li[data-state='new'] .chat-note .tick { color: var(--green); }
+.chat-last { display: none; }
 .chat-more { grid-column: 2; grid-row: 1; justify-self: end; position: relative; z-index: 1; width: 32px; height: 32px; margin-right: -8px; display: grid; place-items: center; border: 0; border-radius: var(--r-2); background: none; color: var(--soft); }
 .chat-more::after { content: ''; position: absolute; inset: -6px; }
 .chat-more:hover { color: var(--ink); background: var(--line); }
@@ -64,9 +97,14 @@
 .chat-rename input { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--green); border-radius: var(--r-2); background: var(--card); }
 .chat-rename .row, .chat-menu .row, .confirm .row, .memories .row, .panel .row { display: flex; }
 .index-empty { padding: 16px 24px; color: var(--soft); }
+.home-ideas { display: none; }
 .chat-list footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 24px; border-top: 1px solid var(--line); font: var(--t-13) var(--sans); }
-.chat-list footer a { color: var(--ink); text-decoration: none; padding: 12px 0; }
-.chat-list footer a:hover { text-decoration: underline; }
+.chat-list footer a, .chat-list footer button { color: var(--ink); text-decoration: none; padding: 12px 0; }
+.chat-list footer button { border: 0; background: none; font: inherit; }
+.chat-list footer a:hover, .chat-list footer button:hover { text-decoration: underline; }
+.foot-links { flex: none; display: flex; gap: 16px; }
+.foot-links > * { display: inline-flex; align-items: center; gap: 6px; }
+.foot-links svg { flex: none; color: var(--soft); }
 .computer-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .computer-line span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* On: a full dot. Off: an empty ring. The words say the same. */
@@ -88,7 +126,23 @@
 .thread-buttons .outline-button { border-color: transparent; background: none; padding: 0 12px; }
 .thread-buttons .outline-button:hover { background: var(--mist); border-color: transparent; }
 .back { display: none; }
-.thread-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.back-needs { display: none; }
+/* Beside the list, which says which chat is open, the chat does not repeat its name. There is no bar: its height goes to the chat.
+   What is left of it is the door to this chat's live screen, in the top corner, where the record passes under it. */
+@media (min-width: 761px) {
+  .thread { position: relative; }
+  .team:not([data-list='hidden']) .thread-head { position: absolute; z-index: 2; top: 10px; right: 20px; min-height: 0; padding: 0; border: 0; }
+  .team:not([data-list='hidden']) .thread-head .thread-title { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+  .team:not([data-list='hidden']) .thread-head .thread-more { display: none; }
+  .thread-head .thread-buttons .outline-button { background: var(--paper); }
+  /* With the list put away nothing else says which chat this is. Its name is back, quietly, on one line, with the three dots that rename and delete it. */
+  .team[data-list='hidden'] .thread-head { min-height: 56px; padding: 6px 12px 6px 24px; }
+  .team[data-list='hidden'] .thread-title { flex: 0 1 auto; }
+  .team[data-list='hidden'] .thread-buttons { margin-left: auto; }
+}
+.thread-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; container: record / size; }
+/* When what is asked leaves the record less than a line of room, it shows paper, not the top half of a line. */
+@container record (max-height: 36px) { .record { visibility: hidden; } }
 .record { max-width: 944px; margin: 0 auto; padding: 32px 32px 48px; }
 .older { display: block; margin: 0 0 24px calc(var(--margin) + var(--gap)); }
 .chat-list .older { margin: 16px 24px 0; }
@@ -98,14 +152,19 @@
 .gone .primary-button { margin-top: 12px; }
 
 /* An entry: what was asked, what was done, what was answered. A hairline between one and the next. */
-.entry + .entry, .entry + .slips, .entry + .setup { margin-top: 48px; padding-top: 48px; border-top: 1px solid var(--line); }
+.entry + .entry, .entry + .setup { margin-top: 48px; padding-top: 48px; border-top: 1px solid var(--line); }
 .day { margin-bottom: 8px; font: var(--t-13) var(--sans); color: var(--soft); }
 .request { margin-bottom: 24px; }
-.request h3 { max-width: 40rem; font: 600 var(--t-28) var(--sans); letter-spacing: -.01em; white-space: pre-wrap; overflow-wrap: anywhere; text-wrap: pretty; }
-.request[data-long] h3 { font: 600 var(--t-17) var(--sans); letter-spacing: 0; }
+/* What the owner said is the one thing in a bubble, and it stands on the right. What chomiii says stays plain, on the left. */
+.request .in-body { max-width: var(--measure); display: flex; flex-direction: column; align-items: flex-end; }
+/* The bubble keeps to three quarters of a wide column, and to what it had in a narrower one. */
+.bubble { max-width: max(75%, min(100%, 34rem)); padding: 12px 16px 8px; border-radius: var(--r-3); background: var(--mist); }
+.bubble h3 { font: 400 var(--t-17) var(--sans); white-space: pre-wrap; overflow-wrap: anywhere; text-wrap: pretty; }
+.bubble time, .sending { display: block; margin-top: 4px; text-align: right; font: var(--t-13) var(--mono); color: var(--soft); font-variant-numeric: tabular-nums; }
+.sending { font-family: var(--sans); }
 .request[data-state='failed'] h3, .request[data-state='sending'] h3 { color: var(--soft); }
-.request-day, .request-whole { display: none; }
-.sending { margin-top: 8px; color: var(--soft); }
+.request[data-state='failed'] .bubble { padding-bottom: 12px; }
+.request-whole { display: none; }
 .unsent { margin-top: 12px; padding-left: 16px; border-left: 3px solid var(--danger); display: grid; gap: 12px; }
 .unsent p { color: var(--danger); }
 .unsent div { display: flex; gap: 8px; }
@@ -117,7 +176,7 @@
 /* The trail: one line for each thing that was done. */
 .trail { list-style: none; margin: 0; padding: 0; }
 .line, .trail-fold, .ended, .job-who { padding: 2px 0; }
-.line .in-body, .now .in-body, .slips-head .in-body { max-width: 38rem; }
+.line .in-body, .now .in-body { max-width: var(--measure); }
 .line p { display: flex; align-items: baseline; gap: 4px 16px; color: var(--soft); }
 .line-words { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .line[data-state='refused'] .line-words { flex: none; text-decoration: line-through; }
@@ -143,43 +202,41 @@
 .stop { position: relative; min-height: 32px; padding: 0 12px; font: 600 var(--t-13) var(--sans); }
 .stop::after { content: ''; position: absolute; inset: -6px; }
 
-/* A slip: the thing that needs your yes, laid out like the thing itself. One strong left edge, no box. */
-.slips-top { position: sticky; top: 0; z-index: 2; margin-top: 16px; background: var(--paper); border-bottom: 1px solid var(--line); }
-.slips-head { align-items: center; padding: 8px 0; }
-.slips-head .in-body { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
-.slips-head strong { font: 600 var(--t-17) var(--sans); }
-.slip-row { padding: 24px 0 8px; }
-.slips > .slip-row:first-child { padding-top: 0; }
-.slip { grid-column: 2; min-width: 0; max-width: 38rem; padding-left: 20px; border-left: 3px solid var(--warn); }
-.slip[data-state='said'] { border-left-color: var(--edge); }
+/* A slip: what was asked, laid out like the thing itself. In the record it stands under the line that says what was answered. */
+.slip { grid-column: 2; min-width: 0; max-width: var(--measure); padding-left: 20px; border-left: 3px solid var(--edge); }
 .slip-title { font: 600 var(--t-17) var(--sans); color: var(--ink); overflow-wrap: anywhere; }
 .slip-rows { margin: 8px 0 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 24px; font: var(--t-15) var(--sans); font-variant-numeric: tabular-nums; }
 .slip-rows > div { display: contents; }
 .slip-rows dt { color: var(--soft); }
 .slip-rows dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
 .slip-rows .exact { font: var(--t-mono) var(--mono); }
+/* A meeting that moves. The old time is soft and what changes in it is struck out. The new time is in full ink,
+   a size larger, and what changes in it is strong. The two cannot be taken for each other. */
 .slip-rows [data-was] dd { color: var(--soft); }
-.slip-rows [data-will] dd { font-weight: 600; }
+.slip-rows s { text-decoration-thickness: 1px; }
+.slip-rows [data-will] dt { align-self: baseline; color: var(--ink); font-weight: 600; }
+.slip-rows [data-will] dd { font: var(--t-17) var(--sans); color: var(--ink); }
+.slip-rows [data-will] strong { font-weight: 600; }
 .slip-words { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font: var(--t-17) var(--sans); color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
 .slip-words.short { display: -webkit-box; -webkit-line-clamp: 9; -webkit-box-orient: vertical; overflow: hidden; }
 .slip-note { margin-top: 8px; color: var(--soft); }
 /* An order reads like a receipt: what on the left, the figures on the right, the amount you agree to under a rule. */
-.slip[data-kind='order'] .slip-rows { grid-template-columns: minmax(0, 1fr) auto; }
-.slip[data-kind='order'] .slip-rows dd { text-align: right; }
+[data-kind='order'] .slip-rows { grid-template-columns: minmax(0, 1fr) auto; }
+[data-kind='order'] .slip-rows dd { text-align: right; }
 .slip-total { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--edge); color: var(--ink); }
 .slip-total strong { font: 600 var(--t-21) var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .slip-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 16px; }
-.slip-buttons .primary-button { min-width: 88px; }
+/* Yes is the wide one, No the narrow one, on a computer too. */
+.slip-buttons .primary-button, .slip-buttons .outline-button.yes { min-width: 120px; }
 .slip-buttons .text-button { margin-left: 8px; }
 .slip > .text-button { margin-top: 8px; }
 .said { display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; min-height: 44px; margin-top: 16px; font: 600 var(--t-15) var(--sans); color: var(--ink); }
 .said-then { font-weight: 400; color: var(--soft); }
 .said .tick { vertical-align: 0; color: var(--good); }
 .said[data-status='denied'] .tick, .said[data-status='closed'] .tick { color: var(--soft); }
-.slips > .error, .job > .error { margin: 8px 0 8px calc(var(--margin) + var(--gap)); max-width: 38rem; }
+.job > .error { margin: 8px 0 8px calc(var(--margin) + var(--gap)); max-width: var(--measure); }
 /* Choices: each one a line you can press, its parts in columns that line up. */
-.slip-answer { margin-top: 16px; display: grid; gap: 8px; }
-.choices { display: grid; gap: 8px; }
+.choices { display: grid; gap: 8px; margin-top: 12px; }
 .choices button { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: baseline; column-gap: 24px; min-height: 44px; padding: 10px 16px; border: 1px solid var(--edge); border-radius: var(--r-2); background: var(--card); text-align: left; font-variant-numeric: tabular-nums; }
 .choices[data-columns='2'] { grid-template-columns: minmax(0, 1fr) auto; }
 .choices[data-columns='3'] { grid-template-columns: minmax(0, 1fr) auto auto; }
@@ -187,18 +244,28 @@
 .choices button:hover:not(:disabled) { border-color: var(--edge-strong); }
 .choices span:first-child { font-weight: 600; color: var(--link); }
 .choices span + span { font: var(--t-mono) var(--mono); text-align: right; }
-.slip-typed { display: flex; gap: 8px; }
-.slip-typed input { flex: 1; min-width: 0; }
 
-/* A figure: a page chomiii picked, as wide as the record, its number in the margin and what it shows beside it. */
-.figure { margin: 32px 0 0; }
-.trail .figure { margin: 16px 0 24px; }
-.figure-frame { display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 10; padding: 0; border: 1px solid var(--line); border-radius: var(--r-2); background: var(--card); overflow: hidden; color: var(--soft); }
-button.figure-frame { cursor: zoom-in; }
-button.figure-frame:hover { border-color: var(--edge); }
-.figure-frame img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.figure-where { display: none; }
+/* A figure: a page chomiii picked, in the column of what it says, its number in the margin and what it shows beside it.
+   The frame is a window on the page: what the page holds fills it, its empty margins fall outside.
+   It is never more than half the window tall: 80vh wide is 50vh tall, which only bites on a phone held on its side. */
+.figure { margin: 24px 0 0; }
+.trail .figure { margin: 12px 0 20px; }
+.figure-frame { position: relative; display: grid; place-items: center; width: min(100%, 80vh); max-width: 560px; aspect-ratio: 16 / 10; border: 1px solid var(--line); border-radius: var(--r-2); background: var(--card); overflow: hidden; color: var(--soft); }
+.figure-frame:has(button:hover) { border-color: var(--edge); }
+.figure-frame button { position: absolute; inset: 0; padding: 0; border: 0; border-radius: inherit; background: none; overflow: hidden; cursor: zoom-in; }
+.figure-frame button:focus-visible { outline-offset: -2px; }
+.figure-frame img { position: absolute; display: block; max-width: none; }
+.figure-frame img[data-whole] { inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.figure-frame p { margin: 0; padding: 0 16px; text-align: center; }
 .figure figcaption { margin-top: 8px; color: var(--ink); }
+/* Under the large one: the other picked pages, small, and the way to every picture. */
+.figure-more .in-body { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 16px; }
+/* The way to every picture stands level with the small pages, and is as tall as they are to press. */
+.figure-more .text-button { min-height: 45px; }
+.figure-more .text-button::after { inset: 0 -8px; }
+.figure-strip { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.figure-strip .shot { width: 72px; cursor: zoom-in; text-align: left; }
+.figure-strip .shot:hover .shot-page { border-color: var(--edge-strong); }
 .figure + .row { margin-top: 16px; }
 
 /* ---- an empty chat: a blank record ---- */
@@ -206,11 +273,18 @@ button.figure-frame:hover { border-color: var(--edge); }
 .hello h2 { font: 600 var(--t-40) var(--sans); letter-spacing: -.02em; }
 .hello p { margin-top: 16px; max-width: 32rem; color: var(--soft); font: var(--t-17) var(--sans); }
 .ideas > p { margin-bottom: 8px; color: var(--soft); font: var(--t-13) var(--sans); }
-.ideas ul { list-style: none; margin: 0; padding: 0; }
-.ideas li { align-items: center; }
-.ideas button { justify-self: start; max-width: 38rem; width: 100%; min-height: 44px; padding: 10px 0; border: 0; border-top: 1px solid var(--line); background: none; color: var(--link); text-align: left; font: var(--t-17) var(--sans); }
-.ideas li:last-child button { border-bottom: 1px solid var(--line); }
-.ideas button:hover { color: var(--green-deep); text-decoration: underline; text-underline-offset: 3px; }
+.ideas .tiles { max-width: var(--measure); }
+/* Where the column is at its full width the four things to ask stand in one row. */
+@container main (min-width: 872px) { .ideas .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* A tile: something to press that stands by itself. Card on paper with one hairline and no shadow. Tiles in a row are as tall as the tallest.
+   At its top left an icon, then its name, then what it does in soft words. */
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.tile { display: grid; align-content: start; justify-items: start; gap: 2px; min-width: 0; min-height: 44px; padding: 12px 14px 14px; border: 1px solid var(--line); border-radius: var(--r-3); background: var(--card); color: var(--ink); text-align: left; text-decoration: none; font: var(--t-15) var(--sans); }
+.tile:hover { background: var(--hover); }
+.tile:active { background: var(--mist); border-color: var(--edge); }
+.tile > svg { margin-bottom: 6px; color: var(--soft); }
+.tile > strong { font-weight: 600; }
+.tile > span { color: var(--soft); font: var(--t-13) var(--sans); }
 .who { display: flex; align-items: center; gap: 8px; margin-top: 8px; color: var(--soft); font: var(--t-13) var(--sans); }
 .who select { border: 1px solid var(--edge); border-radius: var(--r-2); background: var(--card); color: var(--ink); padding: 0 8px; min-height: 44px; font: var(--t-15) var(--sans); }
 
@@ -218,7 +292,7 @@ button.figure-frame:hover { border-color: var(--edge); }
 .setup h3 { margin-bottom: 8px; font: 600 var(--t-21) var(--sans); }
 .setup ol { list-style: none; margin: 0; padding: 0; }
 .setup li { padding: 12px 0; }
-.setup li .in-body { max-width: 38rem; display: grid; gap: 4px; }
+.setup li .in-body { max-width: var(--measure); display: grid; gap: 4px; }
 .setup li + li .in-body { border-top: 1px solid var(--line); margin-top: -12px; padding-top: 12px; }
 .setup li strong { font: 600 var(--t-17) var(--sans); }
 .setup small { color: var(--soft); font: var(--t-15) var(--sans); }
@@ -226,11 +300,17 @@ button.figure-frame:hover { border-color: var(--edge); }
 .setup-buttons { display: flex; align-items: center; gap: 24px; margin-top: 8px; }
 
 /* ---- the composer: the next line of the record ---- */
-.thread-foot { flex: none; width: 100%; max-width: 944px; margin: 0 auto; padding: 8px 32px 24px; }
+/* The foot gives way before the top bar does: when what is asked is taller than the window, the words of the open
+   question scroll, and every question and every button stays in sight. */
+.thread-foot { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; width: 100%; max-width: 944px; margin: 0 auto; padding: 8px 32px 24px; }
 /* The composer is the next line of the record, so it keeps the measure of the words above it. */
-.thread-foot > * { margin-left: calc(var(--margin) + var(--gap)); max-width: 38rem; }
-.team-composer { display: flex; align-items: flex-end; gap: 4px; padding: 5px; border: 1px solid var(--edge); border-radius: var(--r-3); background: var(--card); }
-.team-composer:focus-within { border-color: var(--green); outline: 1px solid var(--green); }
+.thread-foot > * { flex: none; margin-left: calc(var(--margin) + var(--gap)); max-width: var(--measure); }
+.thread-foot > .composer-card { flex: 0 1 auto; }
+/* One card: the box to type in, and above it, when there is one, what chomiii asks. One edge, no shadow, no tint. */
+.composer-card { display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--edge); border-radius: var(--r-3); background: var(--card); }
+.composer-card:has(.team-composer:focus-within) { border-color: var(--green); outline: 1px solid var(--green); }
+.team-composer { flex: none; display: flex; align-items: flex-end; gap: 4px; padding: 5px; }
+.dock + .team-composer { border-top: 1px solid var(--line); }
 .team-composer textarea { flex: 1; min-width: 0; min-height: 44px; max-height: 184px; padding: 8px 12px; border: 0; background: none; resize: none; field-sizing: content; font: var(--t-17) var(--sans); outline: none; }
 .team input::placeholder, .team textarea::placeholder { color: var(--faint); opacity: 1; }
 .mic { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: var(--r-2); background: none; color: var(--soft); }
@@ -238,14 +318,55 @@ button.figure-frame:hover { border-color: var(--edge); }
 .mic[aria-pressed='true'] { background: var(--danger-fill); color: #fff; }
 .quiet-note { color: var(--soft); font: var(--t-13) var(--sans); }
 .thread-foot .quiet-note, .thread-foot .error { margin-bottom: 8px; }
-.team-composer + .quiet-note { margin: 8px 0 0 calc(var(--margin) + var(--gap)); }
+.composer-card + .quiet-note { margin: 8px 0 0 calc(var(--margin) + var(--gap)); }
 .offline-bar { padding: 12px 32px; background: var(--warn-wash); color: var(--warn-ink); }
-/* On a phone "Yes to all" stands here, where the thumb is, with a rule between it and the record. */
-.thread-dock:empty { display: none; }
-.thread-dock .slips-head { padding: 0 0 12px; }
-.thread-dock .slips-head .in-body { max-width: none; flex-wrap: nowrap; }
-.thread-dock .primary-button { min-height: 48px; }
-.thread-foot:has(.thread-dock:not(:empty)) { max-width: none; padding-top: 12px; border-top: 1px solid var(--line); }
+
+/* ---- the dock: what waits for a yes, in the place where the hands already are ---- */
+.dock { display: flex; flex-direction: column; min-height: 0; }
+/* Its first line: the green diamond that means "needs you", and how much does. */
+.dock-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 12px 16px 8px; font: 600 var(--t-15) var(--sans); color: var(--link); }
+.dock-head .tick { flex: none; vertical-align: 0; }
+/* Every question is a row with a hairline above it. They only scroll when the window is too short for all of them. */
+.dock-rows { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.dock-row { flex: none; border-top: 1px solid var(--line); }
+.dock-row:focus { outline: none; }
+/* A question that waits its turn: its name and one line of what it is. The whole row opens it. */
+.dock-unfold { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; width: 100%; min-height: 52px; padding: 4px 16px; border: 0; background: none; text-align: left; }
+.dock-unfold:focus-visible { outline-offset: -2px; }
+.dock-title { grid-column: 1; font: 600 var(--t-15) var(--sans); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dock-gist { grid-column: 1; font: var(--t-13) var(--sans); color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+/* A question that was just answered keeps its row for one beat, with what was said where its one line was. */
+.dock-line { display: grid; align-content: center; min-height: 52px; padding: 4px 16px; }
+.dock-said { display: flex; align-items: center; gap: 6px; font: 600 var(--t-13) var(--sans); color: var(--ink); }
+.dock-said .tick { flex: none; vertical-align: 0; color: var(--good); }
+.dock-said[data-no] .tick { color: var(--soft); }
+.dock-head[data-settled] { color: var(--ink); }
+.dock-head[data-settled] .tick { color: var(--good); }
+.dock-gist s { text-decoration-thickness: 1px; }
+.dock-gist strong { font-weight: 600; color: var(--ink); }
+.dock-turn { grid-column: 2; grid-row: 1 / span 2; display: grid; color: var(--soft); }
+/* What kind of thing a row is about, in a column of its own before the words: a meeting, an email, a message, something to buy.
+   It stands on the first line of the row, open or folded, so it does not move when the row opens. */
+.dock-sign { flex: none; display: grid; place-items: center; width: 18px; height: 24px; color: var(--soft); }
+.dock[data-signs] .dock-unfold, .dock[data-signs] .dock-line { grid-template-columns: 18px minmax(0, 1fr) auto; column-gap: 10px; }
+.dock[data-signs] .dock-sign { grid-column: 1; grid-row: 1; }
+.dock[data-signs] :is(.dock-title, .dock-gist, .dock-said) { grid-column: 2; }
+.dock[data-signs] .dock-turn { grid-column: 3; }
+.dock-row > .slip-title { display: flex; gap: 10px; }
+.dock-row > .slip-title .dock-sign { height: 28px; }
+/* The question that is open: the thing itself, and the ways to answer under it. On a short window it is the part that
+   gives way: its words scroll, and its buttons stay at its foot. */
+.dock-row[data-fold='open'] { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 16px 0; }
+.dock-answer { position: sticky; bottom: 0; margin: 0 -16px; padding: 12px 16px; background: var(--card); }
+.dock-answer:empty { padding: 0 0 12px; }
+.dock-answer .slip-buttons, .dock-answer .choices { margin-top: 0; }
+.dock-row[data-more] .dock-answer { box-shadow: 0 -1px 0 var(--line); }
+/* "Yes, buy it" wakes a moment after its question opens. It comes to its colour, it does not jump to it. */
+.dock-row[data-ask='spend'] .slip-buttons button { transition: background-color 200ms ease-out, color 200ms ease-out, border-color 200ms ease-out; }
+/* One yes for every plain yes, as wide as the card: the one filled button here. */
+.dock-all { flex: none; padding: 12px 16px; border-top: 1px solid var(--line); }
+.dock-all .primary-button { width: 100%; min-height: 48px; }
+.dock > .error { flex: none; margin: 0 16px 12px; }
 
 /* ---- panels ---- */
 .panel { width: 464px; flex: none; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--line); background: var(--card); }
@@ -265,12 +386,21 @@ button.figure-frame:hover { border-color: var(--edge); }
 .field label > span, .colours legend { font: 600 var(--t-13) var(--sans); }
 .field small, .check small { display: block; color: var(--soft); font: 400 var(--t-13) var(--sans); }
 .field small { margin-top: 4px; }
-.field input, .field select, .field textarea, .address input, .slip-typed input, .rows textarea { width: 100%; min-height: 44px; padding: 9px 12px; border: 1px solid var(--edge); border-radius: var(--r-2); background: var(--card); font: var(--t-15) var(--sans); }
-.field input:focus-visible, .field select:focus-visible, .field textarea:focus-visible, .address input:focus-visible, .slip-typed input:focus-visible, .rows textarea:focus-visible, .chat-rename input:focus-visible, .who select:focus-visible { outline: 1px solid var(--green); outline-offset: 0; border-color: var(--green); }
+.field input, .field select, .field textarea, .address input, .rows textarea { width: 100%; min-height: 44px; padding: 9px 12px; border: 1px solid var(--edge); border-radius: var(--r-2); background: var(--card); font: var(--t-15) var(--sans); }
+.field input:focus-visible, .field select:focus-visible, .field textarea:focus-visible, .address input:focus-visible, .rows textarea:focus-visible, .chat-rename input:focus-visible, .who select:focus-visible { outline: 1px solid var(--green); outline-offset: 0; border-color: var(--green); }
 .field textarea, .rows textarea { resize: vertical; }
 .check { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
 .check > input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--green); }
 .check > span { display: grid; gap: 4px; font-weight: 600; }
+/* A switch: on or off, at once. A real checkbox drawn as a track with a knob. Its words are part of what is pressed. */
+.switch { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 44px; cursor: pointer; }
+.switch > span { display: grid; gap: 4px; font-weight: 600; }
+.switch small { display: block; color: var(--soft); font: 400 var(--t-13) var(--sans); }
+.switch > input { flex: none; appearance: none; position: relative; width: 44px; height: 26px; margin: 0; border: 1px solid var(--edge); border-radius: 13px; background: var(--card); cursor: pointer; }
+.switch > input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--soft); }
+.switch > input:checked { border-color: var(--green); background: var(--green); }
+.switch > input:checked::after { left: 21px; background: var(--on-green); }
+.switch > input:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .stack .good { color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
 /* Something that cannot be undone is asked once more, behind one red edge. */
 .confirm { padding-left: 16px; border-left: 3px solid var(--danger); display: grid; gap: 12px; }
@@ -281,12 +411,33 @@ details[open] { display: grid; gap: 12px; }
 .plain-steps li::marker { font: var(--t-13) var(--mono); color: var(--soft); }
 .copy-line { display: flex; align-items: center; gap: 12px; margin-top: 8px; padding: 0 12px; min-height: 44px; border-radius: var(--r-2); background: var(--mist); }
 .copy-line code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; font: var(--t-mono) var(--mono); }
-.tabs { display: flex; gap: 16px; margin: -16px -24px 24px; padding: 0 24px; border-bottom: 1px solid var(--line); }
-.tabs a { margin-bottom: -1px; padding: 10px 0; border-bottom: 2px solid transparent; color: var(--soft); text-decoration: none; text-align: center; }
-/* The name once more in bold, unseen, so the tabs do not move when one is picked. */
-.tabs a::after { content: attr(data-name); display: block; height: 0; overflow: hidden; visibility: hidden; font-weight: 600; }
-.tabs a:hover { color: var(--ink); }
-.tabs a[aria-current] { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
+/* ---- settings: a page of its own. At the left the sections, beside them the open one in a column that is easy to read. ---- */
+.settings-side { width: 304px; flex: none; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; background: var(--mist); border-right: 1px solid var(--line); }
+.settings-side > header { padding: 24px 24px 16px; }
+.back-home { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: 0 16px; padding: 0 8px; border-radius: var(--r-2); color: var(--soft); text-decoration: none; }
+.back-home:hover { background: var(--hover); color: var(--ink); }
+.settings-side h2 { padding: 20px 24px 4px; font: 600 var(--t-13) var(--sans); }
+.settings-list { display: grid; }
+.settings-list a { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 24px 0 22px; border-left: 2px solid transparent; color: var(--ink); text-decoration: none; }
+.settings-list a:hover { background: var(--hover); }
+.settings-list a[aria-current] { position: relative; margin: 0 8px; padding: 0 16px 0 14px; border-radius: var(--r-2); background: var(--here); outline: 1px solid var(--line); outline-offset: -1px; }
+.settings-list a[aria-current]::before { content: ''; position: absolute; left: 0; top: 12px; width: 3px; height: 20px; border-radius: 2px; background: var(--ink); }
+.settings-list a[aria-current]:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.settings-list a:not([aria-current]) strong { font-weight: 400; }
+.settings-list svg { flex: none; color: var(--soft); }
+/* What is being tried out stands last, after a thin rule, and says so in a small word beside its name. */
+.settings-list hr, .tiles hr { grid-column: 1 / -1; width: auto; height: 0; margin: 8px 24px; border: 0; border-top: 1px solid var(--line); }
+.tiles hr { margin: 4px 0; }
+.tiles hr + .tile { grid-column: 1 / -1; }
+.trial, .thread-title .trial { display: inline; margin-left: 8px; color: var(--soft); font: 400 var(--t-13) var(--sans); letter-spacing: 0; }
+/* What is inside a section is said on its tile, on a phone. Here its name is enough. */
+.settings-list span { display: none; }
+.panel.page { flex: 1; width: auto; min-width: 0; position: static; border: 0; background: var(--paper); box-shadow: none; animation: none; }
+.panel.page > header { justify-content: flex-start; min-height: 0; padding: 40px 48px 0; border: 0; }
+.panel.page > header h2 { font: 600 var(--t-28) var(--sans); letter-spacing: -.01em; }
+.settings h2:focus { outline: none; }
+.panel.page .panel-body { padding: 24px 48px 64px; }
+.settings-column { max-width: 640px; }
 .rows { list-style: none; margin: 0; padding: 0; }
 .rows li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
 .rows li:first-child { border-top: 0; }
@@ -352,6 +503,10 @@ details[open] { display: grid; gap: 12px; }
 .sheet-wide { width: 100%; min-height: 48px; }
 .sheet-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .sheet-pair > * { min-height: 48px; }
+/* On a wide screen a sheet is a small box in the middle of the page. */
+@media (min-width: 761px) {
+  .sheet:not(.panel) { inset: 0; max-width: 420px; height: fit-content; margin: auto; border-radius: var(--r-3); }
+}
 /* A panel as a sheet: its name on top, what is in it, and Done under the thumb. */
 .panel.sheet { inset: auto 0 var(--keyboard, 0px) 0; z-index: auto; width: 100%; border-left: 0; }
 .panel.sheet.tall { height: calc(100dvh - var(--keyboard, 0px) - env(safe-area-inset-top) - 40px); }
@@ -420,12 +575,15 @@ details[open] { display: grid; gap: 12px; }
   .arrive { animation: arrive 160ms ease-out both; }
   .said { animation: show 160ms ease-out both; }
   .panel { animation: slide-in 240ms ease-out both; }
+  .chat-list { transition: width 180ms ease-out; }
+  .switch > input, .switch > input::after { transition: left 120ms ease-out, background-color 120ms ease-out, border-color 120ms ease-out; }
   .viewer[open] { animation: open-up 200ms ease-out both; }
   .sheet[open], .panel.sheet[open] { animation: sheet-up 280ms cubic-bezier(.2, .8, .2, 1) both; }
+  @media (min-width: 761px) { .sheet[open]:not(.panel) { animation: open-up 200ms ease-out both; } }
   .sheet::backdrop { animation: show 200ms ease-out both; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .fold svg { transition: none; }
+  .fold svg, .dock-row[data-ask='spend'] .slip-buttons button { transition: none; }
 }
 
 /* A narrow record, on a phone or beside a wide panel. No room for a margin of times:
@@ -434,34 +592,25 @@ details[open] { display: grid; gap: 12px; }
   .thread { --margin: 20px; --gap: 12px; }
   .thread-head { padding-left: 16px; padding-right: 12px; }
   .record { padding: 24px 16px 32px; }
-  .request, .letter, .slip-row, .day, .hello, .ideas .row, .setup > .row, .figure figcaption, .quiet-line, .job-who, .row:has(> .in-margin:empty):not(.trail-fold, .line) { display: block; }
-  .request > .in-margin, .letter > .in-margin, .slip-row > .in-margin { display: block; justify-self: start; text-align: left; margin-bottom: 4px; }
+  .request, .letter, .day, .hello, .ideas .row, .setup > .row, .figure figcaption, .quiet-line, .job-who, .row:has(> .in-margin:empty):not(.trail-fold, .line) { display: block; }
+  .request > .in-margin, .letter > .in-margin { display: block; justify-self: start; text-align: left; margin-bottom: 4px; }
   .in-margin:empty { display: none; }
   .figure figcaption .in-margin { margin-right: 8px; }
-  .request h3 { font: 600 var(--t-21) var(--sans); letter-spacing: 0; }
-  .request[data-long] h3 { font: 600 var(--t-17) var(--sans); }
+  .bubble { max-width: 88%; }
   .hello h2 { font: 600 var(--t-28) var(--sans); letter-spacing: -.01em; }
   .blank { justify-content: flex-start; gap: 32px; }
-  .entry + .entry, .entry + .slips, .entry + .setup { margin-top: 32px; padding-top: 32px; }
+  .entry + .entry, .entry + .setup { margin-top: 32px; padding-top: 32px; }
   .slip { padding-left: 16px; }
-  .slips-head .in-body { flex-wrap: nowrap; }
-  .slips-head strong { font: 600 var(--t-15) var(--sans); }
   .line p { flex-wrap: wrap; }
   .line-said, .line-fig { flex: 1 1 100%; }
-  /* The day stands on the line of the time, and an answer in the same minute does not say the time again. */
-  .thread .row.day:has(+ .request) { display: none; }
-  .request-day { display: inline; margin-left: 12px; font-family: var(--sans); }
+  /* An answer in the same minute as what was asked does not say the time again. */
   .letter > .in-margin[data-said] { display: none; }
-  /* A request of many lines shows its first six, so what it led to is on the first screen. */
+  /* A message of many lines shows its first six, so what it led to is on the first screen. */
   .request[data-cut] h3 { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
-  .request-whole { display: inline-block; margin-top: 8px; }
-  /* A picture of a whole page is small here, so it gets every pixel of the width. */
-  .figure, .trail .figure { margin-inline: -16px; }
-  .figure-frame { border-inline: 0; border-radius: 0; }
-  .figure figcaption { padding: 0 16px; }
-  .older, .slips > .error, .job > .error { margin-left: 0; }
+  .request-whole { display: block; margin-top: 8px; }
+  .older, .job > .error { margin-left: 0; }
   .thread-foot { padding: 8px 12px 12px; }
-  .thread-foot > *, .team-composer + .quiet-note { margin-left: 0; }
+  .thread-foot > *, .composer-card + .quiet-note { margin-left: 0; }
 }
 
 @media (hover: hover) {
@@ -479,35 +628,81 @@ details[open] { display: grid; gap: 12px; }
   .panel.wide { width: min(100%, 860px); }
 }
 @media (max-width: 1100px) {
-  .chat-list { width: 272px; }
+  .team { --list: 272px; }
+  .settings-side { width: 272px; }
+  /* The narrower list has no room for the two icons beside the name of the computer. The words stay. */
+  .foot-links svg { display: none; }
 }
 /* ---- a phone: one column, and everything that is pressed often in the lower half ---- */
 @media (max-width: 760px) {
   /* The index is the first page, so it is paper like every page. New chat waits at the bottom, under the thumb. */
   .chat-list { width: 100%; border: 0; background: var(--paper); padding-top: env(safe-area-inset-top); }
-  .chat-list > header { padding: 20px 16px 8px; }
-  .chat-list nav { order: 1; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
-  .new-chat { order: 2; justify-content: center; min-height: 48px; margin: 12px 16px 8px; }
-  .chat-list footer { order: 3; padding: 0 16px max(0px, calc(env(safe-area-inset-bottom) - 8px)); border-top: 0; font: var(--t-15) var(--sans); }
-  .chat-list footer a { padding: 12px 0; }
-  .chat-list h2 { padding: 16px 16px 4px; }
-  /* A chat in the list is its name on up to two lines and the time. What can be done with it is inside the chat. */
-  .chat-list li { grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: start; padding: 0 16px; border-left: 0; }
+  /* The top of home: the wordmark, and opposite it the one button for what is not a chat. It stands over the column of three dots. */
+  .chat-list > header { display: flex; align-items: center; justify-content: space-between; padding: 14px 4px 2px 16px; }
+  .chat-list .home-menu { display: grid; color: var(--ink); }
+  .chat-list .list-hide { display: none; }
+  .home-links > li > * { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; color: var(--ink); font: var(--t-17) var(--sans); text-decoration: none; }
+  .home-links svg { flex: none; color: var(--soft); }
+  .home-links span { flex: 1; }
+  /* The lamp stands in the column of the two icons above it, and its words start where theirs do. */
+  .home-links .computer-line { justify-content: flex-start; gap: 12px; color: var(--soft); font: var(--t-15) var(--sans); }
+  .home-links .computer-line i { margin: 0 6px; }
+  .chat-scroll { order: 1; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  /* Home opens with one sentence: what needs you. Over it, quietly, the day and whether your computer is on. */
+  .home-top { display: block; padding: 8px 16px 4px; }
+  .home-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; margin: 0; font: var(--t-13) var(--sans); color: var(--soft); }
+  .home-line .computer-line { position: relative; color: inherit; text-decoration: none; }
+  .home-line .computer-line::after { content: ''; position: absolute; inset: -12px -8px; }
+  .chat-list .headline { margin: 4px 0 0; padding: 0; font: 600 var(--t-28) var(--sans); letter-spacing: -.01em; color: var(--ink); }
+  /* The sentence has already said it. The header stays for a screen reader. */
+  .chat-list h2[data-said] { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+  .chat-list section:has(> h2[data-said]) { padding-top: 12px; }
+  /* The foot of home holds one thing: the button that starts a chat, as wide as the page, under the thumb. */
+  .new-chat { order: 2; justify-content: center; min-height: 48px; margin: 12px 16px max(12px, env(safe-area-inset-bottom)); }
+  .chat-list footer { display: none; }
+  .chat-list h2 { padding: 28px 16px 4px; font: 600 var(--t-15) var(--sans); }
+  /* A chat in the list: its name on one line, under it what was last said or what it waits for, the time on the right, a hairline to the next. */
+  .chat-list li { grid-template-columns: minmax(0, 1fr) auto 44px; column-gap: 8px; align-items: start; padding: 0 4px 0 16px; border-left: 0; }
+  .chat-list li + li::before { content: ''; position: absolute; inset: 0 16px auto; border-top: 1px solid var(--line); }
   .chat-list li[data-here] { background: none; }
   .chat-list li[data-here]:not([data-state='new']) .chat-title { font-weight: 400; }
-  .chat-list li > a { padding: 12px 0; font: var(--t-17) var(--sans); }
-  .chat-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; }
-  .chat-time { grid-column: 2; padding-top: 16px; }
-  .chat-more { display: none; }
-  .chat-note { margin-top: -8px; padding-bottom: 12px; }
+  .chat-list li > a { padding: 10px 0; font: var(--t-17) var(--sans); }
+  .chat-time { grid-column: 2; padding-top: 14px; }
+  /* The three dots open the chat's sheet: rename, delete. They stand in the middle of the row's height, at the edge. */
+  .chat-more { grid-column: 3; grid-row: 1 / span 2; align-self: center; width: 44px; height: 44px; margin: 0; }
+  .chat-more:active { background: var(--hover); color: var(--ink); }
+  /* A tap on the row opens the chat. It stops 8px short of the three dots, which are 44px as they stand, so a thumb does not land on both. */
+  .chat-list li > a::after { right: 56px; }
+  .chat-more::after { inset: 0; }
+  .chat-note, .chat-last { grid-column: 1 / 3; margin-top: -8px; padding-bottom: 12px; font-size: 15px; line-height: 24px; }
+  .chat-last { display: block; font-family: var(--sans); color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chat-last .tick { margin-right: 8px; color: var(--green); }
+  /* An answer not read yet: the name is bold and the line under it is in ink, with a ring. The words "New answer" are for the wide list. */
+  .chat-list li[data-state='new'] .chat-note { display: none; }
+  .chat-list li[data-state='new'] .chat-last { color: var(--ink); }
+  /* The chats that need you are tiles under the headline, one under the other: what each wants, its name on two lines at most, its time.
+     The three dots keep the top corner, and a tap anywhere else on the tile opens the chat. */
+  .chat-list ul.needs { display: grid; gap: 8px; padding: 4px 16px 0; }
+  .chat-list ul.needs li { grid-template-columns: minmax(0, 1fr) 44px; padding: 10px 4px 12px 14px; border: 1px solid var(--tint-line); border-radius: var(--r-3); background: var(--tint); }
+  .chat-list ul.needs li + li::before { content: none; }
+  .chat-list ul.needs .chat-note { grid-column: 1; grid-row: 1; margin: 0; padding: 0; }
+  .chat-list ul.needs li > a { grid-column: 1; grid-row: 2; padding: 2px 0 0; }
+  .chat-list ul.needs li[data-state] .chat-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; font-weight: 600; }
+  .chat-list ul.needs .chat-time { grid-column: 1; grid-row: 3; justify-self: start; padding-top: 2px; }
+  .chat-list ul.needs .chat-more { grid-column: 2; grid-row: 1 / span 3; align-self: start; margin-top: -6px; }
+  .chat-list ul.needs li > a::before { content: ''; position: absolute; inset: 56px 0 0 auto; width: 56px; }
   .chat-list .older { margin: 16px 16px 8px; }
   .index-empty { padding: 16px; font: var(--t-17) var(--sans); }
+  .home-ideas { display: block; padding: 8px 16px 16px; }
 
   .team-main { display: none; }
   .team[data-view='chat'] .chat-list { display: none; }
   .team[data-view='chat'] .team-main { display: flex; }
   /* The top bar holds the way back and the things that are rarely needed. */
-  .back { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: 0 -4px 0 -12px; color: var(--ink); border-radius: var(--r-2); }
+  .back { flex: none; display: flex; align-items: center; justify-content: center; min-width: 44px; height: 44px; margin: 0 -4px 0 -12px; color: var(--ink); border-radius: var(--r-2); text-decoration: none; }
+  /* Beside the arrow: how many other chats wait for the owner, with the mark that means it everywhere. */
+  .back-needs { display: inline-flex; align-items: center; gap: 2px; margin: 0 8px 0 -2px; font: 600 var(--t-15) var(--sans); color: var(--link); font-variant-numeric: tabular-nums; }
+  .back-needs .tick { vertical-align: 0; }
   .thread-head, .thread-head.only-phone { display: flex; min-height: calc(56px + env(safe-area-inset-top)); padding: calc(4px + env(safe-area-inset-top)) 4px 4px 16px; }
   .thread-foot { padding: 8px 12px max(12px, calc(12px + env(safe-area-inset-bottom) - var(--keyboard, 0px))); }
   .team-composer { gap: 8px; }
@@ -515,33 +710,25 @@ details[open] { display: grid; gap: 12px; }
   .thread-foot > .quiet-note { padding-inline: 4px; }
   .offline-bar { padding: 12px 16px; }
 
-  /* Where the record is one narrow column (every phone held upright): */
-  @container main (max-width: 640px) {
-    /* A slip's strong left edge is the edge of the phone. Its words start where every other line of the record starts. */
-    .slip-row { margin-inline: -16px; }
-    .slip-row > .in-margin { padding-left: 16px; }
-    .slip-row > .slip { max-width: none; padding: 0 16px 0 12px; border-left-width: 4px; }
-    .slip-rows { column-gap: 16px; }
-    /* Yes is the larger of the two, No is a thumb's width away, and "Always allow" has a line to itself. */
-    .slip-buttons { display: grid; grid-template-columns: 2fr 1fr; gap: 8px 12px; }
-    .slip-buttons .primary-button, .slip-buttons .outline-button { min-width: 0; }
-    .slip-buttons .text-button { grid-column: 1 / -1; justify-self: start; min-height: 44px; margin-left: 0; }
-    .slip-buttons .text-button::after { inset: 0 -8px; }
-    .slip[data-ask='takeover'] .slip-buttons { grid-template-columns: minmax(0, 1fr); }
-    /* What waits for an answer waits now: it does not need the time above it. */
-    .slip-row[data-needs-you] > time.in-margin { display: none; }
-  }
-  .slip-buttons .primary-button, .slip-buttons .outline-button { min-height: 48px; }
+  /* Yes is the larger of the two, No is a thumb's width away, and "Always allow" has a quiet line to itself. */
+  .slip-buttons { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 8px 12px; }
+  .slip-buttons .primary-button, .slip-buttons .outline-button { min-width: 0; min-height: 48px; }
+  .slip-buttons .text-button { grid-column: 1 / -1; justify-self: start; min-height: 32px; margin-left: 0; }
+  .slip-buttons .text-button::after { inset: -6px -8px; }
+  [data-ask='takeover'] .slip-buttons { grid-template-columns: minmax(0, 1fr); }
+  .slip-rows { column-gap: 16px; }
   .choices button { min-height: 48px; }
-  /* The box to type in is right under the question and says "Type your answer". A second one in the slip is one too many. */
-  .slip-typed { display: none; }
   .stop { min-height: 44px; padding: 0 16px; font: 600 var(--t-15) var(--sans); }
   .stop::after { content: none; }
 
   /* Settings: five names in one row. On a narrow phone the row slides, and the last name is cut where it shows there is more. */
-  .tabs { margin: -16px -16px 24px; padding: 0 16px; gap: 12px; overflow-x: auto; overscroll-behavior-x: contain; scroll-padding-inline: 16px; scrollbar-width: none; font: var(--t-15) var(--sans); }
-  .tabs::-webkit-scrollbar { display: none; }
-  .tabs a { flex: none; min-width: 44px; padding: 12px 0; }
+  /* Settings on a phone: a page with a tile for each section, and each section a page behind its tile with an arrow back. */
+  .team.settings { flex-direction: column; }
+  .settings-index { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .settings-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 16px max(24px, env(safe-area-inset-bottom)); }
+  .panel.page > header.thread-head { justify-content: flex-start; min-height: calc(56px + env(safe-area-inset-top)); padding: calc(4px + env(safe-area-inset-top)) 4px 4px 16px; border-bottom: 1px solid var(--line); }
+  .panel.page > header.thread-head h2 { font: 400 var(--t-15) var(--sans); letter-spacing: 0; }
+  .panel.page .panel-body { padding: 16px 16px max(32px, env(safe-area-inset-bottom)); }
   /* Under 16px a phone zooms in when a field is tapped. */
   .team input, .team textarea, .team select, .chat-rename input, .gate input, .sheet input, .sheet textarea, .sheet select { font-size: 17px; }
   .address:first-child input { font-size: 16px; }
@@ -592,30 +779,20 @@ details[open] { display: grid; gap: 12px; }
   .chat-list li:hover:not([data-open]) { background: none; }
   .chat-list li[data-here]:hover { background: var(--here); }
   .chat-list li:active:not([data-open]) { background: var(--hover); }
-  .ideas button:hover { color: var(--link); text-decoration: none; }
-  .ideas button:active, .sheet-list button:active { background: var(--mist); }
+  /* A finger leaves "hover" behind on what it last touched. A tile keeps its wash through that. */
+  .chat-list ul.needs li:hover:not([data-open]) { background: var(--tint); }
+  .chat-list ul.needs li:active:not([data-open]) { background: var(--tint-line); }
+  .tile:hover { background: var(--card); }
+  .tile:active, .sheet-list button:active { background: var(--mist); }
   .choices button:active:not(:disabled) { background: var(--tint); border-color: var(--edge-strong); }
   .icon-button:active, .mic:active, .back:active, .viewer-turn:active:not(:disabled) { background: var(--hover); color: var(--ink); }
-  .fold:active, .tabs a:active { color: var(--ink); }
+  .fold:active { color: var(--ink); }
   /* A long press on a button or on a chat in the list is not a wish to select its words or to see what the link looks like. */
-  button, .chat-list li > a, .tabs a, .back, .new-chat { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  button, .chat-list li > a, .tile, .back, .new-chat { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 }
 
-/* A whole page in the width of a phone cannot be read. So there the frame is a window on the page, one and three quarter
-   times as wide as the phone: wide enough for what stands in the middle of most pages, large enough to read it.
-   It opens on the middle and slides sideways under a finger, and the rule under it shows which part of the page is in view. */
 @media (pointer: coarse) {
-  @container main (max-width: 640px) {
-    .figure { --larger: 1.75; }
-    .figure-pan { overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; border-block: 1px solid var(--line); }
-    .figure-pan::-webkit-scrollbar { display: none; }
-    .figure-frame { width: calc(100% * var(--larger)); border: 0; cursor: default; }
-    /* While the picture is on its way, its place is as tall as it will be. */
-    div.figure-frame { width: 100%; aspect-ratio: 16 / calc(10 * var(--larger)); }
-    .figure-where { display: block; position: relative; height: 2px; margin-top: -2px; pointer-events: none; }
-    .figure-where i { display: block; width: calc(100% / var(--larger)); height: 100%; background: var(--ink); }
-  }
-  /* The live screen in a sheet, the same way: a window on the page that slides sideways. A tap lands where it is made. */
+  /* A whole page in the width of a phone cannot be read. The live screen in a sheet is a window on the page that slides sideways. A tap lands where it is made. */
   .panel.sheet .screen { display: block; aspect-ratio: auto; margin-inline: -16px; border-inline: 0; border-radius: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
   .panel.sheet .screen::-webkit-scrollbar { display: none; }
   .panel.sheet .screen img { width: 175%; max-width: none; height: auto; }

@@ -2,13 +2,13 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefO
 import { MarkdownReply } from '../MarkdownReply'
 import { team, type Ask, type JobRun, type TeamMessage, type TeamState, type Thread, type ThreadDetail, type Words } from './api'
 import { arriveAt } from './arriving'
-import { Asks } from './Asks'
 import { ChatMenu } from './ChatMenu'
 import { replyHint, time, usesBrowser, type SetupStep } from './chats'
 import { Composer } from './Composer'
+import { Dock } from './Dock'
 import { Job } from './Job'
 import { useDraft } from './keep'
-import { Icon } from './parts'
+import { Icon, Tick } from './parts'
 import { PHONE, TOUCH, matches, useMedia } from './phone'
 import { SetupCard } from './SetupCard'
 import { Unsent } from './Unsent'
@@ -38,10 +38,8 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
   const follow = useRef(true)
   const tall = useRef<number | null>(null)
   const { settle } = outbox
-  // On a phone the thumb is at the bottom: "Yes to all" stands there, above the box to type in, and the rest of
-  // what can be done with a chat waits in a sheet behind one button.
+  // On a phone the rest of what can be done with a chat waits in a sheet behind one button.
   const phone = useMedia(PHONE)
-  const [dock, setDock] = useState<HTMLElement | null>(null)
   const [menu, setMenu] = useState(false)
 
   const pages = detail ? [...older, detail] : older
@@ -61,18 +59,23 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
   const waiting = mine.filter(item => !item.message && !(item.state === 'sent' && messages.length))
   const asks = detail?.asks ?? []
   const open = asks.filter(ask => ask.status === 'pending')
-  const loose = open.filter(ask => !runs.some(item => item.id === ask.runId))
   const title = thread?.title ?? detail?.thread.title ?? mine[0]?.text ?? 'Chat'
   const owner = bots.get((thread ?? detail?.thread)?.botId ?? '')
   const { computer } = state
   const watch = computer.online && (usesBrowser(runs) || open.some(ask => ask.kind === 'takeover'))
   const missing = steps.some(step => step.id !== 'google' && step.state === 'now')
   const live = waiting.length > 0 || runs.some(item => OPEN.includes(item.status))
-  // The box on a phone is narrow, and what it says must fit on one line. "Yes to all" is right above it there.
+  // The box on a phone is narrow, and what it says must fit on one line. "Yes to all" is right above it.
+  // Beside the list it is as narrow in a window up to 860px wide: a tablet held upright.
+  const tight = useMedia('(max-width: 860px)')
   const kinds = (kind: Ask['kind']) => open.filter(ask => ask.kind === kind).length
   // A typed yes never buys, so the hint never sounds as if it did: "Yes, buy it" is the only way, and its slip says so.
-  const short = !phone || kinds('question') || kinds('takeover') || !kinds('approval') ? null : kinds('approval') > 1 ? 'Or type “yes”' : 'Type “yes” or “no”'
-  const hint = short ?? replyHint(open) ?? `Message ${owner?.name ?? 'chomiii'}`
+  const short = !tight || kinds('question') || kinds('takeover') || !kinds('approval') ? null : kinds('approval') > 1 ? 'Or type “yes”' : 'Type “yes” or “no”'
+  // One question is open: what is typed in the box is its answer, so the box says so.
+  const asked = open.filter(ask => ask.kind === 'question')
+  const hint = asked.length === 1 && asked[0].choices.length ? 'Or type an answer' : short ?? replyHint(open) ?? `Message ${owner?.name ?? 'chomiii'}`
+  // A phone shows one chat at a time, so the way back says how many of the others are waiting.
+  const others = state.threads.filter(each => each.id !== id && (each.activity === 'waiting' || state.asks.some(ask => ask.threadId === each.id))).length
 
   useEffect(() => { arriveAt(heading.current, area.current) }, [])
   useEffect(() => { if (detail) settle(detail) }, [detail, settle, outbox.outbox])
@@ -80,7 +83,8 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
   const say = (said: string, spoken = false) => {
     follow.current = true
     aloud.current = spoken ? id : null
-    void outbox.say(id, said)
+    if (asked.length === 1) void run(() => team.decide([asked[0].id], 'answered', said))
+    else void outbox.say(id, said)
   }
 
   // Someone who spoke gets the answer spoken, and hears when a yes is needed.
@@ -108,30 +112,6 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
     box.scrollTop = Math.min(end, top)
   }
   useLayoutEffect(toEnd, [detail, words, outbox.outbox, missing, live])
-  const batch = open[0]?.batchId
-  const held = useRef(false)
-  useLayoutEffect(() => {
-    // Questions that do not fit start at the first one, so nobody says yes to what they have not seen.
-    const box = scroll.current, first = box?.querySelector('[data-needs-you]')
-    if (batch && box && first && follow.current && !held.current) {
-      const above = box.querySelector<HTMLElement>('.slips-top')?.offsetHeight ?? 0
-      const from = first.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - above - 16
-      if (box.scrollHeight - from > box.clientHeight) {
-        box.scrollTop = from
-        follow.current = false
-        held.current = true
-      }
-    } else if (batch && box && first && held.current) {
-      // One answer settled several, and the next question is out of sight: bring it to the same place.
-      const edge = box.getBoundingClientRect(), place = first.getBoundingClientRect()
-      if (place.top > edge.bottom - 120 || place.bottom < edge.top) box.scrollTop += place.top - edge.top - 16
-    } else if (!batch && held.current) {
-      held.current = false
-      follow.current = true
-      toEnd()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [batch, open.length])
   useLayoutEffect(() => {
     // Earlier messages appear above. Keep what was being read where it was.
     const box = scroll.current
@@ -151,10 +131,10 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
       const less = before - box.clientHeight
       const first = !before
       before = box.clientHeight
-      // Under a finger the height changes because the keyboard came up or went away: the last line that could be read
-      // stays where it was, as in any chat. Not when the chat has just appeared, not while work is followed at its end,
-      // and not while the record is held at the first of the questions: that one stays on top.
-      if (matches(TOUCH) && !first && !held.current && !(going.current && follow.current)) box.scrollTop += less
+      // Under a finger the height changes because the keyboard came up or went away, or because a question came to
+      // the place to type: the last line that could be read stays where it was, as in any chat. Not when the chat has
+      // just appeared, and not while work is followed at its end.
+      if (matches(TOUCH) && !first && !(going.current && follow.current)) box.scrollTop += less
       // Anywhere else the record stands where it stands when the chat is opened, as it always did on a computer.
       else place.current()
     })
@@ -164,16 +144,16 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
 
   const frame = (body: ReactNode) => <section className="thread" aria-label={`Chat: ${title}`}>
     <header className="thread-head">
-      <a className="back" href="#/chats" aria-label="All chats"><Icon name="back" size={24} /></a>
+      <a className="back" href="#/chats" aria-label={others ? `All chats, ${others} more ${others === 1 ? 'needs' : 'need'} you` : 'All chats'}>
+        <Icon name="back" size={24} />{others > 0 && <span className="back-needs"><Tick kind="ask" />{others}</span>}</a>
       <div className="thread-title"><h2 ref={heading} tabIndex={-1}>{title}</h2>{owner && !owner.front && <small>with {owner.name}</small>}</div>
-      {phone ? <button type="button" className="icon-button thread-more" aria-label="More about this chat" aria-haspopup="dialog" onClick={() => setMenu(true)}><Icon name="dots" /></button>
-        : <div className="thread-buttons">
-          {watch && <button type="button" className="outline-button" onClick={onWatch}>Watch</button>}
-          {computer.paired && <button type="button" className="outline-button" onClick={onFiles}>Files</button>}
-        </div>}
+      {/* On a phone the three dots hold all that can be done with the chat. On a wide screen they rename and delete it, and show only while the list, which does that too, is put away. */}
+      <button type="button" className="icon-button thread-more" aria-label="More about this chat" aria-haspopup="dialog" onClick={() => setMenu(true)}><Icon name="dots" /></button>
+      {/* On a wide screen the files open from the foot of the list, and they are the same files for every chat. The live screen is this chat's own. */}
+      {!phone && watch && <div className="thread-buttons"><button type="button" className="outline-button" onClick={onWatch}>Watch</button></div>}
     </header>
     {body}
-    {menu && phone && <ChatMenu title={title} watch={watch} files={computer.paired} onWatch={onWatch} onFiles={onFiles} onRename={onRename} onRemove={onRemove} onClose={() => setMenu(false)} />}
+    {menu && <ChatMenu title={title} watch={phone && watch} files={phone && computer.paired} onWatch={onWatch} onFiles={onFiles} onRename={onRename} onRemove={onRemove} onClose={() => setMenu(false)} />}
   </section>
 
   if (detail === null) return <section className="thread" aria-label="Chat not found"><div className="gone">
@@ -207,13 +187,12 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
         {detail === undefined && !waiting.length && <p className="row quiet-line"><span className="in-margin" /><span className="in-body">Opening…</span></p>}
         {entries.map((entry, index) => <section key={entry.key} className="entry" data-entry>
           {(index === 0 || !sameDay(entries[index - 1].at, entry.at)) && <p className="row day"><span className="in-margin" /><span className="in-body">{dayLine(entry.at)}</span></p>}
-          {entry.request && <Request message={entry.request} day={index === 0 || !sameDay(entries[index - 1].at, entry.at) ? dayLine(entry.at) : undefined} />}
+          {entry.request && <Request message={entry.request} />}
           {entry.items.map(item => item.run ? <Job key={item.run.id} job={item.run} bot={bots.get(item.run.botId)} helper={item.run.origin === 'teammate'} online={computer.online} computer={computer.name}
-            asks={asks.filter(ask => ask.runId === item.run!.id)} writing={!!words[item.run.id]?.text} answer={answerOf(item.run, entry)} dock={phone ? dock : null} onWatch={onWatch} />
+            asks={asks.filter(ask => ask.runId === item.run!.id)} writing={!!words[item.run.id]?.text} answer={answerOf(item.run, entry)} />
             // An answer stands with the work it came from. Anything else that was said stands on its own.
             : item.message!.runId && entry.items.some(other => other.run?.id === item.message!.runId) ? null : <Letter key={item.message!.id} message={item.message!} after={entry.request} />)}
         </section>)}
-        {loose.length > 0 && <Asks asks={loose} bot={bots.get(loose[0].botId)} dock={phone ? dock : null} onScreen={onWatch} />}
         {waiting.map(item => <section key={item.key} className="entry" data-entry><Unsent item={item} onRetry={() => void outbox.retry(item.key)}
           onEdit={() => { setText([item.text, text].filter(Boolean).join('\n')); outbox.take(item.key); area.current?.focus() }} /></section>)}
         {missing && <SetupCard steps={steps} onSkip={onSkip} />}
@@ -222,26 +201,28 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
     <div className="thread-foot">
       {notice}
       {computer.paired && !computer.online && <p className="quiet-note">{computer.name} is off. Your message waits here until it is back on.</p>}
-      <div className="thread-dock" ref={setDock} />
       <Composer area={area} text={text} onText={setText} hint={hint} busy={mine.some(item => item.state === 'sending')}
-        online={computer.online} voice={voice} onSend={say} />
+        online={computer.online} voice={voice} onSend={say} asking={<Dock asks={asks} bot={bots.get(open[0]?.botId ?? '') ?? owner} onScreen={onWatch} after={area} />} />
     </div>
   </>)
 }
 
 /**
- * What the owner asked for. It is the heading of everything that came of it.
- * On a phone the day stands on the line of the time, and a request of many lines shows its first few until it is asked for whole,
- * so the heading never fills the screen before anything it led to.
+ * What the owner said: the one thing in the record that stands in a bubble, on the right, so it is told apart from
+ * what chomiii says at a glance. Its time stands in the bubble. On a phone a message of many lines shows its first few
+ * until it is asked for whole, so it never fills the screen before anything it led to.
  */
-function Request({ message, day }: { message: TeamMessage; /** The day, when this is the first thing said on it. */ day?: string }) {
+function Request({ message }: { message: TeamMessage }) {
   const [whole, setWhole] = useState(false)
   const many = message.text.length > 240 || message.text.split('\n').length > 6
-  return <article className="row request" data-long={message.text.length > 140 || message.text.includes('\n') || undefined} data-cut={many && !whole || undefined}>
-    <span className="in-margin"><time dateTime={message.at}>{clock(message.at)}</time>{day && <span className="request-day">{day}</span>}</span>
+  return <article className="row request" data-cut={many && !whole || undefined}>
+    <span className="in-margin" />
     <div className="in-body">
-      <h3><span className="visually-hidden">You: </span>{message.text}</h3>
-      {many && <button type="button" className="text-button request-whole" aria-expanded={whole} onClick={() => setWhole(!whole)}>{whole ? 'Show less' : 'Show all of it'}</button>}
+      <div className="bubble">
+        <h3><span className="visually-hidden">You: </span>{message.text}</h3>
+        {many && <button type="button" className="text-button request-whole" aria-expanded={whole} onClick={() => setWhole(!whole)}>{whole ? 'Show less' : 'Show all of it'}</button>}
+        <time dateTime={message.at}>{clock(message.at)}</time>
+      </div>
     </div>
   </article>
 }

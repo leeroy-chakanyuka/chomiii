@@ -90,12 +90,33 @@ const SHAPES = {
   close: <path d="M6 6l12 12M18 6 6 18" />,
   plus: <path d="M12 5v14M5 12h14" />,
   dots: <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="3" />,
+  menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   back: <path d="m15 5-7 7 7 7" />,
   next: <path d="m9 5 7 7-7 7" />,
   down: <path d="m6 9 6 6 6-6" />,
   mic: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" /></>,
+  // What a question is about: a meeting, an email, a message to someone, something to buy.
+  calendar: <><rect x="4" y="5.5" width="16" height="14.5" rx="2" /><path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4" /></>,
+  mail: <><rect x="3.5" y="5.5" width="17" height="13" rx="2" /><path d="m4.5 8 7.5 5.5L19.5 8" /></>,
+  chat: <path d="M6 5h12a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 18 17h-6.5L7 20.5V17H6a2.5 2.5 0 0 1-2.5-2.5v-7A2.5 2.5 0 0 1 6 5Z" />,
+  bag: <><path d="M6 8.5h12l1 10.4a1.5 1.5 0 0 1-1.5 1.6h-11A1.5 1.5 0 0 1 5 18.9Z" /><path d="M9 8.5V7a3 3 0 0 1 6 0v1.5" /></>,
+  // What is not a chat: the files on the computer, and the settings.
+  folder: <path d="M3.5 7.5a2 2 0 0 1 2-2h3.7l2 2.5h7.3a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z" />,
+  sliders: <><path d="M4 8h8.5M17.5 8H20M4 16h2.5M11.5 16H20" /><circle cx="15" cy="8" r="2.5" /><circle cx="9" cy="16" r="2.5" /></>,
+  // Things to ask for: moving a day around, something that comes back every morning.
+  swap: <path d="M4 8.5h15.5L16 5M20 15.5H4.5L8 19" />,
+  clock: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>,
+  // The sections of settings: the model, what is connected, what is remembered, the account, the teammates.
+  chip: <><rect x="7" y="7" width="10" height="10" rx="1.5" /><path d="M10 3.5V7M14 3.5V7M10 17v3.5M14 17v3.5M3.5 10H7M3.5 14H7M17 10h3.5M17 14h3.5" /></>,
+  plug: <><path d="M9 3.5v4M15 3.5v4M6.5 7.5h11v3.5a5.5 5.5 0 0 1-11 0Z" /><path d="M12 16.5v4" /></>,
+  bookmark: <path d="M7.5 4.5h9a1 1 0 0 1 1 1V20L12 16l-5.5 4V5.5a1 1 0 0 1 1-1Z" />,
+  person: <><circle cx="12" cy="8.5" r="3.5" /><path d="M5 19.5a7 7 0 0 1 14 0" /></>,
+  people: <><circle cx="9.5" cy="9" r="3" /><path d="M3.5 19a6 6 0 0 1 12 0M15.5 6.2a3 3 0 0 1 0 5.6M18 14.6a6 6 0 0 1 2.5 4.4" /></>,
+  // The list at the side: a panel with its left side marked.
+  side: <><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" /><path d="M9.5 4.5v15" /></>,
 }
-export function Icon({ name, size = 20 }: { name: keyof typeof SHAPES; size?: number }) {
+export type IconName = keyof typeof SHAPES
+export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{SHAPES[name]}</svg>
 }
 

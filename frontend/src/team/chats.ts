@@ -43,6 +43,22 @@ export function withOlder(known: Known, page: { threads: Thread[]; more: boolean
     since: Math.min(known.since, ...page.threads.map(when)) }
 }
 
+const COUNTS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve']
+/** The sentence at the top of the list on a phone, as design D says it. It answers "what needs me" before anything else. */
+export const headline = (needs: number): string =>
+  needs ? `${COUNTS[needs] ?? needs} ${needs === 1 ? 'thing needs' : 'things need'} you.` : 'Nothing needs you.'
+
+/** What was said as plain words on one line, for the list: no marks of a table, a list, a link or bold. */
+export const plain = (text: string): string => text
+  .replace(/```[\s\S]*?```/g, ' ')
+  .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+  .replace(/^\s*\|?[\s:|-]+\|\s*$/gm, ' ')
+  .replace(/^\s*(?:[-*•]|\d+\.)\s+/gm, '')
+  .replace(/^\s*[#>]+\s*/gm, '')
+  .replace(/[*`|]+/g, ' ')
+  .replace(/\s+/g, ' ')
+  .trim()
+
 // ---- what the owner has seen -----------------------------------------------------
 
 /** The time of the newest thing seen in each chat. `since` stands in for chats without one. Only server times, so a wrong clock does not matter. */

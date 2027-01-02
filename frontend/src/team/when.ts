@@ -15,6 +15,9 @@ export function dayLine(at: string, now = new Date()): string {
   return gap === 0 ? `Today, ${date}` : gap === 1 ? `Yesterday, ${date}` : date
 }
 
+/** Today's date for the top of the list: "Thursday 31 December". */
+export const today = (now = new Date()): string => now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '')
+
 /** For the index: the time for today and yesterday (the group above already says which), the date before that. */
 export function indexTime(at: string, now = new Date()): string {
   const then = new Date(at)

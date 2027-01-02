@@ -86,7 +86,7 @@ p { margin: 0; text-wrap: pretty; }
 .error { color: var(--danger); background: var(--danger-wash); padding: 8px 12px; border-radius: var(--r-2); font: var(--t-15) var(--sans); }
 
 /* What chomiii writes back: set to be read, like a short letter. */
-.markdown { max-width: 38rem; font: var(--t-17) var(--sans); overflow-wrap: anywhere; }
+.markdown { max-width: var(--measure, 38rem); font: var(--t-17) var(--sans); overflow-wrap: anywhere; }
 .markdown p { margin: 0 0 16px; }
 .markdown > :last-child { margin-bottom: 0; }
 .markdown > :first-child { margin-top: 0; }

@@ -1,14 +1,12 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
 import { team, type Ask, type Bot, type JobRun, type Step } from './api'
-import { Slip, SlipRow, SlipsHead, type Decide } from './Asks'
+import { Slip } from './Asks'
 import { Icon, Tick, type TickKind } from './parts'
-import { tick } from './phone'
-import { Figure, Viewer, type Point } from './Shots'
+import { Figure, Strip, Viewer, type Point } from './Shots'
 import { said } from './slip'
 import { useAction } from './useAction'
 import { useShots } from './useShots'
-import { clock, quoted } from './when'
+import { quoted } from './when'
 
 const BUSY = ['queued', 'running', 'waiting']
 const NOW: Record<string, string> = { Sent: 'Sending', Asked: 'Asking', Remembered: 'Remembering', Updated: 'Updating', Added: 'Adding', Checked: 'Checking', Ticked: 'Ticking', Set: 'Setting', Read: 'Reading',
@@ -22,10 +20,9 @@ const atWork = (label: string) => `${ongoing(label).replace(/[.…\s]+$/, '')}�
 const RECENT = 8
 /** The step with which a teammate picks a page for you to see. */
 const PICKED = 'show_page'
+/** How many of the other picked pages stand small under the large one. The rest are in the viewer. */
+const SMALL = 4
 const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`
-
-/** What came of a step that was asked about first, for the foot of its slip. */
-const outcome = (step?: Step) => step?.state === 'done' ? `${quoted(step.label)}.` : step?.state === 'failed' ? `${ongoing(step.label)} did not work.` : undefined
 
 /** One line of the record: a step, a question, or a step that was asked about first. */
 interface Line { key: string; step?: Step; ask?: Ask }
@@ -61,12 +58,12 @@ function sum(job: JobRun, asks: Ask[]): string {
 
 /**
  * What was done for one request, line by line. While it works the newest lines show and the last one moves.
- * Once done it folds to one line, the answer follows, and the picked pages follow the answer.
+ * Once done it folds to one line, the answer follows, and one picked page follows the answer, the others small under it.
+ * What still waits for a yes is not here: it waits in the dock, at the place to type. Once answered it is a line here.
  */
-export function Job({ job, bot, helper, online, computer, asks, writing, answer, dock, onWatch }: {
+export function Job({ job, bot, helper, online, computer, asks, writing, answer }: {
   job: JobRun; bot?: Bot; helper: boolean; online: boolean; /** The name of the computer the pictures are on. */ computer: string | null; asks: Ask[]
   /** The answer is being written right now. */ writing: boolean; /** The answer, once there is one. */ answer?: ReactNode
-  /** On a phone: the place at the foot of the chat, under the thumb, where "Yes to all" stands. */ dock?: HTMLElement | null; onWatch: () => void
 }) {
   const active = BUSY.includes(job.status)
   const done = job.status === 'done'
@@ -75,10 +72,8 @@ export function Job({ job, bot, helper, online, computer, asks, writing, answer,
   /** Where in the picture it was tapped, so the viewer opens on that place. */
   const [from, setFrom] = useState<Point | null>(null)
   const stopping = useAction()
-  const asking = useAction()
   const { box, expected, listed, pictures, all } = useShots(job, online)
   const name = bot?.name ?? 'chomiii'
-  const decide: Decide = (ids, decision, text) => { tick(); void asking.run(() => team.decide(ids, decision, text)) }
 
   const lines = record(job, asks)
   // Lines that were here when the chat was opened stay still. One that arrives later shows that it did.
@@ -86,42 +81,26 @@ export function Job({ job, bot, helper, online, computer, asks, writing, answer,
   old.current ??= new Set(lines.map(line => line.key))
   const fresh = (key: string) => !old.current!.has(key)
 
-  // A slip that was answered on this page stays where it is, with the answer in the place of its buttons:
-  // nothing moves under the hand that just pressed Yes. It folds to a line once the job is done.
-  const signed = useRef(new Set<string>())
-  for (const line of lines) if (line.ask?.status === 'pending') signed.current.add(line.ask.id)
-  const inPlace = (line: Line) => !!line.ask && (line.ask.status === 'pending' || (!done && signed.current.has(line.ask.id)))
+  // What is being done right now is one line at the end, not a line among the others. What waits for a yes is in the dock.
+  const going = job.steps.filter(step => step.state === 'running')
+  const settled = lines.filter(line => line.ask?.status !== 'pending' && line.step?.state !== 'running')
+  const hidden = done ? settled.length : Math.max(0, settled.length - RECENT)
+  const shown = settled.slice(open ? 0 : hidden)
 
-  // What is being done right now is one line at the end, not a line among the others.
-  const going = job.steps.filter(step => step.state === 'running' && !lines.some(line => line.step === step && inPlace(line)))
-  const settled = lines.filter(line => inPlace(line) || line.step?.state !== 'running')
-  const waiting = settled.filter(line => line.ask?.status === 'pending')
-  // A question that is open is never folded away, whatever the job says about itself.
-  const lesser = settled.filter(line => !inPlace(line)).length
-  const hidden = done ? lesser : Math.max(0, lesser - RECENT)
-  let skip = open ? 0 : hidden
-  const shown = settled.filter(line => inPlace(line) || skip-- <= 0)
-  const permits = (batch: string) => waiting.flatMap(line => line.ask!.batchId === batch && line.ask!.kind === 'approval' ? [line.ask!] : [])
-  const heads = new Set(waiting.flatMap(line => permits(line.ask!.batchId).length > 1 ? [waiting.find(other => other.ask!.batchId === line.ask!.batchId)!.key] : []))
-
-  const yesToAll = (batch: string) => <SlipsHead name={name} count={permits(batch).length} busy={asking.busy} docked={!!dock} onAll={() => decide(permits(batch).map(ask => ask.id), 'once')} />
-
-  // A time is said once. The slips that were asked in the same minute stand under it.
-  const timed = (ask: Ask) => { const before = waiting[waiting.findIndex(line => line.ask === ask) - 1]?.ask; return !before || clock(before.createdAt) !== clock(ask.createdAt) }
-
-  // The pages that were picked, in the order they were shown. Nothing picked: the newest page is the one worth seeing.
+  // One picture stands large: the last page that was picked, or the newest page when none was. Two large ones never stand
+  // one on the other: the picked pages before it are small under it, and every picture is in the viewer.
   const ready = pictures.filter(picture => picture.src)
   const picked = pictures.filter(picture => picture.picked)
-  const figures = picked.length ? picked : ready.slice(-1)
+  const main = picked.length ? picked[picked.length - 1] : ready[ready.length - 1]
+  const small = picked.slice(0, -1).slice(-SMALL)
   const number = (seq: number) => picked.findIndex(picture => picture.seq === seq) + 1 || undefined
   const look = (seq: number, place?: Point) => { all(); setFrom(place ?? null); setAt(seq) }
-  const figure = (seq: number) => { const picture = figures.find(each => each.seq === seq); return picture && <Figure picture={picture} number={number(seq)} onOpen={place => look(seq, place)} /> }
-  const others = pictures.length > figures.length && figures.length > 0 && <div className="row"><span className="in-margin" /><div className="in-body">
-    <button type="button" className="text-button" onClick={() => look(figures[figures.length - 1].seq)}>All {pictures.length} pictures</button></div></div>
+  const large = main && <Figure key={main.seq} picture={main} number={number(main.seq)} onOpen={place => look(main.seq, place)} />
+  const every = main && pictures.length > 1 + small.length && <button type="button" className="text-button" onClick={() => look(main.seq)}>All {pictures.length} pictures</button>
 
   // While a question is open the job waits for the owner, whatever else it says. A job can also still say
   // it waits for a moment after the last yes: then it is not waiting for anyone.
-  const forYou = waiting.length > 0
+  const forYou = asks.some(ask => ask.status === 'pending')
   const now = forYou ? 'Waiting for you' : going.length ? atWork(going[going.length - 1].label) : job.status === 'queued' ? (online ? 'Up next' : 'Waiting for your computer')
     : writing ? 'Writing to you…' : job.status === 'waiting' ? 'Carrying on…' : 'Thinking…'
   const moving = !forYou && (going.length > 0 || job.status !== 'queued')
@@ -135,16 +114,10 @@ export function Job({ job, bot, helper, online, computer, asks, writing, answer,
       <span className="in-margin">{done && <Tick kind="done" />}</span>
       <div className="in-body"><button type="button" className="fold" aria-expanded={open} onClick={() => setOpen(!open)}>{head}<Icon name="down" size={16} /></button></div>
     </div>}
-    {shown.length > 0 && <ol className="trail">{shown.flatMap(line => [
-      heads.has(line.key) && (dock ? createPortal(yesToAll(line.ask!.batchId), dock, 'all') : <li key="all" className="slips-top">{yesToAll(line.ask!.batchId)}</li>),
-      <li key={line.key} className={fresh(line.key) ? 'arrive' : undefined}>
-        {line.ask?.status === 'pending' ? <SlipRow ask={line.ask} name={name} busy={asking.busy} decide={decide} onScreen={onWatch} shared={permits(line.ask.batchId).length > 1} docked={!!dock} timed={timed(line.ask)} />
-          : inPlace(line) && !open ? <SlipRow ask={line.ask!} name={name} busy={asking.busy} decide={decide} onScreen={onWatch} timed={false} outcome={outcome(line.step)} />
-          : <TrailLine line={line} whole={open} number={line.step && done ? number(line.step.seq) : undefined} busy={asking.busy} decide={decide} onScreen={onWatch} />}
-        {!done && line.step && figure(line.step.seq)}
-      </li>,
-    ])}</ol>}
-    {asking.notice}
+    {shown.length > 0 && <ol className="trail">{shown.map(line => <li key={line.key} className={fresh(line.key) ? 'arrive' : undefined}>
+      <TrailLine line={line} whole={open} number={line.step && (done || line.step.seq !== main?.seq) ? number(line.step.seq) : undefined} />
+      {!done && line.step && line.step.seq === main?.seq && large}
+    </li>)}</ol>}
     {active && <div className="row now" data-moving={moving || undefined}>
       <span className="in-margin"><Tick kind={moving ? 'now' : forYou ? 'ask' : 'next'} /></span>
       <div className="in-body"><span>{now}</span>{stop}</div>
@@ -153,9 +126,9 @@ export function Job({ job, bot, helper, online, computer, asks, writing, answer,
     {job.status === 'cancelled' && <p className="row ended"><span className="in-margin"><Tick kind="stopped" /></span><span className="in-body">You stopped this</span></p>}
     {stopping.notice}
     {answer}
-    {done && figures.map(picture => <Figure key={picture.seq} picture={picture} number={number(picture.seq)} onOpen={place => look(picture.seq, place)} />)}
-    {done && others}
-    {!done && !active && others}
+    {done && large}
+    {done && <Strip pictures={small} number={number} onOpen={look}>{every}</Strip>}
+    {!done && !active && <Strip pictures={[]} number={number} onOpen={look}>{every}</Strip>}
     {expected && !online && <p className="row quiet-line"><span className="in-margin" /><span className="in-body">The pictures of this are kept on {computer ?? 'your computer'}. They show when it is back on.</span></p>}
     {expected && online && listed && done && !pictures.length && <p className="row quiet-line"><span className="in-margin" /><span className="in-body">The pictures of this are gone. Your computer keeps them for three days.</span></p>}
     {at !== null && pictures.length > 0 && <Viewer pictures={pictures} at={at} by={name} start={from} onAt={setAt} onClose={() => setAt(null)} />}
@@ -163,7 +136,7 @@ export function Job({ job, bot, helper, online, computer, asks, writing, answer,
 }
 
 /** One line: a mark in the margin, what was done, and what the owner said if it was asked about. */
-function TrailLine({ line, whole, number, busy, decide, onScreen }: { line: Line; /** Show the slip that was answered, too. */ whole: boolean; /** The figure this line showed. */ number?: number; busy: boolean; decide: Decide; onScreen: () => void }) {
+function TrailLine({ line, whole, number }: { line: Line; /** Show what was asked, too. */ whole: boolean; /** The figure this line showed. */ number?: number }) {
   const { step, ask } = line
   const state = step?.state ?? (ask!.status === 'denied' || ask!.status === 'closed' ? 'refused' : 'done')
   const kind: TickKind = state === 'done' ? 'done' : state === 'failed' ? 'failed' : state === 'refused' ? 'no' : 'next'
@@ -176,7 +149,7 @@ function TrailLine({ line, whole, number, busy, decide, onScreen }: { line: Line
         {state === 'refused' && <span className="line-note"> Not done</span>}
         {ask && <span className="line-said">{said(ask)}</span>}
         {number && step?.tool === PICKED && <span className="line-fig">Fig. {number}</span>}</p>
-      {whole && ask && <Slip ask={ask} busy={busy} decide={decide} onScreen={onScreen} kept />}
+      {whole && ask && <Slip ask={ask} />}
     </div>
   </div>
 }
