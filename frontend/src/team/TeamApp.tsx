@@ -65,6 +65,8 @@ function Team({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
   const route = useRoute()
   const [opened, setOpened] = useState<Side | null>(null)
   const [skipped, setSkipped] = useState(() => recall('google.skipped', false))
+  /** A thing to ask was picked on the empty list: the new chat opens again with those words in its box. */
+  const [picked, setPicked] = useState(0)
   /** What the middle shows while a setting is open: a chat, a new one (null), or nothing picked yet. */
   const [last, setLast] = useState<string | null | undefined>(undefined)
   const place = route[0] ?? '', at = route.join('/')
@@ -108,6 +110,7 @@ function Team({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
     setOpened({ ...next, at: section ? from.current : at })
   }
   const skip = () => { keep('google.skipped', true); setSkipped(true) }
+  const ask = (text: string) => { keep('draft.new', text); setPicked(count => count + 1); location.hash = '#/new' }
   const fresh = chat === null
   // A phone shows the list or a chat. A setting or a panel is a sheet over whichever of the two it was opened from.
   const under = section ? from.current.split('/')[0] : place
@@ -120,10 +123,10 @@ function Team({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
   }
 
   return <main className="team" data-view={view}>
-    <ChatList state={state} threads={threads} more={more} current={chat ?? null} fresh={fresh} isUnseen={isUnseen} onOlder={loadOlder} onFiles={() => open({ kind: 'files' })} onRename={rename} onRemove={removed} />
+    <ChatList state={state} threads={threads} more={more} current={chat ?? null} fresh={fresh} isUnseen={isUnseen} onOlder={loadOlder} onFiles={() => open({ kind: 'files' })} onIdea={ask} onRename={rename} onRemove={removed} />
     <div className="team-main">
       {error && <p role="alert" className="offline-bar">{error}</p>}
-      {fresh ? <NewChat state={state} steps={steps} outbox={outbox} voice={voice} onSkip={skip} onStarted={started} />
+      {fresh ? <NewChat key={picked} state={state} steps={steps} outbox={outbox} voice={voice} onSkip={skip} onStarted={started} />
         : chat && <Conversation key={chat} id={chat} thread={thread} detail={detail} state={state} words={words} steps={steps} outbox={outbox} voice={voice} aloud={aloud} onSkip={skip}
           onWatch={() => open({ kind: 'screen', threadId: chat })} onFiles={() => open({ kind: 'files' })} onRename={title => rename(chat, title)} onRemove={() => removed(chat)} />}
     </div>

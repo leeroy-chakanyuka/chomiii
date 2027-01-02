@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { TeamState, Thread } from './api'
 import { dayGroups, headline, plain } from './chats'
 import { ChatMenu } from './ChatMenu'
+import { Ideas } from './Ideas'
 import { Icon, Sheet, Tick } from './parts'
 import { PHONE, useMedia } from './phone'
 import { needs } from './slip'
@@ -10,9 +11,10 @@ import { Wordmark } from './Logo'
 import { indexTime, today } from './when'
 
 /** Every chat, newest first. `current` is the one on the screen, or null. */
-export function ChatList({ state, threads, more, current, fresh, isUnseen, onOlder, onFiles, onRename, onRemove }: {
+export function ChatList({ state, threads, more, current, fresh, isUnseen, onOlder, onFiles, onIdea, onRename, onRemove }: {
   state: TeamState; threads: Thread[]; more: boolean; current: string | null; /** An empty new chat is open. */ fresh: boolean
-  isUnseen: (thread: Thread) => boolean; onOlder: () => Promise<void>; onFiles: () => void; onRename: (id: string, title: string) => Promise<void>; onRemove: (id: string) => Promise<void>
+  isUnseen: (thread: Thread) => boolean; onOlder: () => Promise<void>; onFiles: () => void; /** A thing to ask was picked where there are no chats yet. */ onIdea: (text: string) => void
+  onRename: (id: string, title: string) => Promise<void>; onRemove: (id: string) => Promise<void>
 }) {
   const { computer } = state
   const list = useRef<HTMLElement>(null)
@@ -72,6 +74,8 @@ export function ChatList({ state, threads, more, current, fresh, isUnseen, onOld
       })}>{busy ? 'Loading…' : 'Show older chats'}</button>}
       {notice}
       {!threads.length && <p className="index-empty">No chats yet. Each thing you ask for gets its own chat, and they are listed here.</p>}
+      {/* On a phone this is the whole page, so a new person finds something to press on it. Beside the list on a wide screen, the new chat shows the same four. */}
+      {!threads.length && <div className="home-ideas" role="group" aria-label="Things you can ask"><Ideas onPick={onIdea} /></div>}
     </nav>
     </div>
     {/* On a wide screen there is room to keep these in sight, so there is no menu to open. */}

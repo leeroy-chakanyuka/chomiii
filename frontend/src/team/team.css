@@ -69,6 +69,7 @@
 .chat-rename input { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--green); border-radius: var(--r-2); background: var(--card); }
 .chat-rename .row, .chat-menu .row, .confirm .row, .memories .row, .panel .row { display: flex; }
 .index-empty { padding: 16px 24px; color: var(--soft); }
+.home-ideas { display: none; }
 .chat-list footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 24px; border-top: 1px solid var(--line); font: var(--t-13) var(--sans); }
 .chat-list footer a, .chat-list footer button { color: var(--ink); text-decoration: none; padding: 12px 0; }
 .chat-list footer button { border: 0; background: none; font: inherit; }
@@ -233,8 +234,7 @@
 .ideas .tiles { max-width: 38rem; }
 /* A tile: something to press that stands by itself. Card on paper with one hairline and no shadow. Tiles in a row are as tall as the tallest.
    At its top left an icon, then its name, then what it does in soft words. */
-.tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.tiles > li { display: grid; }
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .tile { display: grid; align-content: start; justify-items: start; gap: 2px; min-width: 0; min-height: 44px; padding: 12px 14px 14px; border: 1px solid var(--line); border-radius: var(--r-3); background: var(--card); color: var(--ink); text-align: left; text-decoration: none; font: var(--t-15) var(--sans); }
 .tile:hover { background: var(--hover); }
 .tile:active { background: var(--mist); border-color: var(--edge); }
@@ -597,6 +597,7 @@ details[open] { display: grid; gap: 12px; }
   .chat-list li[data-state='new'] .chat-last { color: var(--ink); }
   .chat-list .older { margin: 16px 16px 8px; }
   .index-empty { padding: 16px; font: var(--t-17) var(--sans); }
+  .home-ideas { display: block; padding: 8px 16px 16px; }
 
   .team-main { display: none; }
   .team[data-view='chat'] .chat-list { display: none; }
