@@ -43,6 +43,17 @@ export function withOlder(known: Known, page: { threads: Thread[]; more: boolean
     since: Math.min(known.since, ...page.threads.map(when)) }
 }
 
+/** What was said as plain words on one line, for the list: no marks of a table, a list, a link or bold. */
+export const plain = (text: string): string => text
+  .replace(/```[\s\S]*?```/g, ' ')
+  .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+  .replace(/^\s*\|?[\s:|-]+\|\s*$/gm, ' ')
+  .replace(/^\s*(?:[-*•]|\d+\.)\s+/gm, '')
+  .replace(/^\s*[#>]+\s*/gm, '')
+  .replace(/[*`|]+/g, ' ')
+  .replace(/\s+/g, ' ')
+  .trim()
+
 // ---- what the owner has seen -----------------------------------------------------
 
 /** The time of the newest thing seen in each chat. `since` stands in for chats without one. Only server times, so a wrong clock does not matter. */

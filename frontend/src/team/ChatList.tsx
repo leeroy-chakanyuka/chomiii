@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { TeamState, Thread } from './api'
-import { dayGroups } from './chats'
+import { dayGroups, plain } from './chats'
 import { Icon, Tick } from './parts'
 import { needs } from './slip'
 import { useAction } from './useAction'
@@ -85,6 +85,8 @@ function Row({ thread, here, unseen, needsYou, need, working, onRename, onRemove
   })
   const problem = error && <p role="alert" className="error">{error}</p>
   const state = needsYou ? 'Needs you' : working ? 'Working' : unseen ? 'New answer' : ''
+  // What was last said, on one line. Your own words say that they are yours.
+  const last = thread.last ? `${thread.last.author === 'user' ? 'You: ' : ''}${plain(thread.last.text)}` : ''
   return <li ref={row} data-here={here || undefined} data-open={doing !== 'nothing' || undefined} data-state={needsYou ? 'needs' : working ? 'working' : unseen ? 'new' : undefined}
     onKeyDown={event => { if (event.key === 'Escape' && doing !== 'nothing') { event.preventDefault(); close() } }}
     onBlur={event => { if (doing === 'menu' && event.relatedTarget && !row.current?.contains(event.relatedTarget)) setDoing('nothing') }}>
@@ -101,6 +103,8 @@ function Row({ thread, here, unseen, needsYou, need, working, onRename, onRemove
       <button ref={button} type="button" className="chat-more" aria-label={`Rename or delete “${thread.title}”`} aria-expanded={doing !== 'nothing'}
         onClick={() => setDoing(doing === 'nothing' ? 'menu' : 'nothing')}><Icon name="dots" /></button>
       {state && <p className="chat-note" aria-hidden="true"><Tick kind={needsYou ? 'ask' : working ? 'now' : 'next'} />{needsYou ? need : state}</p>}
+      {/* On a phone a chat that is not busy shows what was last said in it. One that waits or works says that instead. */}
+      {last && !needsYou && !working && <p className="chat-last">{unseen && <Tick kind="next" />}{last}</p>}
     </>}
     {doing === 'menu' && <div className="chat-menu">
       <button type="button" data-first onClick={() => { setTitle(thread.title); setDoing('rename') }}>Rename</button>
