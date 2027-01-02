@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { MemoryPanel } from '../MemoryPanel'
 import { Account } from './Account'
 import type { Me, TeamState } from './api'
@@ -16,8 +17,11 @@ export function Settings({ section, open, code, state, steps, me, voice, refresh
   refresh: () => Promise<unknown>; onClose: () => void; onWhatsApp: () => Promise<void>
 }) {
   const now: Section = section in SECTIONS ? section as Section : 'model'
+  // On a narrow phone the row of names slides. The one that is open is always in view.
+  const tabs = useRef<HTMLElement>(null)
+  useEffect(() => { tabs.current?.querySelector('[aria-current]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }) }, [now])
   return <Panel title="Settings" onClose={onClose}>
-    <nav className="tabs" aria-label="Settings">{Object.entries(SECTIONS).map(([id, name]) =>
+    <nav className="tabs" ref={tabs} aria-label="Settings">{Object.entries(SECTIONS).map(([id, name]) =>
       <a key={id} href={`#/settings/${id}`} data-name={name} aria-current={now === id ? 'page' : undefined}>{name}</a>)}</nav>
     {now === 'model' && <ModelSettings computer={state.computer} steps={steps} refresh={refresh} />}
     {now === 'connections' && <Connections computer={state.computer} steps={steps} open={open} code={code} refresh={refresh} onWhatsApp={onWhatsApp} />}

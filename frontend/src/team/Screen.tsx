@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { team } from './api'
 import { Icon, Panel } from './parts'
+import { TOUCH, useMedia } from './phone'
 
 interface Shot { image: string; url: string; width: number; height: number }
 const KEYS = new Set(['Enter', 'Tab', 'Backspace', 'Delete', 'Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'])
@@ -15,6 +16,12 @@ export function Screen({ threadId, onClose }: { threadId: string; onClose: () =>
   const typed = useRef('')
   const timer = useRef<ReturnType<typeof setTimeout>>()
   const queue = useRef<Promise<unknown>>(Promise.resolve())
+  const touch = useMedia(TOUCH)
+  // On a phone the screen is a window on the page, larger than the phone, so a box in it can be read and tapped.
+  // It opens on the middle and slides sideways.
+  const frame = useRef<HTMLDivElement>(null)
+  const there = !!shot
+  useLayoutEffect(() => { const box = frame.current; if (box && there) box.scrollLeft = (box.scrollWidth - box.clientWidth) / 2 }, [there])
 
   useEffect(() => {
     let over = false
@@ -48,10 +55,10 @@ export function Screen({ threadId, onClose }: { threadId: string; onClose: () =>
   return <Panel title="chomiii’s browser" wide onClose={onClose}>
     <form className="address" onSubmit={event => { event.preventDefault(); if (address.trim()) send({ type: 'goto', url: address.trim() }); setAddress('') }}>
       <button type="button" className="outline-button" aria-label="Go back a page" onClick={() => send({ type: 'back' })}><Icon name="back" /></button>
-      <input aria-label="Web address" placeholder={shot?.url && shot.url !== 'about:blank' ? shot.url : 'Type a web address'} value={address} onChange={event => setAddress(event.target.value)} />
+      <input aria-label="Web address" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="go" placeholder={shot?.url && shot.url !== 'about:blank' ? shot.url : 'Type a web address'} value={address} onChange={event => setAddress(event.target.value)} />
       <button type="submit" className="outline-button" disabled={!address.trim()}>Go</button>
     </form>
-    <div className="screen" tabIndex={0} role="application" aria-label="Live browser. Click it, then type. Press Shift and Tab together to leave it."
+    <div className="screen" ref={frame} tabIndex={0} role="application" aria-label="Live browser. Click it, then type. Press Shift and Tab together to leave it."
       onKeyDown={event => {
         if (event.ctrlKey || event.metaKey || event.altKey || (event.key === 'Tab' && event.shiftKey)) return
         if (KEYS.has(event.key)) { event.preventDefault(); flush(); send({ type: 'key', key: event.key }) }
@@ -68,7 +75,7 @@ export function Screen({ threadId, onClose }: { threadId: string; onClose: () =>
     </div>
     {shot && error && <p role="alert" className="error">{error}</p>}
     <form className="address" onSubmit={event => { event.preventDefault(); if (typing) send({ type: 'text', text: typing }); setTyping('') }}>
-      <input aria-label="Type into the page" placeholder="On a phone: tap a box above, then type here" value={typing} onChange={event => setTyping(event.target.value)} autoComplete="off" />
+      <input aria-label="Type into the page" placeholder={touch ? 'Tap a box, then type here' : 'On a phone: tap a box above, then type here'} value={typing} onChange={event => setTyping(event.target.value)} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="send" />
       <button type="submit" className="outline-button" disabled={!typing}>Type it</button>
       <button type="button" className="outline-button" onClick={() => send({ type: 'key', key: 'Enter' })}>Enter</button>
       <button type="button" className="outline-button" onClick={() => send({ type: 'scroll', dy: 500 })}>Scroll</button>

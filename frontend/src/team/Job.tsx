@@ -1,8 +1,10 @@
 import { useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { team, type Ask, type Bot, type JobRun, type Step } from './api'
 import { Slip, SlipRow, SlipsHead, type Decide } from './Asks'
 import { Icon, Tick, type TickKind } from './parts'
-import { Figure, Viewer } from './Shots'
+import { tick } from './phone'
+import { Figure, Viewer, type Point } from './Shots'
 import { said } from './slip'
 import { useAction } from './useAction'
 import { useShots } from './useShots'
@@ -61,19 +63,22 @@ function sum(job: JobRun, asks: Ask[]): string {
  * What was done for one request, line by line. While it works the newest lines show and the last one moves.
  * Once done it folds to one line, the answer follows, and the picked pages follow the answer.
  */
-export function Job({ job, bot, helper, online, computer, asks, writing, answer, onWatch }: {
+export function Job({ job, bot, helper, online, computer, asks, writing, answer, dock, onWatch }: {
   job: JobRun; bot?: Bot; helper: boolean; online: boolean; /** The name of the computer the pictures are on. */ computer: string | null; asks: Ask[]
-  /** The answer is being written right now. */ writing: boolean; /** The answer, once there is one. */ answer?: ReactNode; onWatch: () => void
+  /** The answer is being written right now. */ writing: boolean; /** The answer, once there is one. */ answer?: ReactNode
+  /** On a phone: the place at the foot of the chat, under the thumb, where "Yes to all" stands. */ dock?: HTMLElement | null; onWatch: () => void
 }) {
   const active = BUSY.includes(job.status)
   const done = job.status === 'done'
   const [open, setOpen] = useState(false)
   const [at, setAt] = useState<number | null>(null)
+  /** Where in the picture it was tapped, so the viewer opens on that place. */
+  const [from, setFrom] = useState<Point | null>(null)
   const stopping = useAction()
   const asking = useAction()
   const { box, expected, listed, pictures, all } = useShots(job, online)
   const name = bot?.name ?? 'chomiii'
-  const decide: Decide = (ids, decision, text) => void asking.run(() => team.decide(ids, decision, text))
+  const decide: Decide = (ids, decision, text) => { tick(); void asking.run(() => team.decide(ids, decision, text)) }
 
   const lines = record(job, asks)
   // Lines that were here when the chat was opened stay still. One that arrives later shows that it did.
@@ -99,6 +104,8 @@ export function Job({ job, bot, helper, online, computer, asks, writing, answer,
   const permits = (batch: string) => waiting.flatMap(line => line.ask!.batchId === batch && line.ask!.kind === 'approval' ? [line.ask!] : [])
   const heads = new Set(waiting.flatMap(line => permits(line.ask!.batchId).length > 1 ? [waiting.find(other => other.ask!.batchId === line.ask!.batchId)!.key] : []))
 
+  const yesToAll = (batch: string) => <SlipsHead name={name} count={permits(batch).length} busy={asking.busy} docked={!!dock} onAll={() => decide(permits(batch).map(ask => ask.id), 'once')} />
+
   // A time is said once. The slips that were asked in the same minute stand under it.
   const timed = (ask: Ask) => { const before = waiting[waiting.findIndex(line => line.ask === ask) - 1]?.ask; return !before || clock(before.createdAt) !== clock(ask.createdAt) }
 
@@ -107,8 +114,8 @@ export function Job({ job, bot, helper, online, computer, asks, writing, answer,
   const picked = pictures.filter(picture => picture.picked)
   const figures = picked.length ? picked : ready.slice(-1)
   const number = (seq: number) => picked.findIndex(picture => picture.seq === seq) + 1 || undefined
-  const look = (seq: number) => { all(); setAt(seq) }
-  const figure = (seq: number) => { const picture = figures.find(each => each.seq === seq); return picture && <Figure picture={picture} number={number(seq)} onOpen={() => look(seq)} /> }
+  const look = (seq: number, place?: Point) => { all(); setFrom(place ?? null); setAt(seq) }
+  const figure = (seq: number) => { const picture = figures.find(each => each.seq === seq); return picture && <Figure picture={picture} number={number(seq)} onOpen={place => look(seq, place)} /> }
   const others = pictures.length > figures.length && figures.length > 0 && <div className="row"><span className="in-margin" /><div className="in-body">
     <button type="button" className="text-button" onClick={() => look(figures[figures.length - 1].seq)}>All {pictures.length} pictures</button></div></div>
 
@@ -129,9 +136,9 @@ export function Job({ job, bot, helper, online, computer, asks, writing, answer,
       <div className="in-body"><button type="button" className="fold" aria-expanded={open} onClick={() => setOpen(!open)}>{head}<Icon name="down" size={16} /></button></div>
     </div>}
     {shown.length > 0 && <ol className="trail">{shown.flatMap(line => [
-      heads.has(line.key) && <li key="all" className="slips-top"><SlipsHead name={name} count={permits(line.ask!.batchId).length} busy={asking.busy} onAll={() => decide(permits(line.ask!.batchId).map(ask => ask.id), 'once')} /></li>,
+      heads.has(line.key) && (dock ? createPortal(yesToAll(line.ask!.batchId), dock, 'all') : <li key="all" className="slips-top">{yesToAll(line.ask!.batchId)}</li>),
       <li key={line.key} className={fresh(line.key) ? 'arrive' : undefined}>
-        {line.ask?.status === 'pending' ? <SlipRow ask={line.ask} name={name} busy={asking.busy} decide={decide} onScreen={onWatch} shared={permits(line.ask.batchId).length > 1} timed={timed(line.ask)} />
+        {line.ask?.status === 'pending' ? <SlipRow ask={line.ask} name={name} busy={asking.busy} decide={decide} onScreen={onWatch} shared={permits(line.ask.batchId).length > 1} docked={!!dock} timed={timed(line.ask)} />
           : inPlace(line) && !open ? <SlipRow ask={line.ask!} name={name} busy={asking.busy} decide={decide} onScreen={onWatch} timed={false} outcome={outcome(line.step)} />
           : <TrailLine line={line} whole={open} number={line.step && done ? number(line.step.seq) : undefined} busy={asking.busy} decide={decide} onScreen={onWatch} />}
         {!done && line.step && figure(line.step.seq)}
@@ -146,12 +153,12 @@ export function Job({ job, bot, helper, online, computer, asks, writing, answer,
     {job.status === 'cancelled' && <p className="row ended"><span className="in-margin"><Tick kind="stopped" /></span><span className="in-body">You stopped this</span></p>}
     {stopping.notice}
     {answer}
-    {done && figures.map(picture => <Figure key={picture.seq} picture={picture} number={number(picture.seq)} onOpen={() => look(picture.seq)} />)}
+    {done && figures.map(picture => <Figure key={picture.seq} picture={picture} number={number(picture.seq)} onOpen={place => look(picture.seq, place)} />)}
     {done && others}
     {!done && !active && others}
     {expected && !online && <p className="row quiet-line"><span className="in-margin" /><span className="in-body">The pictures of this are kept on {computer ?? 'your computer'}. They show when it is back on.</span></p>}
     {expected && online && listed && done && !pictures.length && <p className="row quiet-line"><span className="in-margin" /><span className="in-body">The pictures of this are gone. Your computer keeps them for three days.</span></p>}
-    {at !== null && pictures.length > 0 && <Viewer pictures={pictures} at={at} by={name} onAt={setAt} onClose={() => setAt(null)} />}
+    {at !== null && pictures.length > 0 && <Viewer pictures={pictures} at={at} by={name} start={from} onAt={setAt} onClose={() => setAt(null)} />}
   </div>
 }
 

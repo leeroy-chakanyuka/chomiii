@@ -1,6 +1,8 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { team, type Ask, type Bot } from './api'
 import { Tick, type TickKind } from './parts'
+import { tick } from './phone'
 import { columns, said, shapeOf, type Row } from './slip'
 import { useAction } from './useAction'
 import { clock } from './when'
@@ -8,11 +10,13 @@ import { clock } from './when'
 export type Decide = (ids: string[], decision: string, answer?: string) => void
 
 /** The line above a round of questions: all of them can be settled in one go. Buying is never part of it. */
-export function SlipsHead({ name, count, busy, onAll }: { name: string; count: number; busy: boolean; onAll: () => void }) {
+export function SlipsHead({ name, count, busy, docked = false, onAll }: {
+  name: string; count: number; busy: boolean; /** It stands at the foot of a phone, in one narrow line beside its button. */ docked?: boolean; onAll: () => void
+}) {
   return <div className="row slips-head">
     <span className="in-margin"><Tick kind="ask" /></span>
     <div className="in-body">
-      <strong>{name} needs your yes for {count} things</strong>
+      <strong>{docked ? `${count} things need your yes` : `${name} needs your yes for ${count} things`}</strong>
       <button type="button" className="primary-button" disabled={busy} onClick={onAll}>Yes to all {count}</button>
     </div>
   </div>
@@ -35,8 +39,9 @@ function Rows({ rows }: { rows: Row[] }) {
  * One thing that needs an answer, laid out like the thing itself, with the answer right under it.
  * Once answered it stays as it was, with what was said in the place of the buttons.
  */
-export function Slip({ ask, busy, decide, onScreen, shared = false, kept = false, outcome }: {
+export function Slip({ ask, busy, decide, onScreen, shared = false, docked = false, kept = false, outcome }: {
   ask: Ask; busy: boolean; decide: Decide; onScreen: () => void; /** Other things in this round can be settled together. */ shared?: boolean
+  /** "Yes to all" stands at the foot of the phone and is the one filled button there, so until it is pressed "Yes, buy it" is drawn like the other yeses. */ docked?: boolean
   /** It stands under a line that already says what was answered. */ kept?: boolean; outcome?: string
 }) {
   const [answer, setAnswer] = useState('')
@@ -62,7 +67,7 @@ export function Slip({ ask, busy, decide, onScreen, shared = false, kept = false
             {inColumns ? inColumns[index].map((part, place) => <span key={place}>{part}</span>) : <span>{choice}</span>}</button>)}
         </div>}
         <div className="slip-typed">
-          <input aria-label="Your answer" placeholder={ask.choices.length ? 'Or type an answer' : 'Type an answer'} value={answer} onChange={event => setAnswer(event.target.value)} />
+          <input aria-label="Your answer" enterKeyHint="send" autoComplete="off" placeholder={ask.choices.length ? 'Or type an answer' : 'Type an answer'} value={answer} onChange={event => setAnswer(event.target.value)} />
           <button type="submit" className="outline-button" disabled={busy || !answer.trim()}>Answer</button>
         </div>
       </form>
@@ -72,7 +77,7 @@ export function Slip({ ask, busy, decide, onScreen, shared = false, kept = false
           <button type="button" className="text-button" disabled={busy} onClick={() => say('denied')}>Skip this</button>
         </div>
           : <div className="slip-buttons">
-            <button type="button" className={shared && ask.kind !== 'spend' ? 'outline-button yes' : 'primary-button'} disabled={busy} onClick={() => say('once')}>{ask.kind === 'spend' ? 'Yes, buy it' : 'Yes'}</button>
+            <button type="button" className={shared && (ask.kind !== 'spend' || docked) ? 'outline-button yes' : 'primary-button'} disabled={busy} onClick={() => say('once')}>{ask.kind === 'spend' ? 'Yes, buy it' : 'Yes'}</button>
             <button type="button" className="outline-button" disabled={busy} onClick={() => say('denied')}>No</button>
             {ask.canAlways && <button type="button" className="text-button" disabled={busy} onClick={() => say('always')}>Always allow</button>}
           </div>}
@@ -80,26 +85,27 @@ export function Slip({ ask, busy, decide, onScreen, shared = false, kept = false
 }
 
 /** A slip in its place in the record: the time it was asked in the margin, the slip beside it. */
-export function SlipRow({ ask, name = 'chomiii', busy, decide, onScreen, shared, timed = true, outcome }: {
-  ask: Ask; /** Who asks. */ name?: string; busy: boolean; decide: Decide; onScreen: () => void; shared?: boolean
+export function SlipRow({ ask, name = 'chomiii', busy, decide, onScreen, shared, docked, timed = true, outcome }: {
+  ask: Ask; /** Who asks. */ name?: string; busy: boolean; decide: Decide; onScreen: () => void; shared?: boolean; docked?: boolean
   /** The slip above was asked in another minute, so this one says when. */ timed?: boolean; outcome?: string
 }) {
   const pending = ask.status === 'pending'
   return <div className="row slip-row" role="group" aria-label={`${name} ${pending ? 'is asking' : 'asked'}: ${shapeOf(ask).title}`} data-needs-you={pending || undefined}>
     {timed ? <time className="in-margin" dateTime={ask.createdAt}>{clock(ask.createdAt)}</time> : <span className="in-margin" />}
-    <Slip ask={ask} busy={busy} decide={decide} onScreen={onScreen} shared={shared} outcome={outcome} />
+    <Slip ask={ask} busy={busy} decide={decide} onScreen={onScreen} shared={shared} docked={docked} outcome={outcome} />
   </div>
 }
 
 /** Questions that belong to no job on this page. Everything that was asked in one go can be settled in one go. */
-export function Asks({ asks, bot, onScreen }: { asks: Ask[]; bot?: Bot; onScreen: () => void }) {
+export function Asks({ asks, bot, dock, onScreen }: { asks: Ask[]; bot?: Bot; /** On a phone: where "Yes to all" stands, under the thumb. */ dock?: HTMLElement | null; onScreen: () => void }) {
   const { busy, notice, run } = useAction()
   const permits = asks.filter(ask => ask.status === 'pending' && ask.kind === 'approval')
-  const decide: Decide = (ids, decision, answer) => void run(() => team.decide(ids, decision, answer))
+  const decide: Decide = (ids, decision, answer) => { tick(); void run(() => team.decide(ids, decision, answer)) }
   if (!asks.length) return null
+  const head = <SlipsHead name={bot?.name ?? 'chomiii'} count={permits.length} busy={busy} docked={!!dock} onAll={() => decide(permits.map(ask => ask.id), 'once')} />
   return <section className="slips" aria-label={`${bot?.name ?? 'chomiii'} is asking`}>
-    {permits.length > 1 && <SlipsHead name={bot?.name ?? 'chomiii'} count={permits.length} busy={busy} onAll={() => decide(permits.map(ask => ask.id), 'once')} />}
-    {asks.map((ask, index) => <SlipRow key={ask.id} ask={ask} name={bot?.name} busy={busy} decide={decide} onScreen={onScreen} shared={permits.length > 1} timed={!index || clock(asks[index - 1].createdAt) !== clock(ask.createdAt)} />)}
+    {permits.length > 1 && (dock ? createPortal(head, dock) : head)}
+    {asks.map((ask, index) => <SlipRow key={ask.id} ask={ask} name={bot?.name} busy={busy} decide={decide} onScreen={onScreen} shared={permits.length > 1} docked={!!dock} timed={!index || clock(asks[index - 1].createdAt) !== clock(ask.createdAt)} />)}
     {notice}
   </section>
 }

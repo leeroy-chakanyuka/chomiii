@@ -89,7 +89,7 @@ function Row({ thread, here, unseen, needsYou, need, working, onRename, onRemove
     onKeyDown={event => { if (event.key === 'Escape' && doing !== 'nothing') { event.preventDefault(); close() } }}
     onBlur={event => { if (doing === 'menu' && event.relatedTarget && !row.current?.contains(event.relatedTarget)) setDoing('nothing') }}>
     {doing === 'rename' ? <form className="chat-rename" onSubmit={event => { event.preventDefault(); save() }}>
-      <input data-first aria-label="New name for this chat" maxLength={80} value={title} onChange={event => setTitle(event.target.value)} />
+      <input data-first aria-label="New name for this chat" maxLength={80} enterKeyHint="done" autoComplete="off" value={title} onChange={event => setTitle(event.target.value)} />
       <div className="row"><button type="button" className="text-button" onClick={close}>Cancel</button><button type="submit" className="text-button strong" disabled={busy || !title.trim()}>Save</button></div>
       {problem}
     </form> : <>

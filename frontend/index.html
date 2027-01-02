@@ -2,10 +2,18 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- viewport-fit=cover: the page goes under the notch and the home bar, and keeps clear of them itself.
+         interactive-widget=resizes-content: where the phone can, the page gets shorter when the keyboard comes up,
+         so the box to type in stays above it. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#f0f2ee" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#161f1c" media="(prefers-color-scheme: dark)" />
+    <!-- The colour of the top of every page on a phone: paper. -->
+    <meta name="theme-color" content="#fcfcfa" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#121917" media="(prefers-color-scheme: dark)" />
+    <!-- A time or an amount in the record is not a number to phone. -->
+    <meta name="format-detection" content="telephone=no" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="chomiii" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icon-180.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
