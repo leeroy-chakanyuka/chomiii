@@ -74,7 +74,8 @@ export function ChatList({ state, threads, more, current, fresh, isUnseen, onOld
       {!threads.length && <p className="index-empty">No chats yet. Each thing you ask for gets its own chat, and they are listed here.</p>}
     </nav>
     </div>
-    <footer>{lamp}<a href="#/settings/model">Settings</a></footer>
+    {/* On a wide screen there is room to keep these in sight, so there is no menu to open. */}
+    <footer>{lamp}<span className="foot-links">{computer.paired && <button type="button" onClick={onFiles}>Files</button>}<a href="#/settings/model">Settings</a></span></footer>
   </aside>
   {top && <Sheet label="Files and settings" onClose={shutTop}>
     <div className="sheet-body">

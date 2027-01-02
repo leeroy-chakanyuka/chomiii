@@ -70,8 +70,10 @@
 .chat-rename .row, .chat-menu .row, .confirm .row, .memories .row, .panel .row { display: flex; }
 .index-empty { padding: 16px 24px; color: var(--soft); }
 .chat-list footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 24px; border-top: 1px solid var(--line); font: var(--t-13) var(--sans); }
-.chat-list footer a { color: var(--ink); text-decoration: none; padding: 12px 0; }
-.chat-list footer a:hover { text-decoration: underline; }
+.chat-list footer a, .chat-list footer button { color: var(--ink); text-decoration: none; padding: 12px 0; }
+.chat-list footer button { border: 0; background: none; font: inherit; }
+.chat-list footer a:hover, .chat-list footer button:hover { text-decoration: underline; }
+.foot-links { flex: none; display: flex; gap: 16px; }
 .computer-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .computer-line span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* On: a full dot. Off: an empty ring. The words say the same. */
