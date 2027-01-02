@@ -34,7 +34,8 @@
 .new-chat:hover { border-color: var(--edge-strong); }
 .new-chat[aria-current] { border-color: var(--green); }
 .chat-list nav { flex: 1; overflow-y: auto; padding-bottom: 16px; overscroll-behavior: contain; }
-.chat-list h2 { padding: 16px 24px 4px; font: var(--t-13) var(--sans); color: var(--soft); }
+/* A day is a header over its chats: in ink and bold, not a grey crumb. */
+.chat-list h2 { padding: 20px 24px 4px; font: 600 var(--t-13) var(--sans); color: var(--ink); }
 .chat-list ul { list-style: none; margin: 0; padding: 0; }
 .chat-list li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; padding: 0 24px 0 22px; border-left: 2px solid transparent; }
 .chat-list li:hover, .chat-list li[data-open] { background: var(--hover); }
@@ -534,7 +535,7 @@ details[open] { display: grid; gap: 12px; }
   .new-chat { order: 2; justify-content: center; min-height: 48px; margin: 12px 16px 8px; }
   .chat-list footer { order: 3; padding: 0 16px max(0px, calc(env(safe-area-inset-bottom) - 8px)); border-top: 0; font: var(--t-15) var(--sans); }
   .chat-list footer a { padding: 12px 0; }
-  .chat-list h2 { padding: 16px 16px 4px; }
+  .chat-list h2 { padding: 28px 16px 4px; font: 600 var(--t-15) var(--sans); }
   /* A chat in the list is its name on up to two lines and the time. What can be done with it is inside the chat. */
   .chat-list li { grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: start; padding: 0 16px; border-left: 0; }
   .chat-list li[data-here] { background: none; }
