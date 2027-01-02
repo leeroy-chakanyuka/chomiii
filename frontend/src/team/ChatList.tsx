@@ -79,13 +79,13 @@ export function ChatList({ state, threads, more, current, fresh, isUnseen, onOld
     </nav>
     </div>
     {/* On a wide screen there is room to keep these in sight, so there is no menu to open. */}
-    <footer>{lamp}<span className="foot-links">{computer.paired && <button type="button" onClick={onFiles}><Icon name="folder" size={16} />Files</button>}<a href="#/settings/model"><Icon name="sliders" size={16} />Settings</a></span></footer>
+    <footer>{lamp}<span className="foot-links">{computer.paired && <button type="button" onClick={onFiles}><Icon name="folder" size={16} />Files</button>}<a href="#/settings"><Icon name="sliders" size={16} />Settings</a></span></footer>
   </aside>
   {top && <Sheet label="Files and settings" onClose={shutTop}>
     <div className="sheet-body">
       <ul className="sheet-list home-links">
         {computer.paired && <li><button type="button" onClick={() => { setTop(false); onFiles() }}><Icon name="folder" /><span>Files</span><Icon name="next" size={16} /></button></li>}
-        <li><a href="#/settings/model"><Icon name="sliders" /><span>Settings</span><Icon name="next" size={16} /></a></li>
+        <li><a href="#/settings"><Icon name="sliders" /><span>Settings</span><Icon name="next" size={16} /></a></li>
         <li>{lamp}</li>
       </ul>
       <button type="button" className="outline-button sheet-wide" onClick={shutTop}>Close</button>
