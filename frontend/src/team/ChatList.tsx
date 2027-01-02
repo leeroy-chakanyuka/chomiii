@@ -60,7 +60,7 @@ export function ChatList({ state, threads, more, current, fresh, hidden, onHidde
   return <><aside ref={side} className="chat-list" aria-label="Your chats" data-hidden={hidden || undefined}>
     {/* Put away, the list leaves a narrow strip: the way back to it, a new chat, how many chats need you, and at the foot the computer, the files and the settings. */}
     <div className="rail">
-      <button type="button" className="icon-button" aria-label="Show the list" title="Show the list" onClick={() => onHidden(false)}><Icon name="side" /></button>
+      <button type="button" className="icon-button" aria-label="Show the list" title="Show the list (Ctrl + .)" aria-keyshortcuts="Control+. Meta+." onClick={() => onHidden(false)}><Icon name="side" /></button>
       <a className="icon-button" href="#/new" aria-label="New chat" title="New chat" aria-current={fresh ? 'page' : undefined}><Icon name="plus" /></a>
       {waiting.length > 0 && <button type="button" className="rail-needs" aria-label={`${headline(waiting.length)} Show the list`} title={headline(waiting.length)} onClick={() => onHidden(false)}><Tick kind="ask" />{waiting.length}</button>}
       <span className="rail-foot">
@@ -70,7 +70,7 @@ export function ChatList({ state, threads, more, current, fresh, hidden, onHidde
       </span>
     </div>
     <header><h1 className="wordmark"><Wordmark height={32} /></h1>
-      <button type="button" className="icon-button list-hide" aria-label="Hide the list" title="Hide the list" onClick={() => onHidden(true)}><Icon name="side" /></button>
+      <button type="button" className="icon-button list-hide" aria-label="Hide the list" title="Hide the list (Ctrl + .)" aria-keyshortcuts="Control+. Meta+." onClick={() => onHidden(true)}><Icon name="side" /></button>
       <button ref={topButton} type="button" className="icon-button home-menu" aria-label="Files and settings" aria-haspopup="dialog" aria-expanded={top} onClick={() => setTop(true)}><Icon name="menu" size={24} /></button></header>
     <a ref={start} className="new-chat" href="#/new" aria-current={fresh ? 'page' : undefined}><Icon name="plus" size={16} />New chat</a>
     <div className="chat-scroll">

@@ -71,6 +71,16 @@ function Team({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
   /** On a wide screen the list at the side can be put away. This browser remembers that. */
   const [listHidden, setListHidden] = useState(() => recall('list.hidden', false))
   const hideList = useCallback((hidden: boolean) => { keep('list.hidden', hidden || undefined); setListHidden(hidden) }, [])
+  // Ctrl and the full stop (Cmd on a Mac) put the list away and bring it back. No browser uses that key, and it types nothing.
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== '.' || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || matches(PHONE) || document.querySelector('dialog[open]')) return
+      event.preventDefault()
+      hideList(!recall('list.hidden', false))
+    }
+    addEventListener('keydown', key)
+    return () => removeEventListener('keydown', key)
+  }, [hideList])
   /** The chat to come back to from the settings: a chat, a new one (null), or nothing picked yet. */
   const [last, setLast] = useState<string | null | undefined>(undefined)
   const place = route[0] ?? '', at = route.join('/')
