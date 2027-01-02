@@ -1,4 +1,4 @@
-/* Ledger. The index of chats on the left, the record of one chat in the middle, one panel on the right. */
+/* The index of chats on the left, the record of one chat in the middle, one panel on the right. */
 /* --measure is how wide the words of a chat may run: what chomiii says, the steps, the questions and the place to type all keep to it.
    720px where there is room: at 17px that is about 87 characters in a line, and 92 in a line of narrow letters. At 760px such a line ran to 97. */
 .team { --measure: 48rem; --list: 304px; height: calc(100dvh - var(--keyboard, 0px)); display: flex; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); background: var(--paper); overflow: hidden; }
