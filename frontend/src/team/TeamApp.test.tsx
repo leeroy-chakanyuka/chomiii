@@ -189,3 +189,23 @@ it('has five settings in words anyone knows, on a page of their own', async () =
   expect(await screen.findByRole('heading', { name: 'What can I do for you?' })).toBeVisible()
   expect(screen.queryByRole('navigation', { name: 'Settings' })).not.toBeInTheDocument()
 })
+
+it('keeps teammates out of sight until their switch is turned on', async () => {
+  state.bots = [...state.bots, { id: 'scout', name: 'Scout', job: 'Research things.', colour: 'blue', model: null, front: false }]
+  render(<TeamApp />)
+  await screen.findByRole('heading', { name: 'What can I do for you?' })
+  expect(screen.queryByText('Scout')).not.toBeInTheDocument()
+  await go('#/settings/teammates')
+  const toggle = screen.getByRole('switch', { name: /^Use teammates/ })
+  expect(toggle).not.toBeChecked()
+  expect(screen.queryByText('Scout')).not.toBeInTheDocument()
+  fireEvent.click(toggle)
+  expect(toggle).toBeChecked()
+  expect(screen.getByText('Scout')).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Add a teammate' })).toBeVisible()
+  // The switch is remembered: another visit finds it on.
+  cleanup()
+  render(<TeamApp />)
+  await go('#/settings/teammates')
+  expect(await screen.findByRole('switch', { name: /^Use teammates/ })).toBeChecked()
+})
