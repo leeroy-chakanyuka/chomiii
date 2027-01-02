@@ -201,10 +201,11 @@
 .choices span + span { font: var(--t-mono) var(--mono); text-align: right; }
 
 /* A figure: a page chomiii picked, in the column of what it says, its number in the margin and what it shows beside it.
-   The frame is a window on the page: what the page holds fills it, its empty margins fall outside. */
+   The frame is a window on the page: what the page holds fills it, its empty margins fall outside.
+   It is never more than half the window tall: 80vh wide is 50vh tall, which only bites on a phone held on its side. */
 .figure { margin: 24px 0 0; }
 .trail .figure { margin: 12px 0 20px; }
-.figure-frame { position: relative; display: grid; place-items: center; width: 100%; max-width: 560px; aspect-ratio: 16 / 10; border: 1px solid var(--line); border-radius: var(--r-2); background: var(--card); overflow: hidden; color: var(--soft); }
+.figure-frame { position: relative; display: grid; place-items: center; width: min(100%, 80vh); max-width: 560px; aspect-ratio: 16 / 10; border: 1px solid var(--line); border-radius: var(--r-2); background: var(--card); overflow: hidden; color: var(--soft); }
 .figure-frame:has(button:hover) { border-color: var(--edge); }
 .figure-frame button { position: absolute; inset: 0; padding: 0; border: 0; border-radius: inherit; background: none; overflow: hidden; cursor: zoom-in; }
 .figure-frame button:focus-visible { outline-offset: -2px; }
