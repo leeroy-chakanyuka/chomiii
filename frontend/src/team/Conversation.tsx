@@ -147,12 +147,13 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
       <a className="back" href="#/chats" aria-label={others ? `All chats, ${others} more ${others === 1 ? 'needs' : 'need'} you` : 'All chats'}>
         <Icon name="back" size={24} />{others > 0 && <span className="back-needs"><Tick kind="ask" />{others}</span>}</a>
       <div className="thread-title"><h2 ref={heading} tabIndex={-1}>{title}</h2>{owner && !owner.front && <small>with {owner.name}</small>}</div>
-      {phone ? <button type="button" className="icon-button thread-more" aria-label="More about this chat" aria-haspopup="dialog" onClick={() => setMenu(true)}><Icon name="dots" /></button>
-        // On a wide screen the files open from the foot of the list, and they are the same files for every chat. The live screen is this chat's own.
-        : watch && <div className="thread-buttons"><button type="button" className="outline-button" onClick={onWatch}>Watch</button></div>}
+      {/* On a phone the three dots hold all that can be done with the chat. On a wide screen they rename and delete it, and show only while the list, which does that too, is put away. */}
+      <button type="button" className="icon-button thread-more" aria-label="More about this chat" aria-haspopup="dialog" onClick={() => setMenu(true)}><Icon name="dots" /></button>
+      {/* On a wide screen the files open from the foot of the list, and they are the same files for every chat. The live screen is this chat's own. */}
+      {!phone && watch && <div className="thread-buttons"><button type="button" className="outline-button" onClick={onWatch}>Watch</button></div>}
     </header>
     {body}
-    {menu && phone && <ChatMenu title={title} watch={watch} files={computer.paired} onWatch={onWatch} onFiles={onFiles} onRename={onRename} onRemove={onRemove} onClose={() => setMenu(false)} />}
+    {menu && <ChatMenu title={title} watch={phone && watch} files={phone && computer.paired} onWatch={onWatch} onFiles={onFiles} onRename={onRename} onRemove={onRemove} onClose={() => setMenu(false)} />}
   </section>
 
   if (detail === null) return <section className="thread" aria-label="Chat not found"><div className="gone">

@@ -485,6 +485,10 @@ details[open] { display: grid; gap: 12px; }
 .sheet-wide { width: 100%; min-height: 48px; }
 .sheet-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .sheet-pair > * { min-height: 48px; }
+/* On a wide screen a sheet is a small box in the middle of the page. */
+@media (min-width: 761px) {
+  .sheet:not(.panel) { inset: 0; max-width: 420px; height: fit-content; margin: auto; border-radius: var(--r-3); }
+}
 /* A panel as a sheet: its name on top, what is in it, and Done under the thumb. */
 .panel.sheet { inset: auto 0 var(--keyboard, 0px) 0; z-index: auto; width: 100%; border-left: 0; }
 .panel.sheet.tall { height: calc(100dvh - var(--keyboard, 0px) - env(safe-area-inset-top) - 40px); }
@@ -557,6 +561,7 @@ details[open] { display: grid; gap: 12px; }
   .switch > input, .switch > input::after { transition: left 120ms ease-out, background-color 120ms ease-out, border-color 120ms ease-out; }
   .viewer[open] { animation: open-up 200ms ease-out both; }
   .sheet[open], .panel.sheet[open] { animation: sheet-up 280ms cubic-bezier(.2, .8, .2, 1) both; }
+  @media (min-width: 761px) { .sheet[open]:not(.panel) { animation: open-up 200ms ease-out both; } }
   .sheet::backdrop { animation: show 200ms ease-out both; }
 }
 @media (prefers-reduced-motion: reduce) {
