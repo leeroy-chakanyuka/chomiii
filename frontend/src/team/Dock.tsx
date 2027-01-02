@@ -3,11 +3,36 @@ import { team, type Ask, type Bot } from './api'
 import { Answer, Pieces, Thing, type Decide } from './Asks'
 import { Icon, Tick } from './parts'
 import { tick } from './phone'
-import { gist, moveOf, shapeOf } from './slip'
+import { gist, moveOf, said, shapeOf } from './slip'
 import { useAction } from './useAction'
 
 /** On a short window the open question gives way down to this: its name, a few lines of the thing itself, and its buttons. */
 const FLOOR = 264
+
+/** How long a question that was just answered stays, with what was said, before its row leaves. */
+const BEAT = 900
+/** After the rows change a press rests this long: what is under the finger is new, and a second press must not land on it. */
+const REST = 700
+
+/** Questions that were open a moment ago stay for one beat with what was said, so a yes is seen to land. */
+function useLeaving(asks: Ask[]): string[] {
+  const [leaving, setLeaving] = useState<{ id: string; until: number }[]>([])
+  const before = useRef<string[]>([])
+  // Before the page is drawn again, so an answered row is never gone for a moment and then back.
+  useLayoutEffect(() => {
+    const gone = before.current.filter(id => { const now = asks.find(ask => ask.id === id); return now && now.status !== 'pending' && now.status !== 'closed' })
+    before.current = asks.filter(ask => ask.status === 'pending').map(ask => ask.id)
+    if (gone.length) setLeaving(current => [...current.filter(each => !gone.includes(each.id)), ...gone.map(id => ({ id, until: Date.now() + BEAT }))])
+  }, [asks])
+  // Its own clock: the chat hears of every step, and none of that may hold an answered row back.
+  useEffect(() => {
+    if (!leaving.length) return
+    const first = Math.min(...leaving.map(each => each.until))
+    const timer = setTimeout(() => setLeaving(current => current.filter(each => each.until > Date.now())), Math.max(0, first - Date.now()) + 10)
+    return () => clearTimeout(timer)
+  }, [leaving])
+  return leaving.map(each => each.id)
+}
 
 /** The first line: how many things wait, or what the one thing is. */
 function heading(open: Ask[], name: string): string {
@@ -29,27 +54,48 @@ function heading(open: Ask[], name: string): string {
  */
 export function Dock({ asks, bot, onScreen }: { asks: Ask[]; bot?: Bot; onScreen: () => void }) {
   const { busy, notice, run } = useAction()
+  const leaving = useLeaving(asks)
   /** The question the owner opened. Without one, the first that still waits is open. */
   const [picked, setPicked] = useState<string | null>(null)
   const open = asks.filter(ask => ask.status === 'pending')
+  // In the order they were asked, with the ones just answered still in their places.
+  const shown = asks.filter(ask => ask.status === 'pending' || leaving.includes(ask.id))
   const permits = open.filter(ask => ask.kind === 'approval')
-  const decide: Decide = (ids, decision, answer) => { tick(); void run(() => team.decide(ids, decision, answer)) }
-  if (!open.length) return null
+  // Buying does not open by itself while a plain yes still waits, or while the others are still being ticked off:
+  // its yes would land where "Yes to all" was a moment ago.
+  const unfolded = open.find(ask => ask.id === picked) ?? open.find(ask => ask.kind !== 'spend') ?? (leaving.length ? undefined : open[0])
+  // Whenever the rows change, what is under the finger is new. A press in the next moment is not taken.
+  const laid = `${unfolded?.id ?? ''} ${shown.map(ask => `${ask.id}:${ask.status}`).join()}`
+  const rows = useRef('')
+  const until = useRef(0)
+  if (rows.current !== laid) { rows.current = laid; until.current = Date.now() + REST }
+  const decide: Decide = (ids, decision, answer) => {
+    if (Date.now() < until.current) return
+    tick()
+    void run(() => team.decide(ids, decision, answer))
+  }
+  if (!shown.length) return null
   const name = bot?.name ?? 'chomiii'
-  // Buying does not open by itself while a plain yes still waits.
-  const unfolded = open.find(ask => ask.id === picked) ?? open.find(ask => ask.kind !== 'spend') ?? open[0]
   return <section className="dock" aria-label={`${name} is asking`}>
-    <p className="dock-head" aria-live="polite"><Tick kind="ask" /><span>{heading(open, name)}</span></p>
+    <p className="dock-head" aria-live="polite" data-settled={!open.length || undefined}><Tick kind={open.length ? 'ask' : 'done'} /><span>{open.length ? heading(open, name) : 'All settled'}</span></p>
     <div className="dock-rows">
-      {open.map(ask => ask === unfolded
-        ? <Unfolded key={ask.id} ask={ask} name={name} busy={busy} decide={decide} onScreen={onScreen} shared={permits.length > 1} />
-        : <Folded key={ask.id} ask={ask} onOpen={() => setPicked(ask.id)} />)}
+      {shown.map(ask => ask.status !== 'pending' ? <Settled key={ask.id} ask={ask} />
+        : ask === unfolded ? <Unfolded key={ask.id} ask={ask} name={name} busy={busy} decide={decide} onScreen={onScreen} shared={permits.length > 1} />
+          : <Folded key={ask.id} ask={ask} onOpen={() => setPicked(ask.id)} />)}
     </div>
     {permits.length > 1 && <div className="dock-all">
       <button type="button" className="primary-button" disabled={busy} onClick={() => decide(permits.map(ask => ask.id), 'once')}>Yes to all {permits.length}</button>
     </div>}
     {notice}
   </section>
+}
+
+/** A question that was answered a moment ago: its name and what was said, in the place it had, for one beat. */
+function Settled({ ask }: { ask: Ask }) {
+  const no = ask.status === 'denied'
+  return <div className="dock-row" data-fold="said">
+    <p className="dock-line"><span className="dock-title">{shapeOf(ask).title}</span><span className="dock-said" data-no={no || undefined}><Tick kind={no ? 'no' : 'done'} />{said(ask)}</span></p>
+  </div>
 }
 
 /**
