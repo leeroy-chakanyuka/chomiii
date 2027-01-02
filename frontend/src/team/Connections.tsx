@@ -20,7 +20,7 @@ export function Connections({ computer, steps, code, open: given, refresh, onWha
   const checking = notice ? 'Could not check' : 'Checking…'
   const card = (which: Which, title: string, state: ReactNode, good: boolean, button: ReactNode, body: ReactNode) =>
     <Card key={which} title={title} state={state} good={good} open={open === which && !!body} button={button ??
-      <button type="button" className={open === which ? 'outline-button' : 'primary-button'} disabled={which !== 'computer' && !computer.online} aria-expanded={open === which}
+      <button type="button" className="outline-button" disabled={which !== 'computer' && !computer.online} aria-expanded={open === which}
         aria-label={open === which ? `Close ${title}` : `Connect ${title}`} onClick={() => toggle(which)}>{open === which ? 'Close' : 'Connect'}</button>}>{body}</Card>
 
   return <div className="stack">

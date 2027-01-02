@@ -59,8 +59,30 @@ const SHAPES = {
   plus: <path d="M12 5v14M5 12h14" />,
   dots: <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="3" />,
   back: <path d="m15 5-7 7 7 7" />,
+  next: <path d="m9 5 7 7-7 7" />,
+  down: <path d="m6 9 6 6 6-6" />,
   mic: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" /></>,
 }
 export function Icon({ name, size = 20 }: { name: keyof typeof SHAPES; size?: number }) {
-  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{SHAPES[name]}</svg>
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{SHAPES[name]}</svg>
+}
+
+const TICKS = {
+  /** Done. */
+  done: <path d="m3.5 8.5 3 3 6-7" />,
+  /** Being done right now: the one thing on the page that moves. */
+  now: <><circle cx="8" cy="8" r="5.5" className="tick-track" /><path d="M8 2.5A5.5 5.5 0 0 1 13.5 8" /></>,
+  /** Not started yet. */
+  next: <circle cx="8" cy="8" r="2.5" />,
+  /** Left undone, because the owner said no. */
+  no: <path d="M4 8h8" />,
+  failed: <path d="m4.5 4.5 7 7m0-7-7 7" />,
+  stopped: <rect x="5" y="5" width="6" height="6" rx="1" fill="currentColor" stroke="none" />,
+  /** Waiting for the owner. */
+  ask: <path d="M8 2.5 13.5 8 8 13.5 2.5 8Z" fill="currentColor" stroke="none" />,
+}
+export type TickKind = keyof typeof TICKS
+/** The small mark in the margin of a record. It always stands next to words that say the same. */
+export function Tick({ kind, fresh = false }: { kind: TickKind; /** It just changed, so it may show that. */ fresh?: boolean }) {
+  return <svg className={fresh ? 'tick fresh' : 'tick'} data-kind={kind} width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{TICKS[kind]}</svg>
 }

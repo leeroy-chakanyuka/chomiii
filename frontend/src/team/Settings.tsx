@@ -18,7 +18,7 @@ export function Settings({ section, open, code, state, steps, me, voice, refresh
   const now: Section = section in SECTIONS ? section as Section : 'model'
   return <Panel title="Settings" onClose={onClose}>
     <nav className="tabs" aria-label="Settings">{Object.entries(SECTIONS).map(([id, name]) =>
-      <a key={id} href={`#/settings/${id}`} aria-current={now === id ? 'page' : undefined}>{name}</a>)}</nav>
+      <a key={id} href={`#/settings/${id}`} data-name={name} aria-current={now === id ? 'page' : undefined}>{name}</a>)}</nav>
     {now === 'model' && <ModelSettings computer={state.computer} steps={steps} refresh={refresh} />}
     {now === 'connections' && <Connections computer={state.computer} steps={steps} open={open} code={code} refresh={refresh} onWhatsApp={onWhatsApp} />}
     {now === 'teammates' && <Teammates bots={state.bots} refresh={refresh} />}

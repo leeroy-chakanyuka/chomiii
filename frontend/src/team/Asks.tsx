@@ -1,50 +1,105 @@
 import { useState } from 'react'
 import { team, type Ask, type Bot } from './api'
+import { Tick, type TickKind } from './parts'
+import { columns, said, shapeOf, type Row } from './slip'
 import { useAction } from './useAction'
+import { clock } from './when'
 
-const SAID: Record<Ask['status'], string> = { pending: '', once: 'You said yes', always: 'Allowed from now on', denied: 'You said no', answered: 'Done', closed: 'No longer needed' }
+export type Decide = (ids: string[], decision: string, answer?: string) => void
 
-/** Everything that was asked in one go, so it can be settled in one go. */
-export function Asks({ asks, bot, onScreen }: { asks: Ask[]; bot?: Bot; onScreen: () => void }) {
-  const { busy, notice, run } = useAction()
-  const open = asks.filter(ask => ask.status === 'pending')
-  const permits = open.filter(ask => ask.kind === 'approval')
-  const decide = (ids: string[], decision: string, answer?: string) => void run(() => team.decide(ids, decision, answer))
-  if (!asks.length) return null
-  return <section className={open.length ? 'asks open' : 'asks'} aria-label={`${bot?.name ?? 'chomiii'} is asking`}>
-    {permits.length > 1 && <div className="asks-all">
-      <strong>{bot?.name ?? 'chomiii'} needs your yes for {permits.length} things</strong>
-      <button type="button" className="primary-button" disabled={busy} onClick={() => decide(permits.map(ask => ask.id), 'once')}>Yes to all {permits.length}</button>
-    </div>}
-    {asks.map(ask => <AskRow key={ask.id} ask={ask} busy={busy} decide={decide} onScreen={onScreen} />)}
-    {notice}
-  </section>
+/** The line above a round of questions: all of them can be settled in one go. Buying is never part of it. */
+export function SlipsHead({ name, count, busy, onAll }: { name: string; count: number; busy: boolean; onAll: () => void }) {
+  return <div className="row slips-head">
+    <span className="in-margin"><Tick kind="ask" /></span>
+    <div className="in-body">
+      <strong>{name} needs your yes for {count} things</strong>
+      <button type="button" className="primary-button" disabled={busy} onClick={onAll}>Yes to all {count}</button>
+    </div>
+  </div>
 }
 
-function AskRow({ ask, busy, decide, onScreen }: { ask: Ask; busy: boolean; decide: (ids: string[], decision: string, answer?: string) => void; onScreen: () => void }) {
+const mark = (ask: Ask): TickKind => ask.status === 'denied' || ask.status === 'closed' ? 'no' : 'done'
+
+/** What was said to a question, in the same place the buttons were. */
+export function Said({ ask, outcome }: { ask: Ask; /** What came of it, once that is known. */ outcome?: string }) {
+  return <p className="said" data-status={ask.status}><Tick kind={mark(ask)} /><span>{said(ask)}</span>{outcome && <span className="said-then">{outcome}</span>}</p>
+}
+
+function Rows({ rows }: { rows: Row[] }) {
+  const change = rows.some(row => row.label === 'Now') && rows.some(row => row.label === 'New')
+  return <dl className="slip-rows">{rows.map(row => <div key={row.label} data-was={change && row.label === 'Now' || undefined} data-will={change && row.label === 'New' || undefined}>
+    <dt>{row.label}</dt><dd className={row.exact ? 'exact' : undefined}>{row.value}</dd></div>)}</dl>
+}
+
+/**
+ * One thing that needs an answer, laid out like the thing itself, with the answer right under it.
+ * Once answered it stays as it was, with what was said in the place of the buttons.
+ */
+export function Slip({ ask, busy, decide, onScreen, shared = false, kept = false, outcome }: {
+  ask: Ask; busy: boolean; decide: Decide; onScreen: () => void; /** Other things in this round can be settled together. */ shared?: boolean
+  /** It stands under a line that already says what was answered. */ kept?: boolean; outcome?: string
+}) {
   const [answer, setAnswer] = useState('')
-  const [open, setOpen] = useState(false)
-  const long = ask.detail.length > 500 || ask.detail.split('\n').length > 10
-  const say = (decision: string, words?: string) => decide([ask.id], decision, words)
-  return <div className="ask" data-kind={ask.kind}>
-    <p className="ask-title">{ask.title}</p>
-    {ask.detail && <p className={long && !open ? 'ask-detail short' : 'ask-detail'}>{ask.detail}</p>}
-    {long && <button type="button" className="text-button" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Show less' : 'Show all'}</button>}
-    {ask.status !== 'pending' ? <p className="ask-said" data-status={ask.status}>{ask.kind === 'question' && ask.answer ? `You said: ${ask.answer}` : SAID[ask.status]}</p>
-      : ask.kind === 'question' ? <form className="ask-answer" onSubmit={event => { event.preventDefault(); if (answer.trim()) say('answered', answer.trim()) }}>
-        {ask.choices.map(choice => <button type="button" key={choice} disabled={busy} onClick={() => say('answered', choice)}>{choice}</button>)}
-        <input aria-label="Your answer" placeholder={ask.choices.length ? 'Or type an answer' : 'Type an answer'} value={answer} onChange={event => setAnswer(event.target.value)} />
-        <button type="submit" className="yes" disabled={busy || !answer.trim()}>Answer</button>
-      </form>
-        : ask.kind === 'takeover' ? <div className="ask-buttons">
-          <button type="button" className="yes" disabled={busy} onClick={onScreen}>Open the screen</button>
-          <button type="button" disabled={busy} onClick={() => say('answered')}>I’m done, carry on</button>
-          <button type="button" disabled={busy} onClick={() => say('denied')}>Skip this</button>
+  const [all, setAll] = useState(false)
+  const shape = shapeOf(ask)
+  const words = shape.kind === 'email' || shape.kind === 'message' ? shape.words : ''
+  const long = words.length > 500 || words.split('\n').length > 10
+  const say = (decision: string, text?: string) => decide([ask.id], decision, text)
+  const pending = ask.status === 'pending'
+  const inColumns = columns(ask.choices)
+  return <div className="slip" data-kind={shape.kind} data-ask={ask.kind} data-state={pending ? 'open' : 'said'}>
+    <p className="slip-title">{shape.title}</p>
+    {shape.kind !== 'message' && shape.rows.length > 0 && <Rows rows={shape.rows} />}
+    {shape.kind === 'order' && shape.upTo && <p className="slip-total"><span>You agree to pay up to</span><strong>{shape.upTo.replace(/^([A-Z]{3}|R)\s?/, '$1\u00a0')}</strong></p>}
+    {words && <p className={long && !all ? 'slip-words short' : 'slip-words'}>{words}</p>}
+    {long && <button type="button" className="text-button" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show less' : 'Show all'}</button>}
+    {(shape.kind === 'plain' || shape.kind === 'order') && shape.notes.map(note => <p key={note} className="slip-note">{note}</p>)}
+    {shape.kind === 'order' && shared && pending && <p className="slip-note">Buying always gets its own yes.</p>}
+    {!pending ? !kept && <Said ask={ask} outcome={outcome} />
+      : ask.kind === 'question' ? <form className="slip-answer" onSubmit={event => { event.preventDefault(); if (answer.trim()) say('answered', answer.trim()) }}>
+        {ask.choices.length > 0 && <div className="choices" data-columns={inColumns ? inColumns[0].length : undefined}>
+          {ask.choices.map((choice, index) => <button type="button" key={choice} aria-label={choice} disabled={busy} onClick={() => say('answered', choice)}>
+            {inColumns ? inColumns[index].map((part, place) => <span key={place}>{part}</span>) : <span>{choice}</span>}</button>)}
+        </div>}
+        <div className="slip-typed">
+          <input aria-label="Your answer" placeholder={ask.choices.length ? 'Or type an answer' : 'Type an answer'} value={answer} onChange={event => setAnswer(event.target.value)} />
+          <button type="submit" className="outline-button" disabled={busy || !answer.trim()}>Answer</button>
         </div>
-          : <div className="ask-buttons">
-            <button type="button" className="yes" disabled={busy} onClick={() => say('once')}>{ask.kind === 'spend' ? 'Yes, buy it' : 'Yes'}</button>
-            <button type="button" disabled={busy} onClick={() => say('denied')}>No</button>
-            {ask.canAlways && <button type="button" className="quiet" disabled={busy} onClick={() => say('always')}>Always allow</button>}
+      </form>
+        : ask.kind === 'takeover' ? <div className="slip-buttons">
+          <button type="button" className="primary-button" disabled={busy} onClick={onScreen}>Open the screen</button>
+          <button type="button" className="outline-button" disabled={busy} onClick={() => say('answered')}>I’m done, carry on</button>
+          <button type="button" className="text-button" disabled={busy} onClick={() => say('denied')}>Skip this</button>
+        </div>
+          : <div className="slip-buttons">
+            <button type="button" className={shared && ask.kind !== 'spend' ? 'outline-button yes' : 'primary-button'} disabled={busy} onClick={() => say('once')}>{ask.kind === 'spend' ? 'Yes, buy it' : 'Yes'}</button>
+            <button type="button" className="outline-button" disabled={busy} onClick={() => say('denied')}>No</button>
+            {ask.canAlways && <button type="button" className="text-button" disabled={busy} onClick={() => say('always')}>Always allow</button>}
           </div>}
   </div>
+}
+
+/** A slip in its place in the record: the time it was asked in the margin, the slip beside it. */
+export function SlipRow({ ask, name = 'chomiii', busy, decide, onScreen, shared, timed = true, outcome }: {
+  ask: Ask; /** Who asks. */ name?: string; busy: boolean; decide: Decide; onScreen: () => void; shared?: boolean
+  /** The slip above was asked in another minute, so this one says when. */ timed?: boolean; outcome?: string
+}) {
+  const pending = ask.status === 'pending'
+  return <div className="row slip-row" role="group" aria-label={`${name} ${pending ? 'is asking' : 'asked'}: ${shapeOf(ask).title}`} data-needs-you={pending || undefined}>
+    {timed ? <time className="in-margin" dateTime={ask.createdAt}>{clock(ask.createdAt)}</time> : <span className="in-margin" />}
+    <Slip ask={ask} busy={busy} decide={decide} onScreen={onScreen} shared={shared} outcome={outcome} />
+  </div>
+}
+
+/** Questions that belong to no job on this page. Everything that was asked in one go can be settled in one go. */
+export function Asks({ asks, bot, onScreen }: { asks: Ask[]; bot?: Bot; onScreen: () => void }) {
+  const { busy, notice, run } = useAction()
+  const permits = asks.filter(ask => ask.status === 'pending' && ask.kind === 'approval')
+  const decide: Decide = (ids, decision, answer) => void run(() => team.decide(ids, decision, answer))
+  if (!asks.length) return null
+  return <section className="slips" aria-label={`${bot?.name ?? 'chomiii'} is asking`}>
+    {permits.length > 1 && <SlipsHead name={bot?.name ?? 'chomiii'} count={permits.length} busy={busy} onAll={() => decide(permits.map(ask => ask.id), 'once')} />}
+    {asks.map((ask, index) => <SlipRow key={ask.id} ask={ask} name={bot?.name} busy={busy} decide={decide} onScreen={onScreen} shared={permits.length > 1} timed={!index || clock(asks[index - 1].createdAt) !== clock(ask.createdAt)} />)}
+    {notice}
+  </section>
 }
