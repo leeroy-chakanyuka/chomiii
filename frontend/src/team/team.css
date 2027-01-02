@@ -690,6 +690,8 @@ details[open] { display: grid; gap: 12px; }
   .chat-list li:hover:not([data-open]) { background: none; }
   .chat-list li[data-here]:hover { background: var(--here); }
   .chat-list li:active:not([data-open]) { background: var(--hover); }
+  /* A finger leaves "hover" behind on what it last touched. A tile keeps its wash through that. */
+  .chat-list ul.needs li:hover:not([data-open]) { background: var(--tint); }
   .chat-list ul.needs li:active:not([data-open]) { background: var(--tint-line); }
   .tile:hover { background: var(--card); }
   .tile:active, .sheet-list button:active { background: var(--mist); }
