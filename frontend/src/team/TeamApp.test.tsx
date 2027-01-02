@@ -169,17 +169,23 @@ it('shows one next step until the computer and the model are ready, and Google c
   expect(screen.queryByText('Connect Google')).not.toBeInTheDocument()
 })
 
-it('has five settings in words anyone knows', async () => {
+it('has five settings in words anyone knows, on a page of their own', async () => {
   render(<TeamApp />)
   await screen.findByRole('heading', { name: 'What can I do for you?' })
-  await go('#/settings/model')
+  await go('#/settings')
+  // Settings is a page, not a panel over the chat: the chats are not on it.
+  expect(screen.queryByRole('navigation', { name: 'Chats' })).not.toBeInTheDocument()
   const tabs = within(screen.getByRole('navigation', { name: 'Settings' })).getAllByRole('link')
-  expect(tabs.map(tab => tab.textContent)).toEqual(['Model', 'Connections', 'Teammates', 'Memories', 'Account'])
+  // Each link is a name and one line about what is inside. Teammates are being tried out, so they stand last and say so.
+  expect(tabs.map(tab => tab.querySelector('strong')!.textContent)).toEqual(['Model', 'Connections', 'Memories', 'Account', 'TeammatesExperimental'])
   for (const tab of tabs) {
+    expect(tab.querySelector('span')!.textContent).not.toBe('')
     await go(tab.getAttribute('href')!)
     await waitFor(() => expect(screen.queryByText(/^(Loading|Asking|Checking)/)).not.toBeInTheDocument())
-    expect(document.querySelector('.panel')!.textContent).not.toMatch(/token|cookie|session|endpoint|base url|provider|routine|skill|group|—/i)
+    expect(tab).toHaveAttribute('aria-current', 'page')
+    expect(document.querySelector('main.settings')!.textContent).not.toMatch(/token|cookie|session|endpoint|base url|provider|routine|skill|group|—/i)
   }
-  fireEvent.click(screen.getByRole('button', { name: 'Close settings' }))
-  await waitFor(() => expect(screen.queryByRole('heading', { name: 'Settings' })).not.toBeInTheDocument())
+  fireEvent.click(screen.getByRole('link', { name: 'Back to chats' }))
+  expect(await screen.findByRole('heading', { name: 'What can I do for you?' })).toBeVisible()
+  expect(screen.queryByRole('navigation', { name: 'Settings' })).not.toBeInTheDocument()
 })
