@@ -585,6 +585,8 @@ details[open] { display: grid; gap: 12px; }
 }
 @media (max-width: 1100px) {
   .chat-list, .settings-side { width: 272px; }
+  /* The narrower list has no room for the two icons beside the name of the computer. The words stay. */
+  .foot-links svg { display: none; }
 }
 /* ---- a phone: one column, and everything that is pressed often in the lower half ---- */
 @media (max-width: 760px) {
