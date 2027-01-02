@@ -112,6 +112,8 @@ const SHAPES = {
   bookmark: <path d="M7.5 4.5h9a1 1 0 0 1 1 1V20L12 16l-5.5 4V5.5a1 1 0 0 1 1-1Z" />,
   person: <><circle cx="12" cy="8.5" r="3.5" /><path d="M5 19.5a7 7 0 0 1 14 0" /></>,
   people: <><circle cx="9.5" cy="9" r="3" /><path d="M3.5 19a6 6 0 0 1 12 0M15.5 6.2a3 3 0 0 1 0 5.6M18 14.6a6 6 0 0 1 2.5 4.4" /></>,
+  // The list at the side: a panel with its left side marked.
+  side: <><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" /><path d="M9.5 4.5v15" /></>,
 }
 export type IconName = keyof typeof SHAPES
 export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
