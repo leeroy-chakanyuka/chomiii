@@ -201,7 +201,7 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
       {notice}
       {computer.paired && !computer.online && <p className="quiet-note">{computer.name} is off. Your message waits here until it is back on.</p>}
       <Composer area={area} text={text} onText={setText} hint={hint} busy={mine.some(item => item.state === 'sending')}
-        online={computer.online} voice={voice} onSend={say} asking={<Dock asks={asks} bot={bots.get(open[0]?.botId ?? '') ?? owner} onScreen={onWatch} />} />
+        online={computer.online} voice={voice} onSend={say} asking={<Dock asks={asks} bot={bots.get(open[0]?.botId ?? '') ?? owner} onScreen={onWatch} after={area} />} />
     </div>
   </>)
 }

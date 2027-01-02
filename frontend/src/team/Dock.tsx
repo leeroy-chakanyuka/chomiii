@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { team, type Ask, type Bot } from './api'
 import { Answer, Pieces, Thing, type Decide } from './Asks'
 import { Icon, Tick } from './parts'
-import { tick } from './phone'
+import { TOUCH, matches, tick } from './phone'
 import { gist, moveOf, said, shapeOf } from './slip'
 import { useAction } from './useAction'
 
@@ -52,7 +52,7 @@ function heading(open: Ask[], name: string): string {
  * and no under it. Pressing another opens that one in its place. One button settles every plain yes in one go, and
  * buying is never part of that.
  */
-export function Dock({ asks, bot, onScreen }: { asks: Ask[]; bot?: Bot; onScreen: () => void }) {
+export function Dock({ asks, bot, onScreen, after }: { asks: Ask[]; bot?: Bot; onScreen: () => void; /** Where typing goes on once nothing is asked any more. */ after?: RefObject<HTMLElement> }) {
   const { busy, notice, run } = useAction()
   const leaving = useLeaving(asks)
   /** The question the owner opened. Without one, the first that still waits is open. */
@@ -69,14 +69,26 @@ export function Dock({ asks, bot, onScreen }: { asks: Ask[]; bot?: Bot; onScreen
   const rows = useRef('')
   const until = useRef(0)
   if (rows.current !== laid) { rows.current = laid; until.current = Date.now() + REST }
+  const box = useRef<HTMLElement>(null)
+  /** An answer was given from in here, by a key or a screen reader as well as by a finger. */
+  const here = useRef(false)
   const decide: Decide = (ids, decision, answer) => {
     if (Date.now() < until.current) return
+    here.current = true
     tick()
     void run(() => team.decide(ids, decision, answer))
   }
+  // The button that was pressed is gone with its question. The focus goes to the question that is open now, so it is
+  // read out and the next Tab is its Yes. When nothing is asked any more, a keyboard is back in the box to type in.
+  useEffect(() => {
+    if (!here.current || (document.activeElement && document.activeElement !== document.body)) return
+    const next = box.current?.querySelector<HTMLElement>('[data-fold="open"]')
+    if (next) { here.current = false; next.focus({ preventScroll: true }) }
+    else if (!shown.length) { here.current = false; if (!matches(TOUCH)) after?.current?.focus({ preventScroll: true }) }
+  }, [laid, shown.length, after])
   if (!shown.length) return null
   const name = bot?.name ?? 'chomiii'
-  return <section className="dock" aria-label={`${name} is asking`}>
+  return <section ref={box} className="dock" aria-label={`${name} is asking`}>
     <p className="dock-head" aria-live="polite" data-settled={!open.length || undefined}><Tick kind={open.length ? 'ask' : 'done'} /><span>{open.length ? heading(open, name) : 'All settled'}</span></p>
     <div className="dock-rows">
       {shown.map(ask => ask.status !== 'pending' ? <Settled key={ask.id} ask={ask} />
@@ -141,7 +153,7 @@ function Unfolded({ ask, name, busy, decide, onScreen, shared }: {
     window.addEventListener('resize', again)
     return () => window.removeEventListener('resize', again)
   }, [])
-  return <div ref={row} className="dock-row" data-fold="open" data-kind={shape.kind} data-ask={ask.kind} role="group" aria-label={`${name} is asking: ${shape.title}`} onScroll={fit.current}>
+  return <div ref={row} className="dock-row" data-fold="open" data-kind={shape.kind} data-ask={ask.kind} role="group" aria-label={`${name} is asking: ${shape.title}`} tabIndex={-1} onScroll={fit.current}>
     <p className="slip-title">{shape.title}</p>
     <Thing ask={ask} shared={shared} whole />
     <div className="dock-answer"><Answer ask={ask} busy={busy} decide={decide} onScreen={onScreen} lead={!shared || ask.kind === 'takeover'} /></div>
