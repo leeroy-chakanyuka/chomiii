@@ -549,9 +549,9 @@ details[open] { display: grid; gap: 12px; }
   /* The sentence has already said it. The header stays for a screen reader. */
   .chat-list h2[data-said] { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
   .chat-list section:has(> h2[data-said]) { padding-top: 12px; }
-  .new-chat { order: 2; justify-content: center; min-height: 48px; margin: 12px 16px 8px; }
-  .chat-list footer { order: 3; padding: 0 16px max(0px, calc(env(safe-area-inset-bottom) - 8px)); border-top: 0; font: var(--t-15) var(--sans); }
-  .chat-list footer a { padding: 12px 0; }
+  /* The foot of home holds one thing: the button that starts a chat, as wide as the page, under the thumb. */
+  .new-chat { order: 2; justify-content: center; min-height: 48px; margin: 12px 16px max(12px, env(safe-area-inset-bottom)); }
+  .chat-list footer { display: none; }
   .chat-list h2 { padding: 28px 16px 4px; font: 600 var(--t-15) var(--sans); }
   /* A chat in the list is its name on up to two lines and the time. What can be done with it is inside the chat. */
   /* A chat in the list: its name on one line, under it what was last said or what it waits for, the time on the right, a hairline to the next. */
