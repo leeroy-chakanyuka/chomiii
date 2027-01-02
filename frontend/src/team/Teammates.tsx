@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { team, type Bot } from './api'
 import { Confirm, Face, Field } from './parts'
+import { setTeammates, useTeammates } from './trying'
 import { useAction } from './useAction'
 
 const COLOURS = ['green', 'blue', 'violet', 'amber', 'rose', 'slate']
@@ -13,14 +14,19 @@ const STARTERS: { name: string; colour: string; job: string }[] = [
 
 export function Teammates({ bots, refresh }: { bots: Bot[]; refresh: () => Promise<unknown> }) {
   const [editing, setEditing] = useState<Bot | 'new' | null>(null)
-  if (editing) return <Teammate key={editing === 'new' ? 'new' : editing.id} bot={editing === 'new' ? null : editing}
+  const on = useTeammates()
+  if (editing && on) return <Teammate key={editing === 'new' ? 'new' : editing.id} bot={editing === 'new' ? null : editing}
     onDone={async () => { await refresh(); setEditing(null) }} onCancel={() => setEditing(null)} />
   return <div className="stack">
-    <p>chomiii does everything by itself. If you like, add a teammate for one kind of job. You can pick it when you start a chat, and chomiii can ask it for help.</p>
-    <ul className="rows">{bots.map(bot => <li key={bot.id}><Face bot={bot} size={34} />
-      <div><strong>{bot.name}</strong><small className="one-line">{bot.front ? 'Your main helper' : bot.job}</small></div>
-      <button type="button" className="text-button" aria-label={`Change ${bot.name}`} onClick={() => setEditing(bot)}>Change</button></li>)}</ul>
-    <button type="button" className="outline-button" onClick={() => setEditing('new')}>Add a teammate</button>
+    {/* An experiment: off until it is turned on here. While it is off, the page says nothing else about teammates. */}
+    <label className="switch"><span>Use teammates<small>chomiii does everything by itself. A teammate is a helper for one kind of job: you pick it when you start a chat, and chomiii can ask it for help.</small></span>
+      <input type="checkbox" role="switch" checked={on} onChange={event => setTeammates(event.target.checked)} /></label>
+    {on && <>
+      <ul className="rows">{bots.map(bot => <li key={bot.id}><Face bot={bot} size={34} />
+        <div><strong>{bot.name}</strong><small className="one-line">{bot.front ? 'Your main helper' : bot.job}</small></div>
+        <button type="button" className="text-button" aria-label={`Change ${bot.name}`} onClick={() => setEditing(bot)}>Change</button></li>)}</ul>
+      <button type="button" className="outline-button" onClick={() => setEditing('new')}>Add a teammate</button>
+    </>}
   </div>
 }
 

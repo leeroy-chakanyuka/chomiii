@@ -348,6 +348,15 @@
 .check { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
 .check > input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--green); }
 .check > span { display: grid; gap: 4px; font-weight: 600; }
+/* A switch: on or off, at once. A real checkbox drawn as a track with a knob. Its words are part of what is pressed. */
+.switch { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 44px; cursor: pointer; }
+.switch > span { display: grid; gap: 4px; font-weight: 600; }
+.switch small { display: block; color: var(--soft); font: 400 var(--t-13) var(--sans); }
+.switch > input { flex: none; appearance: none; position: relative; width: 44px; height: 26px; margin: 0; border: 1px solid var(--edge); border-radius: 13px; background: var(--card); cursor: pointer; }
+.switch > input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--soft); }
+.switch > input:checked { border-color: var(--green); background: var(--green); }
+.switch > input:checked::after { left: 21px; background: var(--on-green); }
+.switch > input:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .stack .good { color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
 /* Something that cannot be undone is asked once more, behind one red edge. */
 .confirm { padding-left: 16px; border-left: 3px solid var(--danger); display: grid; gap: 12px; }
@@ -511,6 +520,7 @@ details[open] { display: grid; gap: 12px; }
   .arrive { animation: arrive 160ms ease-out both; }
   .said { animation: show 160ms ease-out both; }
   .panel { animation: slide-in 240ms ease-out both; }
+  .switch > input, .switch > input::after { transition: left 120ms ease-out, background-color 120ms ease-out, border-color 120ms ease-out; }
   .viewer[open] { animation: open-up 200ms ease-out both; }
   .sheet[open], .panel.sheet[open] { animation: sheet-up 280ms cubic-bezier(.2, .8, .2, 1) both; }
   .sheet::backdrop { animation: show 200ms ease-out both; }
