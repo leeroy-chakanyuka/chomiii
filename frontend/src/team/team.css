@@ -153,7 +153,8 @@
 .request { margin-bottom: 24px; }
 /* What the owner said is the one thing in a bubble, and it stands on the right. What chomiii says stays plain, on the left. */
 .request .in-body { max-width: var(--measure); display: flex; flex-direction: column; align-items: flex-end; }
-.bubble { max-width: min(100%, 34rem); padding: 12px 16px 8px; border-radius: var(--r-3); background: var(--mist); }
+/* The bubble keeps to three quarters of a wide column, and to what it had in a narrower one. */
+.bubble { max-width: max(75%, min(100%, 34rem)); padding: 12px 16px 8px; border-radius: var(--r-3); background: var(--mist); }
 .bubble h3 { font: 400 var(--t-17) var(--sans); white-space: pre-wrap; overflow-wrap: anywhere; text-wrap: pretty; }
 .bubble time, .sending { display: block; margin-top: 4px; text-align: right; font: var(--t-13) var(--mono); color: var(--soft); font-variant-numeric: tabular-nums; }
 .sending { font-family: var(--sans); }
