@@ -8,6 +8,8 @@ const backendUrl = process.env.BACKEND_URL ?? 'http://localhost:8080'
 
 export default defineConfig({
   plugins: [react()],
+  // The demo is loaded with a top-level await.
+  build: { target: 'es2022' },
   server: {
     proxy: {
       '/api': {

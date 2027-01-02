@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { team, type Me } from './api'
 import { Field } from './parts'
 import { useAction } from './useAction'
+import { Wordmark } from './Logo'
 
 export function Gate({ me, onIn }: { me: Me; onIn: () => void }) {
   const [fresh, setFresh] = useState(false)
@@ -10,7 +11,7 @@ export function Gate({ me, onIn }: { me: Me; onIn: () => void }) {
   const [code, setCode] = useState('')
   const { busy, notice, run } = useAction()
   return <main className="gate">
-    <h1 className="wordmark">chom<span className="threes">iii</span></h1>
+    <h1 className="wordmark"><Wordmark /></h1>
     <p>An assistant that gets things done on your own computer.</p>
     <form className="stack" onSubmit={event => { event.preventDefault(); void run(async () => { await (fresh ? team.signUp(email, password, code) : team.signIn(email, password)); onIn() }) }}>
       <Field label="Email"><input type="email" required autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} /></Field>

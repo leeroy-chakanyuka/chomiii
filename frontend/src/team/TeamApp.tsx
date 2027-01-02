@@ -14,6 +14,7 @@ import { useSeen } from './useSeen'
 import { useTeam } from './useTeam'
 import { useVoice } from './useVoice'
 import './team.css'
+import { Wordmark } from './Logo'
 
 /** A panel that belongs to the page it was opened on (`at`). Going anywhere else closes it. */
 type Side = ({ kind: 'screen'; threadId: string } | { kind: 'files' }) & { at: string }
@@ -54,7 +55,7 @@ export default function TeamApp() {
     })
     return () => { active = false; clearTimeout(timer) }
   }, [tries])
-  if (!me) return <main className="gate"><h1 className="wordmark">chom<span className="threes">iii</span></h1><p role="status">{error || 'Opening…'}</p></main>
+  if (!me) return <main className="gate"><h1 className="wordmark"><Wordmark /></h1><p role="status">{error || 'Opening…'}</p></main>
   if (me.required && !me.email) return <Gate me={me} onIn={() => setTries(count => count + 1)} />
   return <Team me={me} onSignedOut={() => { setMe(null); setTries(count => count + 1) }} />
 }
@@ -92,7 +93,7 @@ function Team({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
   const steps = useMemo(() => state ? setupSteps(state.computer, skipped) : [], [state, skipped])
   const started = useCallback((id: string, spoken: boolean) => { aloud.current = spoken ? id : null; location.hash = `#/t/${id}` }, [])
 
-  if (!state) return <main className="gate"><h1 className="wordmark">chom<span className="threes">iii</span></h1><p role="status">{error || 'Opening…'}</p></main>
+  if (!state) return <main className="gate"><h1 className="wordmark"><Wordmark /></h1><p role="status">{error || 'Opening…'}</p></main>
   const section = place === 'settings' ? route[1] ?? 'model' : place === 'pair' ? 'connections' : null
   const home = () => { location.hash = `#/${from.current}` }
   const side = opened?.at === at ? opened : null

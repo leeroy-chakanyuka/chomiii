@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { team, type Ask, type Bot, type JobRun } from './api'
 import { Asks } from './Asks'
+import { Shots } from './Shots'
 import { useAction } from './useAction'
 
 const BUSY = ['queued', 'running', 'waiting']
 const NOW: Record<string, string> = { Sent: 'Sending', Asked: 'Asking', Remembered: 'Remembering', Updated: 'Updating', Added: 'Adding', Checked: 'Checking', Ticked: 'Ticking', Set: 'Setting', Read: 'Reading',
   Saved: 'Saving', Opened: 'Opening', Scrolled: 'Scrolling', Went: 'Going', Clicked: 'Clicking', Typed: 'Typing', Chose: 'Choosing', Paid: 'Paying', Looked: 'Looking', Wrote: 'Writing', Moved: 'Moving',
-  Cancelled: 'Cancelling', Searched: 'Searching', Emailed: 'Emailing', Messaged: 'Messaging', Ran: 'Running', Used: 'Using' }
+  Cancelled: 'Cancelling', Searched: 'Searching', Emailed: 'Emailing', Messaged: 'Messaging', Ran: 'Running', Used: 'Using', Showed: 'Showing' }
 /** A step says what was done. Until it is done, say it as something still going on. */
 const ongoing = (label: string) => label.replace(/^\w+/, word => NOW[word] ?? word)
 
@@ -43,6 +44,7 @@ export function Job({ job, bot, helper, online, asks, onWatch }: { job: JobRun; 
     </div>
     {shown.length > 0 && <ol className="steps">{shown.map(step => <li key={step.seq} data-state={step.state}>{step.state === 'done' ? step.label : ongoing(step.label)}
       {step.state === 'failed' && <small> did not work</small>}{step.state === 'refused' && <small> not done</small>}</li>)}</ol>}
+    <Shots job={job} online={online} />
     {batches.filter(batch => open || batch.some(ask => ask.status === 'pending')).map(batch =>
       <Asks key={batch[0].batchId} asks={batch} bot={bot} onScreen={onWatch} />)}
     {notice}

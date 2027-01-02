@@ -31,7 +31,7 @@ public class TeamController {
     /** Live questions the page may put to the owner's own computer. */
     private static final Set<String> CALLS = Set.of("status", "warm", "screen", "input", "files.list", "files.read",
             "files.write", "model.get", "model.set", "model.list", "google.start", "google.finish", "google.unlink",
-            "open");
+            "open", "shots", "shot");
     private static final String OWNER = AnonymousSessionFilter.OWNER_ATTRIBUTE;
 
     private final TeamService team;

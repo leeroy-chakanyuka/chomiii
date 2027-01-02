@@ -157,7 +157,7 @@ export class Computer {
     }
   }
 
-  tidy(): void { void this.browsers.rest(this.active.size > 0) }
+  tidy(): void { void this.browsers.rest(this.active.size > 0); this.browsers.shots.tidy() }
 
   /** Stops asking for work. Open jobs stay in their diaries and carry on next time. */
   async close(): Promise<void> {

@@ -29,6 +29,21 @@ orders. What you agreed to with *Always* counts in all of them, and a chat can l
 - **Helpers** are for one job. A bigger question goes to a helper with a fresh mind and a background tab, several at the
   same time. They can only read, and only their answer comes back. `CHOMIII_HELPER_MODEL` gives them a model of their own.
 
+## Pictures in the chat
+
+chomiii picks the pages worth your own eyes (the thing it found, the basket with its total, the page that says the
+order went through) and shows each one in the chat, full size, with a few words on what it shows. It does that with
+the `show_page` tool, once or twice a job.
+
+It also keeps a picture after each step that changes its page (open, click, type, scroll, basket, till). "All N
+pictures" under the job opens every one, with Back and Next. When chomiii picked none, the chat shows the newest.
+
+- The pictures are files on your own computer, in `shots` in the folder under "Where things are". The server stores
+  none: your page asks for each one and it is passed straight through, like the live screen.
+- A picture is deleted three days after its job (`KEEP` in `shots.ts`). While the computer is off, the chat shows none.
+- No picture is taken while a card number, a password or a one-time code is typed in on the page.
+- A picture holds a job up for a second and a half at most. How much time the pictures add in all is not measured yet.
+
 ## What always needs your yes
 
 | Thing | Rule |
@@ -156,7 +171,8 @@ are used freely. The rest ask first. With `CHOMIII_SHELL=1` bots can also run co
 ## Where things are
 
 Everything is in one folder: `~/.chomiii/computer`, or `%LOCALAPPDATA%\chomiii\computer` on Windows. Logins, the model
-key and the Google sign-in are in there, readable only by you. Delete the folder and it has forgotten everything.
+key and the Google sign-in are in there, readable only by you. So are the pictures of the last three days, in `shots`.
+Delete the folder and it has forgotten everything.
 
 ## Working on it
 

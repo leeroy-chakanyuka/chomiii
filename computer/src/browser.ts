@@ -9,6 +9,7 @@ import { after, within } from './time.ts'
 import { closest, cut, isPaper, notThere, readPlain } from './read.ts'
 import { basketButton, covered, onTop, foodLabels, inBrowser, onlyTheOwner, openBasketButton, basketIsOpen, productFacts, readProducts, searchBox, type Box, type Product } from './shops.ts'
 import type { Env, Store } from './config.ts'
+import { Shots } from './shots.ts'
 
 const VIEW = { width: 1280, height: 800 }
 /** How much of a page a bot reads in one go, and how far one scroll moves on. */
@@ -41,6 +42,10 @@ const KEYS = new Set(['Enter', 'Tab', 'Backspace', 'Delete', 'Escape', 'ArrowUp'
 /** Which part of a long box that lies over the page is read, and the number of the last part. */
 export interface Place { url: string; box: string; at: number; last: number }
 
+/** What only the owner types: a password, a card, a code sent to their phone. */
+const SECRET = 'input[type=password], input[autocomplete^="cc-"], input[autocomplete="one-time-code"], input[autocomplete*="password"]'
+/** The same, and a card box that does not say so in the usual way. A picture is not taken while one of them is filled in. */
+const TYPED = `${SECRET}, input[name*=card i], input[id*=card i], input[name*=cvv i], input[id*=cvv i], input[name*=cvc i], input[id*=cvc i]`
 /** Whose tab: each job works in its own, and the chat keeps the page when the job is over. The live screen has no job. */
 export interface Tab { chat: string; run?: string }
 
@@ -105,8 +110,10 @@ export class Browsers {
   private readonly store: Store
   private readonly env: Env
   private readonly versions = new Map<string, Promise<string>>()
+  /** Pictures of what each job saw, for the owner's chat. */
+  readonly shots: Shots
 
-  constructor(store: Store, env: Env) { this.store = store; this.env = env }
+  constructor(store: Store, env: Env) { this.store = store; this.env = env; this.shots = new Shots(store.folder('shots')) }
 
   /** Finds the browser ahead of time, so the first job does not have to wait for that. */
   async ready(): Promise<void> { await this.version(this.choices()[0]!).catch(() => {}) }
@@ -426,8 +433,7 @@ export class Browsers {
   }
 
   async isSecret(tab: Tab, ref: string): Promise<boolean> {
-    return (await this.element(tab, ref)).evaluate(node => (node as Element).matches(
-      'input[type=password], input[autocomplete^="cc-"], input[autocomplete="one-time-code"], input[autocomplete*="password"]'))
+    return (await this.element(tab, ref)).evaluate((node, secret) => (node as Element).matches(secret), SECRET)
   }
 
   /** Whether the page has something that only the owner may fill in. When it cannot be read, the owner had better look. */
@@ -695,6 +701,23 @@ export class Browsers {
     const { page } = await this.session(tab)
     await page.bringToFront()
     return page
+  }
+
+  /**
+   * Keeps a picture of the page as a step of the job left it, for the owner's chat. It stays on this computer.
+   * There is none while a card, a password or a code is typed in on the page, in a page within it too, or when
+   * that cannot be told. A job without a page of its own gets none either, and no page is opened for one.
+   */
+  async picture({ run }: Required<Tab>, step: number, quality = 50): Promise<boolean> {
+    const page = (await this.opening?.catch(() => undefined))?.tabs.get(run)
+    if (!page || page.isClosed() || !/^https?:/.test(page.url())) return false
+    const typed = (boxes: string) => [...document.querySelectorAll<HTMLInputElement>(boxes)].some(box => box.value !== '')
+    // A page within the page that is gone by now shows nothing.
+    const secret = await within(Promise.all(page.frames().map(frame => frame.evaluate(typed, TYPED).catch(() => false))), 800).catch(() => [true])
+    if (secret.includes(true)) return false
+    const picture = await page.screenshot({ type: 'jpeg', quality, timeout: 3_000, animations: 'allow' }).catch(() => undefined)
+    if (picture) this.shots.save(run, step, picture)
+    return Boolean(picture)
   }
 
   // ---- what the owner does on the live screen ------------------------------------

@@ -12,6 +12,7 @@ tools/launcher/node_modules/
 computer/node_modules/
 computer/scenario-results/
 frontend/dist/
+frontend/demo-dist/
 frontend/coverage/
 frontend/playwright-report/
 frontend/test-results/
