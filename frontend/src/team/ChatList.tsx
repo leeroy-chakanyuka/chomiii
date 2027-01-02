@@ -23,14 +23,18 @@ export function ChatList({ state, threads, more, current, fresh, isUnseen, onOld
     await onRemove(id)
     next?.focus()
   }
+  // The chats that wait for you come first, whatever day they are from. The rest follow by day.
+  const wants = (thread: Thread) => thread.activity === 'waiting' || state.asks.some(ask => ask.threadId === thread.id)
+  const waiting = threads.filter(wants)
+  const groups = [...(waiting.length ? [{ name: 'Needs you', threads: waiting }] : []), ...dayGroups(threads.filter(thread => !wants(thread)))]
   return <aside className="chat-list" aria-label="Your chats">
     <header><h1 className="wordmark"><Wordmark height={32} /></h1></header>
     <a ref={start} className="new-chat" href="#/new" aria-current={fresh ? 'page' : undefined}><Icon name="plus" size={16} />New chat</a>
     <nav ref={list} aria-label="Chats">
-      {dayGroups(threads).map(group => <section key={group.name} aria-labelledby={`chats-${group.name}`}>
-        <h2 id={`chats-${group.name}`}>{group.name}</h2>
+      {groups.map(group => <section key={group.name} aria-labelledby={`chats-${group.name.replace(/ /g, '-')}`}>
+        <h2 id={`chats-${group.name.replace(/ /g, '-')}`}>{group.name}</h2>
         <ul>{group.threads.map(thread => <Row key={thread.id} thread={thread} here={thread.id === current} unseen={isUnseen(thread)}
-          needsYou={thread.activity === 'waiting' || state.asks.some(ask => ask.threadId === thread.id)} need={needs(state.asks.filter(ask => ask.threadId === thread.id))}
+          needsYou={wants(thread)} need={needs(state.asks.filter(ask => ask.threadId === thread.id))}
           working={thread.activity === 'running' || (thread.activity === 'queued' && computer.online)}
           onRename={title => onRename(thread.id, title)} onRemove={() => remove(thread.id)} />)}</ul>
       </section>)}
