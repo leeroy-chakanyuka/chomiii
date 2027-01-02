@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon } from './parts'
 import { PHONE, TOUCH, matches, useMedia, useSize } from './phone'
 import { placeIn, useContentBox } from './trim'
@@ -38,6 +38,22 @@ export function Figure({ picture, number, onOpen }: {
     </div></div>
     <figcaption className="row"><span className="in-margin">{number ? `Fig. ${number}` : ''}</span><span className="in-body">{picture.caption}</span></figcaption>
   </figure>
+}
+
+/** The other picked pages, small, under the one that stands large. Each opens the viewer at itself. What follows them stands beside them. */
+export function Strip({ pictures, number, onOpen, children }: {
+  pictures: Picture[]; number: (seq: number) => number | undefined; onOpen: (seq: number) => void; children?: ReactNode
+}) {
+  if (!pictures.length && !children) return null
+  return <div className="row figure-more"><span className="in-margin" /><div className="in-body">
+    {pictures.length > 0 && <ul className="figure-strip">{pictures.map(picture => <li key={picture.seq}>
+      <button type="button" className="shot" aria-label={`See Fig. ${number(picture.seq) ?? ''}: ${picture.caption}`} onClick={() => onOpen(picture.seq)}>
+        <span className="shot-page">{picture.src && <img src={picture.src} alt="" draggable={false} decoding="async" />}</span>
+        <span className="shot-name">Fig. {number(picture.seq)}</span>
+      </button>
+    </li>)}</ul>}
+    {children}
+  </div></div>
 }
 
 const far = (touches: TouchList) => Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY)

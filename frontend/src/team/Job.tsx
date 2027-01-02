@@ -2,7 +2,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import { team, type Ask, type Bot, type JobRun, type Step } from './api'
 import { Slip } from './Asks'
 import { Icon, Tick, type TickKind } from './parts'
-import { Figure, Viewer, type Point } from './Shots'
+import { Figure, Strip, Viewer, type Point } from './Shots'
 import { said } from './slip'
 import { useAction } from './useAction'
 import { useShots } from './useShots'
@@ -20,6 +20,8 @@ const atWork = (label: string) => `${ongoing(label).replace(/[.â€¦\s]+$/, '')}â€
 const RECENT = 8
 /** The step with which a teammate picks a page for you to see. */
 const PICKED = 'show_page'
+/** How many of the other picked pages stand small under the large one. The rest are in the viewer. */
+const SMALL = 4
 const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`
 
 /** One line of the record: a step, a question, or a step that was asked about first. */
@@ -56,7 +58,7 @@ function sum(job: JobRun, asks: Ask[]): string {
 
 /**
  * What was done for one request, line by line. While it works the newest lines show and the last one moves.
- * Once done it folds to one line, the answer follows, and the picked pages follow the answer.
+ * Once done it folds to one line, the answer follows, and one picked page follows the answer, the others small under it.
  * What still waits for a yes is not here: it waits in the dock, at the place to type. Once answered it is a line here.
  */
 export function Job({ job, bot, helper, online, computer, asks, writing, answer }: {
@@ -85,15 +87,16 @@ export function Job({ job, bot, helper, online, computer, asks, writing, answer 
   const hidden = done ? settled.length : Math.max(0, settled.length - RECENT)
   const shown = settled.slice(open ? 0 : hidden)
 
-  // The pages that were picked, in the order they were shown. Nothing picked: the newest page is the one worth seeing.
+  // One picture stands large: the last page that was picked, or the newest page when none was. Two large ones never stand
+  // one on the other: the picked pages before it are small under it, and every picture is in the viewer.
   const ready = pictures.filter(picture => picture.src)
   const picked = pictures.filter(picture => picture.picked)
-  const figures = picked.length ? picked : ready.slice(-1)
+  const main = picked.length ? picked[picked.length - 1] : ready[ready.length - 1]
+  const small = picked.slice(0, -1).slice(-SMALL)
   const number = (seq: number) => picked.findIndex(picture => picture.seq === seq) + 1 || undefined
   const look = (seq: number, place?: Point) => { all(); setFrom(place ?? null); setAt(seq) }
-  const figure = (seq: number) => { const picture = figures.find(each => each.seq === seq); return picture && <Figure picture={picture} number={number(seq)} onOpen={place => look(seq, place)} /> }
-  const others = pictures.length > figures.length && figures.length > 0 && <div className="row"><span className="in-margin" /><div className="in-body">
-    <button type="button" className="text-button" onClick={() => look(figures[figures.length - 1].seq)}>All {pictures.length} pictures</button></div></div>
+  const large = main && <Figure key={main.seq} picture={main} number={number(main.seq)} onOpen={place => look(main.seq, place)} />
+  const every = main && pictures.length > 1 + small.length && <button type="button" className="text-button" onClick={() => look(main.seq)}>All {pictures.length} pictures</button>
 
   // While a question is open the job waits for the owner, whatever else it says. A job can also still say
   // it waits for a moment after the last yes: then it is not waiting for anyone.
@@ -112,8 +115,8 @@ export function Job({ job, bot, helper, online, computer, asks, writing, answer 
       <div className="in-body"><button type="button" className="fold" aria-expanded={open} onClick={() => setOpen(!open)}>{head}<Icon name="down" size={16} /></button></div>
     </div>}
     {shown.length > 0 && <ol className="trail">{shown.map(line => <li key={line.key} className={fresh(line.key) ? 'arrive' : undefined}>
-      <TrailLine line={line} whole={open} number={line.step && done ? number(line.step.seq) : undefined} />
-      {!done && line.step && figure(line.step.seq)}
+      <TrailLine line={line} whole={open} number={line.step && (done || line.step.seq !== main?.seq) ? number(line.step.seq) : undefined} />
+      {!done && line.step && line.step.seq === main?.seq && large}
     </li>)}</ol>}
     {active && <div className="row now" data-moving={moving || undefined}>
       <span className="in-margin"><Tick kind={moving ? 'now' : forYou ? 'ask' : 'next'} /></span>
@@ -123,9 +126,9 @@ export function Job({ job, bot, helper, online, computer, asks, writing, answer 
     {job.status === 'cancelled' && <p className="row ended"><span className="in-margin"><Tick kind="stopped" /></span><span className="in-body">You stopped this</span></p>}
     {stopping.notice}
     {answer}
-    {done && figures.map(picture => <Figure key={picture.seq} picture={picture} number={number(picture.seq)} onOpen={place => look(picture.seq, place)} />)}
-    {done && others}
-    {!done && !active && others}
+    {done && large}
+    {done && <Strip pictures={small} number={number} onOpen={look}>{every}</Strip>}
+    {!done && !active && <Strip pictures={[]} number={number} onOpen={look}>{every}</Strip>}
     {expected && !online && <p className="row quiet-line"><span className="in-margin" /><span className="in-body">The pictures of this are kept on {computer ?? 'your computer'}. They show when it is back on.</span></p>}
     {expected && online && listed && done && !pictures.length && <p className="row quiet-line"><span className="in-margin" /><span className="in-body">The pictures of this are gone. Your computer keeps them for three days.</span></p>}
     {at !== null && pictures.length > 0 && <Viewer pictures={pictures} at={at} by={name} start={from} onAt={setAt} onClose={() => setAt(null)} />}
