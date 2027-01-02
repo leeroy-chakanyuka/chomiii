@@ -58,6 +58,13 @@
 .chat-list li:hover, .chat-list li[data-open] { background: var(--hover); }
 /* The chat on the page: a white band with one strong left edge. */
 .chat-list li[data-here] { background: var(--here); border-left-color: var(--ink); }
+/* Beside the chat, the open one is a closed shape: a white row with rounded ends, a hairline round it and a short bar before its name.
+   The row under the pointer is a flat band from edge to edge, and a row that needs you is green: the three do not look alike. */
+@media (min-width: 761px) {
+  .chat-list li[data-here] { margin: 0 8px; padding: 0 16px 0 14px; border-left-color: transparent; border-radius: var(--r-2); outline: 1px solid var(--line); outline-offset: -1px; }
+  .chat-list li[data-here]::before { content: ''; position: absolute; left: 0; top: 12px; width: 3px; height: 20px; border-radius: 2px; background: var(--ink); }
+  .chat-list li[data-here] > a::after { border-radius: var(--r-2); }
+}
 .chat-list li > a { grid-column: 1; min-width: 0; padding: 10px 0; color: inherit; text-decoration: none; }
 /* The whole band is the link, also the line under the title. */
 .chat-list li > a::after { content: ''; position: absolute; inset: 0; }
