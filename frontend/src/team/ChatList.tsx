@@ -37,8 +37,9 @@ export function ChatList({ state, threads, more, current, fresh, hidden, onHidde
   const side = useRef<HTMLElement>(null)
   const was = useRef(hidden)
   useEffect(() => {
-    // Only when the pressed button took the focus with it: someone who used the keys while typing goes on typing.
-    if (was.current !== hidden && (!document.activeElement || document.activeElement === document.body)) side.current?.querySelector<HTMLElement>(hidden ? '.rail button' : '.list-hide')?.focus()
+    // Only when the focus was in what is gone now: someone who used the keys while typing goes on typing.
+    const at = document.activeElement
+    if (was.current !== hidden && (!at || at === document.body || side.current?.contains(at))) side.current?.querySelector<HTMLElement>(hidden ? '.rail button' : '.list-hide')?.focus()
     was.current = hidden
   }, [hidden])
   const links = () => [...list.current?.querySelectorAll<HTMLAnchorElement>('a[data-chat]') ?? []]
