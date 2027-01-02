@@ -1,9 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { team, type Ask, type Bot } from './api'
 import { Answer, Pieces, Thing, type Decide } from './Asks'
 import { Icon, Tick } from './parts'
 import { TOUCH, matches, tick } from './phone'
-import { gist, moveOf, said, shapeOf } from './slip'
+import { gist, moveOf, said, shapeOf, signOf } from './slip'
 import { useAction } from './useAction'
 
 /** On a short window the open question gives way down to this: its name, a few lines of the thing itself, and its buttons. */
@@ -106,13 +106,15 @@ export function Dock({ asks, bot, onScreen, after }: { asks: Ask[]; bot?: Bot; o
   }, [laid, shown.length, after])
   if (!shown.length) return null
   const name = bot?.name ?? 'chomiii'
-  return <section ref={box} className="dock" aria-label={`${name} is asking`}>
+  // Each row starts with what kind of thing it is. When none of them is a kind with a picture, no room is kept for one.
+  const signs = shown.some(ask => signOf(ask))
+  return <section ref={box} className="dock" data-signs={signs || undefined} aria-label={`${name} is asking`}>
     <p className="dock-head" aria-live="polite" data-settled={!open.length || undefined}><Tick kind={open.length ? 'ask' : 'done'} /><span>{open.length ? heading(open, name) : 'All settled'}</span></p>
     <div className="dock-rows" onScroll={() => { spot.current = where.current() }}>
-      {shown.map(ask => ask.status !== 'pending' ? <Settled key={ask.id} ask={ask} />
-        : ask === unfolded ? <Unfolded key={ask.id} ask={ask} name={name} busy={busy} decide={decide} onScreen={onScreen} shared={permits.length > 1} />
+      {shown.map(ask => ask.status !== 'pending' ? <Settled key={ask.id} ask={ask} sign={signs && <Sign ask={ask} />} />
+        : ask === unfolded ? <Unfolded key={ask.id} ask={ask} name={name} busy={busy} decide={decide} onScreen={onScreen} shared={permits.length > 1} sign={signs && <Sign ask={ask} />} />
           // Buying is not opened by a press that was on its way to something else, such as a second tap on "Yes to all".
-          : <Folded key={ask.id} ask={ask} onOpen={() => { if (ask.kind !== 'spend' || calm()) setPicked(ask.id) }} />)}
+          : <Folded key={ask.id} ask={ask} sign={signs && <Sign ask={ask} />} onOpen={() => { if (ask.kind !== 'spend' || calm()) setPicked(ask.id) }} />)}
     </div>
     {permits.length > 1 && <div className="dock-all">
       <button type="button" className="primary-button" disabled={busy} onClick={() => decide(permits.map(ask => ask.id), 'once')}>Yes to all {permits.length}</button>
@@ -121,11 +123,17 @@ export function Dock({ asks, bot, onScreen, after }: { asks: Ask[]; bot?: Bot; o
   </section>
 }
 
+/** What kind of thing a question is about, at the start of its row: a meeting, an email, a message, something to buy. The row's words say the same. */
+function Sign({ ask }: { ask: Ask }) {
+  const sign = signOf(ask)
+  return <span className="dock-sign" aria-hidden="true">{sign && <Icon name={sign} size={18} />}</span>
+}
+
 /** A question that was answered a moment ago: its name and what was said, in the place it had, for one beat. */
-function Settled({ ask }: { ask: Ask }) {
+function Settled({ ask, sign }: { ask: Ask; sign: ReactNode }) {
   const no = ask.status === 'denied'
   return <div className="dock-row" data-fold="said">
-    <p className="dock-line"><span className="dock-title">{shapeOf(ask).title}</span><span className="dock-said" data-no={no || undefined}><Tick kind={no ? 'no' : 'done'} />{said(ask)}</span></p>
+    <p className="dock-line">{sign}<span className="dock-title">{shapeOf(ask).title}</span><span className="dock-said" data-no={no || undefined}><Tick kind={no ? 'no' : 'done'} />{said(ask)}</span></p>
   </div>
 }
 
@@ -133,17 +141,17 @@ function Settled({ ask }: { ask: Ask }) {
  * A question that waits its turn: its name and one line of what it is. A meeting that moves says the move there:
  * the old day struck out, an arrow, the new time. Pressing the row opens it in the place of the one that was open.
  */
-function Folded({ ask, onOpen }: { ask: Ask; onOpen: () => void }) {
+function Folded({ ask, sign, onOpen }: { ask: Ask; sign: ReactNode; onOpen: () => void }) {
   const shape = shapeOf(ask)
   const move = shape.kind === 'plain' ? moveOf(shape.rows) : null
   const old = move?.was.filter(part => part.changed).map(part => part.text).join(', ')
   const line = gist(ask)
   return <div className="dock-row" data-fold="closed">
     <button type="button" className="dock-unfold" aria-expanded={false} onClick={onOpen}>
-      <span className="dock-title">{shape.title}</span>
+      {sign}<span className="dock-title">{shape.title}</span>
       {move ? <span className="dock-gist">{old && <><s>{old}</s><span className="visually-hidden"> becomes </span><span aria-hidden="true"> → </span></>}<Pieces parts={move.will} side="will" /></span>
         : line && <span className="dock-gist">{line}</span>}
-      <Icon name="down" size={16} />
+      <span className="dock-turn"><Icon name="down" size={16} /></span>
     </button>
   </div>
 }
@@ -152,8 +160,8 @@ function Folded({ ask, onOpen }: { ask: Ask; onOpen: () => void }) {
  * The question that is open: the thing itself, and the ways to answer right under it. When the window is too short
  * for all of it, its words scroll and its buttons stay where they are.
  */
-function Unfolded({ ask, name, busy, decide, onScreen, shared }: {
-  ask: Ask; name: string; busy: boolean; decide: Decide; onScreen: () => void; /** "Yes to all" is in sight, and it is the one filled button. */ shared: boolean
+function Unfolded({ ask, name, busy, decide, onScreen, shared, sign }: {
+  ask: Ask; name: string; busy: boolean; decide: Decide; onScreen: () => void; /** "Yes to all" is in sight, and it is the one filled button. */ shared: boolean; sign: ReactNode
 }) {
   const shape = shapeOf(ask)
   // Spending money is the one yes that is never given in a hurry: its buttons are there from the start and wake a moment later.
@@ -180,7 +188,7 @@ function Unfolded({ ask, name, busy, decide, onScreen, shared }: {
     return () => window.removeEventListener('resize', again)
   }, [])
   return <div ref={row} className="dock-row" data-fold="open" data-kind={shape.kind} data-ask={ask.kind} role="group" aria-label={`${name} is asking: ${shape.title}`} tabIndex={-1} onScroll={fit.current}>
-    <p className="slip-title">{shape.title}</p>
+    <p className="slip-title">{sign}<span>{shape.title}</span></p>
     <Thing ask={ask} shared={shared} whole />
     <div className="dock-answer"><Answer ask={ask} busy={busy || !awake} decide={decide} onScreen={onScreen} lead={!shared || ask.kind === 'takeover'} /></div>
   </div>

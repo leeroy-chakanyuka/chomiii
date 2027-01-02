@@ -53,6 +53,16 @@ export function shapeOf(ask: Pick<Ask, 'kind' | 'title' | 'detail'>): Shape {
   return { kind: 'plain', title, rows, notes: notes(rest) }
 }
 
+/** What kind of thing a question is about, as the name of its icon: a meeting, an email, a message, something to buy. Null when it is none of these. */
+export function signOf(ask: Pick<Ask, 'kind' | 'title' | 'detail'>): 'calendar' | 'mail' | 'chat' | 'bag' | null {
+  const shape = shapeOf(ask)
+  if (shape.kind === 'email') return 'mail'
+  if (shape.kind === 'message') return 'chat'
+  if (shape.kind === 'order') return 'bag'
+  // A meeting that moves says what it is now and what is new. One that is cancelled says when it was.
+  return ask.kind === 'approval' && shape.rows.some(each => each.label === 'Now' || each.label === 'New' || each.label === 'When') ? 'calendar' : null
+}
+
 /** One piece of a day and time ("Thu 31 Dec", "11:00"), and whether the other side says something else there. */
 export interface Part { text: string; changed: boolean }
 /** Something that moves in time: what it is now and what it will be, piece by piece, so only what really changes is marked. */

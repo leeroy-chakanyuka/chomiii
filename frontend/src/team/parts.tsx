@@ -95,8 +95,14 @@ const SHAPES = {
   next: <path d="m9 5 7 7-7 7" />,
   down: <path d="m6 9 6 6 6-6" />,
   mic: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" /></>,
+  // What a question is about: a meeting, an email, a message to someone, something to buy.
+  calendar: <><rect x="4" y="5.5" width="16" height="14.5" rx="2" /><path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4" /></>,
+  mail: <><rect x="3.5" y="5.5" width="17" height="13" rx="2" /><path d="m4.5 8 7.5 5.5L19.5 8" /></>,
+  chat: <path d="M6 5h12a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 18 17h-6.5L7 20.5V17H6a2.5 2.5 0 0 1-2.5-2.5v-7A2.5 2.5 0 0 1 6 5Z" />,
+  bag: <><path d="M6 8.5h12l1 10.4a1.5 1.5 0 0 1-1.5 1.6h-11A1.5 1.5 0 0 1 5 18.9Z" /><path d="M9 8.5V7a3 3 0 0 1 6 0v1.5" /></>,
 }
-export function Icon({ name, size = 20 }: { name: keyof typeof SHAPES; size?: number }) {
+export type IconName = keyof typeof SHAPES
+export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{SHAPES[name]}</svg>
 }
 
