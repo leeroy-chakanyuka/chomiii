@@ -120,7 +120,7 @@ function Team({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
   }
 
   return <main className="team" data-view={view}>
-    <ChatList state={state} threads={threads} more={more} current={chat ?? null} fresh={fresh} isUnseen={isUnseen} onOlder={loadOlder} onRename={rename} onRemove={removed} />
+    <ChatList state={state} threads={threads} more={more} current={chat ?? null} fresh={fresh} isUnseen={isUnseen} onOlder={loadOlder} onFiles={() => open({ kind: 'files' })} onRename={rename} onRemove={removed} />
     <div className="team-main">
       {error && <p role="alert" className="offline-bar">{error}</p>}
       {fresh ? <NewChat state={state} steps={steps} outbox={outbox} voice={voice} onSkip={skip} onStarted={started} />

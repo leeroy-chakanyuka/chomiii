@@ -90,6 +90,7 @@ const SHAPES = {
   close: <path d="M6 6l12 12M18 6 6 18" />,
   plus: <path d="M12 5v14M5 12h14" />,
   dots: <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="3" />,
+  menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   back: <path d="m15 5-7 7 7 7" />,
   next: <path d="m9 5 7 7-7 7" />,
   down: <path d="m6 9 6 6 6-6" />,

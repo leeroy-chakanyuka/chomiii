@@ -30,6 +30,7 @@
 /* ---- the index: every chat, with times that line up and a plain word on the ones that need you ---- */
 .chat-list { width: 304px; flex: none; display: flex; flex-direction: column; background: var(--mist); border-right: 1px solid var(--line); min-height: 0; }
 .chat-list > header { padding: 24px 24px 16px; }
+.home-menu { display: none; }
 .new-chat { flex: none; display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0 12px 8px; padding: 0 12px; border: 1px solid var(--edge); border-radius: var(--r-2); background: var(--card); color: var(--link); font-weight: 600; text-decoration: none; }
 .new-chat:hover { border-color: var(--edge-strong); }
 .new-chat[aria-current] { border-color: var(--green); }
@@ -532,7 +533,12 @@ details[open] { display: grid; gap: 12px; }
 @media (max-width: 760px) {
   /* The index is the first page, so it is paper like every page. New chat waits at the bottom, under the thumb. */
   .chat-list { width: 100%; border: 0; background: var(--paper); padding-top: env(safe-area-inset-top); }
-  .chat-list > header { padding: 20px 16px 8px; }
+  /* The top of home: the wordmark, and opposite it the one button for what is not a chat. It stands over the column of three dots. */
+  .chat-list > header { display: flex; align-items: center; justify-content: space-between; padding: 14px 4px 2px 16px; }
+  .home-menu { display: grid; color: var(--ink); }
+  .home-links > li > * { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; color: var(--ink); font: var(--t-17) var(--sans); text-decoration: none; }
+  .home-links svg { color: var(--soft); }
+  .home-links .computer-line { justify-content: flex-start; gap: 8px; color: var(--soft); font: var(--t-15) var(--sans); }
   .chat-scroll { order: 1; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
   /* Home opens with one sentence: what needs you. Over it, quietly, the day and whether your computer is on. */
   .home-top { display: block; padding: 8px 16px 4px; }

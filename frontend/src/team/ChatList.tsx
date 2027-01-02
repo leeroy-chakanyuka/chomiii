@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { TeamState, Thread } from './api'
 import { dayGroups, headline, plain } from './chats'
 import { ChatMenu } from './ChatMenu'
-import { Icon, Tick } from './parts'
+import { Icon, Sheet, Tick } from './parts'
 import { PHONE, useMedia } from './phone'
 import { needs } from './slip'
 import { useAction } from './useAction'
@@ -10,15 +10,26 @@ import { Wordmark } from './Logo'
 import { indexTime, today } from './when'
 
 /** Every chat, newest first. `current` is the one on the screen, or null. */
-export function ChatList({ state, threads, more, current, fresh, isUnseen, onOlder, onRename, onRemove }: {
+export function ChatList({ state, threads, more, current, fresh, isUnseen, onOlder, onFiles, onRename, onRemove }: {
   state: TeamState; threads: Thread[]; more: boolean; current: string | null; /** An empty new chat is open. */ fresh: boolean
-  isUnseen: (thread: Thread) => boolean; onOlder: () => Promise<void>; onRename: (id: string, title: string) => Promise<void>; onRemove: (id: string) => Promise<void>
+  isUnseen: (thread: Thread) => boolean; onOlder: () => Promise<void>; onFiles: () => void; onRename: (id: string, title: string) => Promise<void>; onRemove: (id: string) => Promise<void>
 }) {
   const { computer } = state
   const list = useRef<HTMLElement>(null)
   const start = useRef<HTMLAnchorElement>(null)
   const { busy, notice, run } = useAction()
   const [menu, setMenu] = useState<string | null>(null)
+  // On a phone, what is not a chat waits behind one button at the top: the files, the settings, the state of the computer.
+  const [top, setTop] = useState(false)
+  const topButton = useRef<HTMLButtonElement>(null)
+  const shutTop = () => { setTop(false); setTimeout(() => topButton.current?.focus()) }
+  // A row of that sheet leads to another page, and so does the phone's own Back button. The sheet goes with it.
+  useEffect(() => {
+    if (!top) return
+    const left = () => setTop(false)
+    addEventListener('hashchange', left)
+    return () => removeEventListener('hashchange', left)
+  }, [top])
   const links = () => [...list.current?.querySelectorAll<HTMLAnchorElement>('a[data-chat]') ?? []]
   const remove = async (id: string) => {
     const all = links(), at = all.findIndex(link => link.dataset.chat === id)
@@ -36,7 +47,8 @@ export function ChatList({ state, threads, more, current, fresh, isUnseen, onOld
   const chosen = threads.find(thread => thread.id === menu)
   const shut = () => { const id = menu; setMenu(null); setTimeout(() => list.current?.querySelector<HTMLElement>(`a[data-chat="${id}"] ~ .chat-more`)?.focus()) }
   return <><aside className="chat-list" aria-label="Your chats">
-    <header><h1 className="wordmark"><Wordmark height={32} /></h1></header>
+    <header><h1 className="wordmark"><Wordmark height={32} /></h1>
+      <button ref={topButton} type="button" className="icon-button home-menu" aria-label="Files and settings" aria-haspopup="dialog" aria-expanded={top} onClick={() => setTop(true)}><Icon name="menu" size={24} /></button></header>
     <a ref={start} className="new-chat" href="#/new" aria-current={fresh ? 'page' : undefined}><Icon name="plus" size={16} />New chat</a>
     <div className="chat-scroll">
     {/* On a phone this list is home. It opens with what needs you, in one sentence, over the day and the state of your computer. */}
@@ -64,6 +76,16 @@ export function ChatList({ state, threads, more, current, fresh, isUnseen, onOld
     </div>
     <footer>{lamp}<a href="#/settings/model">Settings</a></footer>
   </aside>
+  {top && <Sheet label="Files and settings" onClose={shutTop}>
+    <div className="sheet-body">
+      <ul className="sheet-list home-links">
+        {computer.paired && <li><button type="button" onClick={() => { setTop(false); onFiles() }}><span>Files</span><Icon name="next" size={16} /></button></li>}
+        <li><a href="#/settings/model"><span>Settings</span><Icon name="next" size={16} /></a></li>
+        <li>{lamp}</li>
+      </ul>
+      <button type="button" className="outline-button sheet-wide" onClick={shutTop}>Close</button>
+    </div>
+  </Sheet>}
   {chosen && <ChatMenu key={chosen.id} title={chosen.title} watch={false} files={false} onWatch={shut} onFiles={shut} onRename={title => onRename(chosen.id, title)} onRemove={() => remove(chosen.id)} onClose={shut} />}
   </>
 }
