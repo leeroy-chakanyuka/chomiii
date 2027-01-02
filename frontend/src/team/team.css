@@ -411,7 +411,9 @@ details[open] { display: grid; gap: 12px; }
 .settings-list { display: grid; }
 .settings-list a { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 24px 0 22px; border-left: 2px solid transparent; color: var(--ink); text-decoration: none; }
 .settings-list a:hover { background: var(--hover); }
-.settings-list a[aria-current] { background: var(--here); border-left-color: var(--ink); }
+.settings-list a[aria-current] { position: relative; margin: 0 8px; padding: 0 16px 0 14px; border-radius: var(--r-2); background: var(--here); outline: 1px solid var(--line); outline-offset: -1px; }
+.settings-list a[aria-current]::before { content: ''; position: absolute; left: 0; top: 12px; width: 3px; height: 20px; border-radius: 2px; background: var(--ink); }
+.settings-list a[aria-current]:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .settings-list a:not([aria-current]) strong { font-weight: 400; }
 .settings-list svg { flex: none; color: var(--soft); }
 /* What is being tried out stands last, after a thin rule, and says so in a small word beside its name. */
