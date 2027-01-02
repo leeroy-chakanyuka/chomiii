@@ -74,8 +74,9 @@ function Team({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
   // Ctrl and the full stop (Cmd on a Mac) put the list away and bring it back. No browser uses that key, and it types nothing.
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
-      // Not on a phone, not under an open sheet, and not on a page that has no list, such as the settings.
-      if (event.key !== '.' || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || matches(PHONE) || document.querySelector('dialog[open]') || !document.querySelector('.chat-list')) return
+      // Not on a phone, not under an open sheet or a row's open menu, and not on a page that has no list, such as the settings.
+      if (event.key !== '.' || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || matches(PHONE)) return
+      if (document.querySelector('dialog[open], .chat-list li[data-open]') || !document.querySelector('.chat-list')) return
       event.preventDefault()
       hideList(!recall('list.hidden', false))
     }
