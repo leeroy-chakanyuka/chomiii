@@ -13,6 +13,8 @@ const FLOOR = 264
 const BEAT = 900
 /** After the rows change a press rests this long: what is under the finger is new, and a second press must not land on it. */
 const REST = 700
+/** "Yes, buy it" can be pressed this long after its question opened, and not before: it often opens where "Yes to all" just was. */
+const BUY_REST = 1200
 
 /** Questions that were open a moment ago stay for one beat with what was said, so a yes is seen to land. */
 function useLeaving(asks: Ask[]): string[] {
@@ -72,8 +74,9 @@ export function Dock({ asks, bot, onScreen, after }: { asks: Ask[]; bot?: Bot; o
   const box = useRef<HTMLElement>(null)
   /** An answer was given from in here, by a key or a screen reader as well as by a finger. */
   const here = useRef(false)
+  const calm = () => Date.now() >= until.current
   const decide: Decide = (ids, decision, answer) => {
-    if (Date.now() < until.current) return
+    if (!calm()) return
     here.current = true
     tick()
     void run(() => team.decide(ids, decision, answer))
@@ -93,7 +96,7 @@ export function Dock({ asks, bot, onScreen, after }: { asks: Ask[]; bot?: Bot; o
     <div className="dock-rows">
       {shown.map(ask => ask.status !== 'pending' ? <Settled key={ask.id} ask={ask} />
         : ask === unfolded ? <Unfolded key={ask.id} ask={ask} name={name} busy={busy} decide={decide} onScreen={onScreen} shared={permits.length > 1} />
-          : <Folded key={ask.id} ask={ask} onOpen={() => setPicked(ask.id)} />)}
+          : <Folded key={ask.id} ask={ask} onOpen={() => { if (calm()) setPicked(ask.id) }} />)}
     </div>
     {permits.length > 1 && <div className="dock-all">
       <button type="button" className="primary-button" disabled={busy} onClick={() => decide(permits.map(ask => ask.id), 'once')}>Yes to all {permits.length}</button>
@@ -137,6 +140,13 @@ function Unfolded({ ask, name, busy, decide, onScreen, shared }: {
   ask: Ask; name: string; busy: boolean; decide: Decide; onScreen: () => void; /** "Yes to all" is in sight, and it is the one filled button. */ shared: boolean
 }) {
   const shape = shapeOf(ask)
+  // Spending money is the one yes that is never given in a hurry: its buttons are there from the start and wake a moment later.
+  const [awake, setAwake] = useState(ask.kind !== 'spend')
+  useEffect(() => {
+    if (awake) return
+    const timer = setTimeout(() => setAwake(true), BUY_REST)
+    return () => clearTimeout(timer)
+  }, [awake])
   const row = useRef<HTMLDivElement>(null)
   const fit = useRef(() => {
     const box = row.current
@@ -156,6 +166,6 @@ function Unfolded({ ask, name, busy, decide, onScreen, shared }: {
   return <div ref={row} className="dock-row" data-fold="open" data-kind={shape.kind} data-ask={ask.kind} role="group" aria-label={`${name} is asking: ${shape.title}`} tabIndex={-1} onScroll={fit.current}>
     <p className="slip-title">{shape.title}</p>
     <Thing ask={ask} shared={shared} whole />
-    <div className="dock-answer"><Answer ask={ask} busy={busy} decide={decide} onScreen={onScreen} lead={!shared || ask.kind === 'takeover'} /></div>
+    <div className="dock-answer"><Answer ask={ask} busy={busy || !awake} decide={decide} onScreen={onScreen} lead={!shared || ask.kind === 'takeover'} /></div>
   </div>
 }

@@ -279,6 +279,8 @@ button.figure-frame:hover { border-color: var(--edge); }
 .dock-answer:empty { padding: 0 0 12px; }
 .dock-answer .slip-buttons, .dock-answer .choices { margin-top: 0; }
 .dock-row[data-more] .dock-answer { box-shadow: 0 -1px 0 var(--line); }
+/* "Yes, buy it" wakes a moment after its question opens. It comes to its colour, it does not jump to it. */
+.dock-row[data-ask='spend'] .slip-buttons button { transition: background-color 200ms ease-out, color 200ms ease-out, border-color 200ms ease-out; }
 /* One yes for every plain yes, as wide as the card: the one filled button here. */
 .dock-all { flex: none; padding: 12px 16px; border-top: 1px solid var(--line); }
 .dock-all .primary-button { width: 100%; min-height: 48px; }
@@ -462,7 +464,7 @@ details[open] { display: grid; gap: 12px; }
   .sheet::backdrop { animation: show 200ms ease-out both; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .fold svg { transition: none; }
+  .fold svg, .dock-row[data-ask='spend'] .slip-buttons button { transition: none; }
 }
 
 /* A narrow record, on a phone or beside a wide panel. No room for a margin of times:
