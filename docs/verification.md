@@ -3,6 +3,39 @@
 What was **really run**, and what was not. Newest first. Only write down what you saw yourself: never make up a result
 ([AGENTS.md](../AGENTS.md)). Older numbers belong to the code of that day.
 
+## The new look of the web page, 2027-01-02
+
+Pictures of a job in the chat, questions at the place to type, settings as a page of its own, teammates behind a switch, a list
+that hides. Every check below ran on one Linux machine with the network to the outside cut off. **No model was called and no real
+website was opened**: the whole-app checks use the pretend world and its scripted model.
+
+| Check | Result |
+| --- | --- |
+| Frontend `npm run lint`, both type checks, `vite build` | Passed |
+| Frontend `npm run test` | **61 of 61 passed** |
+| Frontend browser checks with the server away (`smoke.spec.ts`) | **2 of 2 passed** |
+| Frontend whole-app checks (`integration.spec.ts`, `team.spec.ts`) | **5 of 5 passed, three times in a row**, against the real backend on a throwaway PostgreSQL 16, with a real computer half |
+| Computer `npm run typecheck`, `npm test` | **139 of 139 passed** |
+| Backend `./mvnw test` with the three database variables set | **115 of 115 passed, none skipped**, on a throwaway PostgreSQL 16 |
+
+Before the checks were brought up to date, 2 of 60 frontend unit checks and 3 of 5 whole-app checks failed. All five failed because
+the page had changed and the checks had not: they looked for a button that closes settings, for "steps done", and pressed "Yes to
+all" in the first moment, when a press is not taken. No fault was found in the page itself. One unit check is new: teammates stay out
+of sight until their switch is turned on.
+
+The bad day story now runs from the first message to the paid order on the new page, with the pictures: the page chomiii picked
+stands in the chat, and the others are listed under it. The scripted model picked those pages.
+
+### Not run
+
+- `npm run ci` as one command. Its parts were run one by one.
+- The browser checks ran the repository's own files, but in the Chromium that was on the machine (build 1243), not the build that
+  Playwright 1.64 downloads.
+- `./mvnw verify` (needs Docker), anything on MySQL, and the launcher's own check.
+- Anything that calls a real model: the 300 everyday situations, the speed runs, and a live model picking which pages to show.
+- Safari, Firefox and a real phone. The phone check is Chromium at the size of an iPhone 14.
+- The dependency checks.
+
 ## Five hundred real websites, 2026-12-30
 
 One everyday job on each of 500 sites South Africans use (403 to look something up, 97 to do something: a basket, a booking, a form), typed
