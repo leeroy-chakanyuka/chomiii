@@ -131,7 +131,11 @@ test('the computer dies in the middle and picks up where it was', async ({ brows
   const all = page.getByRole('button', { name: 'Yes to all 4' })
   await expect(all).toBeInViewport({ timeout: 60_000 })
   await before.stop()
+  // The questions have only just come up. A press in that first moment is not taken, so that a finger already
+  // on its way does not say yes to something it has not seen. A person reads first: so does this.
+  await page.waitForTimeout(800)
   await all.click()
+  // Buying has its own yes. It opens once the others are ticked off, and wakes a moment after that.
   await page.getByRole('button', { name: 'Yes, buy it' }).click()
   await startComputer(folder)
   await expect(page.getByText(/ordered your usual \(R189\.00/).last()).toBeVisible({ timeout: 80_000 })
