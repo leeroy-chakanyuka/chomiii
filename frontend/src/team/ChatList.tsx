@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { TeamState, Thread } from './api'
 import { dayGroups, headline, plain } from './chats'
+import { ChatMenu } from './ChatMenu'
 import { Icon, Tick } from './parts'
+import { PHONE, useMedia } from './phone'
 import { needs } from './slip'
 import { useAction } from './useAction'
 import { Wordmark } from './Logo'
@@ -16,6 +18,7 @@ export function ChatList({ state, threads, more, current, fresh, isUnseen, onOld
   const list = useRef<HTMLElement>(null)
   const start = useRef<HTMLAnchorElement>(null)
   const { busy, notice, run } = useAction()
+  const [menu, setMenu] = useState<string | null>(null)
   const links = () => [...list.current?.querySelectorAll<HTMLAnchorElement>('a[data-chat]') ?? []]
   const remove = async (id: string) => {
     const all = links(), at = all.findIndex(link => link.dataset.chat === id)
@@ -29,7 +32,10 @@ export function ChatList({ state, threads, more, current, fresh, isUnseen, onOld
   const wants = (thread: Thread) => thread.activity === 'waiting' || state.asks.some(ask => ask.threadId === thread.id)
   const waiting = threads.filter(wants)
   const groups = [...(waiting.length ? [{ name: 'Needs you', threads: waiting }] : []), ...dayGroups(threads.filter(thread => !wants(thread)))]
-  return <aside className="chat-list" aria-label="Your chats">
+  // On a phone the three dots of a chat open the sheet its own top bar opens: rename, delete. Closed, the dots have the focus again.
+  const chosen = threads.find(thread => thread.id === menu)
+  const shut = () => { const id = menu; setMenu(null); setTimeout(() => list.current?.querySelector<HTMLElement>(`a[data-chat="${id}"] ~ .chat-more`)?.focus()) }
+  return <><aside className="chat-list" aria-label="Your chats">
     <header><h1 className="wordmark"><Wordmark height={32} /></h1></header>
     <a ref={start} className="new-chat" href="#/new" aria-current={fresh ? 'page' : undefined}><Icon name="plus" size={16} />New chat</a>
     <div className="chat-scroll">
@@ -43,7 +49,7 @@ export function ChatList({ state, threads, more, current, fresh, isUnseen, onOld
         <h2 id={`chats-${group.name.replace(/ /g, '-')}`} data-said={group.threads === waiting || undefined}>{group.name}</h2>
         <ul>{group.threads.map(thread => <Row key={thread.id} thread={thread} here={thread.id === current} unseen={isUnseen(thread)}
           needsYou={wants(thread)} need={needs(state.asks.filter(ask => ask.threadId === thread.id))}
-          working={thread.activity === 'running' || (thread.activity === 'queued' && computer.online)}
+          working={thread.activity === 'running' || (thread.activity === 'queued' && computer.online)} sheet={thread.id === menu} onSheet={() => setMenu(thread.id)}
           onRename={title => onRename(thread.id, title)} onRemove={() => remove(thread.id)} />)}</ul>
       </section>)}
       {more && <button type="button" className="text-button older" disabled={busy} onClick={() => void run(async () => {
@@ -58,12 +64,16 @@ export function ChatList({ state, threads, more, current, fresh, isUnseen, onOld
     </div>
     <footer>{lamp}<a href="#/settings/model">Settings</a></footer>
   </aside>
+  {chosen && <ChatMenu key={chosen.id} title={chosen.title} watch={false} files={false} onWatch={shut} onFiles={shut} onRename={title => onRename(chosen.id, title)} onRemove={() => remove(chosen.id)} onClose={shut} />}
+  </>
 }
 
 type Doing = 'nothing' | 'menu' | 'rename' | 'remove'
 
-function Row({ thread, here, unseen, needsYou, need, working, onRename, onRemove }: {
-  thread: Thread; here: boolean; unseen: boolean; needsYou: boolean; /** What it needs, in a few words. */ need: string; working: boolean; onRename: (title: string) => Promise<void>; onRemove: () => Promise<void>
+function Row({ thread, here, unseen, needsYou, need, working, sheet, onSheet, onRename, onRemove }: {
+  thread: Thread; here: boolean; unseen: boolean; needsYou: boolean; /** What it needs, in a few words. */ need: string; working: boolean
+  /** On a phone the three dots open a sheet, which the list holds. It is open for this chat. */ sheet: boolean; onSheet: () => void
+  onRename: (title: string) => Promise<void>; onRemove: () => Promise<void>
 }) {
   const [doing, setDoing] = useState<Doing>('nothing')
   const [title, setTitle] = useState('')
@@ -72,6 +82,7 @@ function Row({ thread, here, unseen, needsYou, need, working, onRename, onRemove
   const button = useRef<HTMLButtonElement>(null)
   const back = useRef(false)
   const close = () => { back.current = true; setDoing('nothing') }
+  const phone = useMedia(PHONE)
 
   useEffect(() => {
     if (doing === 'nothing') {
@@ -110,8 +121,8 @@ function Row({ thread, here, unseen, needsYou, need, working, onRename, onRemove
         {state && <span className="visually-hidden">, {state}</span>}
       </a>
       {thread.last && <time className="chat-time" dateTime={thread.last.at}>{indexTime(thread.last.at)}</time>}
-      <button ref={button} type="button" className="chat-more" aria-label={`Rename or delete “${thread.title}”`} aria-expanded={doing !== 'nothing'}
-        onClick={() => setDoing(doing === 'nothing' ? 'menu' : 'nothing')}><Icon name="dots" /></button>
+      <button ref={button} type="button" className="chat-more" aria-label={`Rename or delete “${thread.title}”`} aria-expanded={doing !== 'nothing' || sheet} aria-haspopup={phone ? 'dialog' : undefined}
+        onClick={() => phone ? onSheet() : setDoing(doing === 'nothing' ? 'menu' : 'nothing')}><Icon name="dots" /></button>
       {state && <p className="chat-note" aria-hidden="true"><Tick kind={needsYou ? 'ask' : working ? 'now' : 'next'} />{needsYou ? need : state}</p>}
       {/* On a phone a chat that is not busy shows what was last said in it. One that waits or works says that instead. */}
       {last && !needsYou && !working && <p className="chat-last">{unseen && <Tick kind="next" />}{last}</p>}
