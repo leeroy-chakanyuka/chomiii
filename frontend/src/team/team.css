@@ -175,7 +175,8 @@
 .slip-total { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--edge); color: var(--ink); }
 .slip-total strong { font: 600 var(--t-21) var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .slip-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 16px; }
-.slip-buttons .primary-button { min-width: 88px; }
+/* Yes is the wide one, No the narrow one, on a computer too. */
+.slip-buttons .primary-button, .slip-buttons .outline-button.yes { min-width: 120px; }
 .slip-buttons .text-button { margin-left: 8px; }
 .slip > .text-button { margin-top: 8px; }
 .said { display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; min-height: 44px; margin-top: 16px; font: 600 var(--t-15) var(--sans); color: var(--ink); }
