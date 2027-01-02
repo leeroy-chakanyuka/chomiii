@@ -68,6 +68,9 @@ function Team({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
   const [skipped, setSkipped] = useState(() => recall('google.skipped', false))
   /** A thing to ask was picked on the empty list: the new chat opens again with those words in its box. */
   const [picked, setPicked] = useState(0)
+  /** On a wide screen the list at the side can be put away. This browser remembers that. */
+  const [listHidden, setListHidden] = useState(() => recall('list.hidden', false))
+  const hideList = useCallback((hidden: boolean) => { keep('list.hidden', hidden || undefined); setListHidden(hidden) }, [])
   /** The chat to come back to from the settings: a chat, a new one (null), or nothing picked yet. */
   const [last, setLast] = useState<string | null | undefined>(undefined)
   const place = route[0] ?? '', at = route.join('/')
@@ -126,8 +129,8 @@ function Team({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
     onWhatsApp={async () => { await team.ask('open', { threadId: SETTINGS_TAB, url: 'https://web.whatsapp.com' }); setOpened({ kind: 'screen', threadId: SETTINGS_TAB, at }) }}>
     {side?.kind === 'screen' && <Screen key={side.threadId} threadId={side.threadId} onClose={close} />}
   </Settings>
-  return <main className="team" data-view={view}>
-    <ChatList state={state} threads={threads} more={more} current={chat ?? null} fresh={fresh} isUnseen={isUnseen} onOlder={loadOlder} onFiles={() => open({ kind: 'files' })} onIdea={ask} onRename={rename} onRemove={removed} />
+  return <main className="team" data-view={view} data-list={listHidden ? 'hidden' : undefined}>
+    <ChatList state={state} threads={threads} more={more} current={chat ?? null} fresh={fresh} hidden={listHidden} onHidden={hideList} isUnseen={isUnseen} onOlder={loadOlder} onFiles={() => open({ kind: 'files' })} onIdea={ask} onRename={rename} onRemove={removed} />
     <div className="team-main">
       {offline}
       {fresh ? <NewChat key={picked} state={state} steps={steps} outbox={outbox} voice={voice} onSkip={skip} onStarted={started} />

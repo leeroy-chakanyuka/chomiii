@@ -11,8 +11,9 @@ import { Wordmark } from './Logo'
 import { indexTime, today } from './when'
 
 /** Every chat, newest first. `current` is the one on the screen, or null. */
-export function ChatList({ state, threads, more, current, fresh, isUnseen, onOlder, onFiles, onIdea, onRename, onRemove }: {
+export function ChatList({ state, threads, more, current, fresh, hidden, onHidden, isUnseen, onOlder, onFiles, onIdea, onRename, onRemove }: {
   state: TeamState; threads: Thread[]; more: boolean; current: string | null; /** An empty new chat is open. */ fresh: boolean
+  /** On a wide screen the list is put away, and a narrow strip stands in its place. */ hidden: boolean; onHidden: (hidden: boolean) => void
   isUnseen: (thread: Thread) => boolean; onOlder: () => Promise<void>; onFiles: () => void; /** A thing to ask was picked where there are no chats yet. */ onIdea: (text: string) => void
   onRename: (id: string, title: string) => Promise<void>; onRemove: (id: string) => Promise<void>
 }) {
@@ -32,6 +33,14 @@ export function ChatList({ state, threads, more, current, fresh, isUnseen, onOld
     addEventListener('hashchange', left)
     return () => removeEventListener('hashchange', left)
   }, [top])
+  // The button that put the list away is gone with it. The one that brings it back gets the focus, and the other way round.
+  const side = useRef<HTMLElement>(null)
+  const was = useRef(hidden)
+  useEffect(() => {
+    // Only when the pressed button took the focus with it: someone who used the keys while typing goes on typing.
+    if (was.current !== hidden && (!document.activeElement || document.activeElement === document.body)) side.current?.querySelector<HTMLElement>(hidden ? '.rail button' : '.list-hide')?.focus()
+    was.current = hidden
+  }, [hidden])
   const links = () => [...list.current?.querySelectorAll<HTMLAnchorElement>('a[data-chat]') ?? []]
   const remove = async (id: string) => {
     const all = links(), at = all.findIndex(link => link.dataset.chat === id)
@@ -39,8 +48,8 @@ export function ChatList({ state, threads, more, current, fresh, isUnseen, onOld
     await onRemove(id)
     next?.focus()
   }
-  const lamp = <a href="#/settings/connections" className="computer-line" data-online={computer.online}><i aria-hidden="true" />
-    <span>{computer.paired ? `${computer.name} is ${computer.online ? 'on' : 'off'}` : 'No computer connected'}</span></a>
+  const lampSays = computer.paired ? `${computer.name} is ${computer.online ? 'on' : 'off'}` : 'No computer connected'
+  const lamp = <a href="#/settings/connections" className="computer-line" data-online={computer.online}><i aria-hidden="true" /><span>{lampSays}</span></a>
   // The chats that wait for you come first, whatever day they are from. The rest follow by day.
   const wants = (thread: Thread) => thread.activity === 'waiting' || state.asks.some(ask => ask.threadId === thread.id)
   const waiting = threads.filter(wants)
@@ -48,8 +57,20 @@ export function ChatList({ state, threads, more, current, fresh, isUnseen, onOld
   // On a phone the three dots of a chat open the sheet its own top bar opens: rename, delete. Closed, the dots have the focus again.
   const chosen = threads.find(thread => thread.id === menu)
   const shut = () => { const id = menu; setMenu(null); setTimeout(() => list.current?.querySelector<HTMLElement>(`a[data-chat="${id}"] ~ .chat-more`)?.focus()) }
-  return <><aside className="chat-list" aria-label="Your chats">
+  return <><aside ref={side} className="chat-list" aria-label="Your chats" data-hidden={hidden || undefined}>
+    {/* Put away, the list leaves a narrow strip: the way back to it, a new chat, how many chats need you, and at the foot the computer, the files and the settings. */}
+    <div className="rail">
+      <button type="button" className="icon-button" aria-label="Show the list" title="Show the list" onClick={() => onHidden(false)}><Icon name="side" /></button>
+      <a className="icon-button" href="#/new" aria-label="New chat" title="New chat" aria-current={fresh ? 'page' : undefined}><Icon name="plus" /></a>
+      {waiting.length > 0 && <button type="button" className="rail-needs" aria-label={`${headline(waiting.length)} Show the list`} title={headline(waiting.length)} onClick={() => onHidden(false)}><Tick kind="ask" />{waiting.length}</button>}
+      <span className="rail-foot">
+        <a className="icon-button computer-line" href="#/settings/connections" data-online={computer.online} aria-label={lampSays} title={lampSays}><i aria-hidden="true" /></a>
+        {computer.paired && <button type="button" className="icon-button" aria-label="Files" title="Files" onClick={onFiles}><Icon name="folder" /></button>}
+        <a className="icon-button" href="#/settings" aria-label="Settings" title="Settings"><Icon name="sliders" /></a>
+      </span>
+    </div>
     <header><h1 className="wordmark"><Wordmark height={32} /></h1>
+      <button type="button" className="icon-button list-hide" aria-label="Hide the list" title="Hide the list" onClick={() => onHidden(true)}><Icon name="side" /></button>
       <button ref={topButton} type="button" className="icon-button home-menu" aria-label="Files and settings" aria-haspopup="dialog" aria-expanded={top} onClick={() => setTop(true)}><Icon name="menu" size={24} /></button></header>
     <a ref={start} className="new-chat" href="#/new" aria-current={fresh ? 'page' : undefined}><Icon name="plus" size={16} />New chat</a>
     <div className="chat-scroll">

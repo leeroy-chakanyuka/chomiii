@@ -29,8 +29,23 @@
 
 /* ---- the index: every chat, with times that line up and a plain word on the ones that need you ---- */
 .chat-list { width: 304px; flex: none; display: flex; flex-direction: column; background: var(--mist); border-right: 1px solid var(--line); min-height: 0; }
-.chat-list > header { padding: 24px 24px 16px; }
+.chat-list > header { display: flex; align-items: center; justify-content: space-between; padding: 18px 12px 10px 24px; }
 .chat-list .home-menu { display: none; }
+/* Put away, the list is a narrow strip. What is pressed most keeps its place: the way back and a new chat at the top, the computer, files and settings at the foot. */
+.rail { display: none; }
+@media (min-width: 761px) {
+  .chat-list[data-hidden] { width: 56px; }
+  .chat-list[data-hidden] > :not(.rail) { display: none; }
+  .chat-list[data-hidden] > .rail { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 6px 0; }
+  .rail .icon-button { color: var(--ink); text-decoration: none; }
+  .rail .icon-button:hover { background: var(--hover); }
+  .rail .icon-button[aria-current] { color: var(--green); }
+  .rail-needs { display: grid; justify-items: center; gap: 2px; width: 44px; min-height: 44px; padding: 6px 0; border: 0; border-radius: var(--r-2); background: none; color: var(--link); font: 600 var(--t-13) var(--sans); font-variant-numeric: tabular-nums; }
+  .rail-needs:hover { background: var(--hover); }
+  .rail-needs .tick { color: var(--green); }
+  .rail-foot { margin-top: auto; display: grid; gap: 8px; }
+  .rail .computer-line { justify-content: center; }
+}
 .new-chat { flex: none; display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0 12px 8px; padding: 0 12px; border: 1px solid var(--edge); border-radius: var(--r-2); background: var(--card); color: var(--link); font-weight: 600; text-decoration: none; }
 .new-chat:hover { border-color: var(--edge-strong); }
 .new-chat[aria-current] { border-color: var(--green); }
@@ -103,9 +118,14 @@
    What is left of it is the door to this chat's live screen, in the top corner, where the record passes under it. */
 @media (min-width: 761px) {
   .thread { position: relative; }
-  .thread-head { position: absolute; z-index: 2; top: 10px; right: 20px; min-height: 0; padding: 0; border: 0; }
-  .thread-head .thread-title { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+  .team:not([data-list='hidden']) .thread-head { position: absolute; z-index: 2; top: 10px; right: 20px; min-height: 0; padding: 0; border: 0; }
+  .team:not([data-list='hidden']) .thread-head .thread-title { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+  .team:not([data-list='hidden']) .thread-head .thread-more { display: none; }
   .thread-head .thread-buttons .outline-button { background: var(--paper); }
+  /* With the list put away nothing else says which chat this is. Its name is back, quietly, on one line, with the three dots that rename and delete it. */
+  .team[data-list='hidden'] .thread-head { min-height: 56px; padding: 6px 12px 6px 24px; }
+  .team[data-list='hidden'] .thread-title { flex: 0 1 auto; }
+  .team[data-list='hidden'] .thread-buttons { margin-left: auto; }
 }
 .thread-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; container: record / size; }
 /* When what is asked leaves the record less than a line of room, it shows paper, not the top half of a line. */
@@ -533,6 +553,7 @@ details[open] { display: grid; gap: 12px; }
   .arrive { animation: arrive 160ms ease-out both; }
   .said { animation: show 160ms ease-out both; }
   .panel { animation: slide-in 240ms ease-out both; }
+  .chat-list { transition: width 180ms ease-out; }
   .switch > input, .switch > input::after { transition: left 120ms ease-out, background-color 120ms ease-out, border-color 120ms ease-out; }
   .viewer[open] { animation: open-up 200ms ease-out both; }
   .sheet[open], .panel.sheet[open] { animation: sheet-up 280ms cubic-bezier(.2, .8, .2, 1) both; }
@@ -595,6 +616,7 @@ details[open] { display: grid; gap: 12px; }
   /* The top of home: the wordmark, and opposite it the one button for what is not a chat. It stands over the column of three dots. */
   .chat-list > header { display: flex; align-items: center; justify-content: space-between; padding: 14px 4px 2px 16px; }
   .chat-list .home-menu { display: grid; color: var(--ink); }
+  .chat-list .list-hide { display: none; }
   .home-links > li > * { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; color: var(--ink); font: var(--t-17) var(--sans); text-decoration: none; }
   .home-links svg { flex: none; color: var(--soft); }
   .home-links span { flex: 1; }
