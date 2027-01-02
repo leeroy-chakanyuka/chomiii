@@ -66,9 +66,11 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
   const missing = steps.some(step => step.id !== 'google' && step.state === 'now')
   const live = waiting.length > 0 || runs.some(item => OPEN.includes(item.status))
   // The box on a phone is narrow, and what it says must fit on one line. "Yes to all" is right above it.
+  // Beside the list it is as narrow in a window up to 860px wide: a tablet held upright.
+  const tight = useMedia('(max-width: 860px)')
   const kinds = (kind: Ask['kind']) => open.filter(ask => ask.kind === kind).length
   // A typed yes never buys, so the hint never sounds as if it did: "Yes, buy it" is the only way, and its slip says so.
-  const short = !phone || kinds('question') || kinds('takeover') || !kinds('approval') ? null : kinds('approval') > 1 ? 'Or type “yes”' : 'Type “yes” or “no”'
+  const short = !tight || kinds('question') || kinds('takeover') || !kinds('approval') ? null : kinds('approval') > 1 ? 'Or type “yes”' : 'Type “yes” or “no”'
   // One question is open: what is typed in the box is its answer, so the box says so.
   const asked = open.filter(ask => ask.kind === 'question')
   const hint = asked.length === 1 && asked[0].choices.length ? 'Or type an answer' : short ?? replyHint(open) ?? `Message ${owner?.name ?? 'chomiii'}`
