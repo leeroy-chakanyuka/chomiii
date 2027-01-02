@@ -74,6 +74,8 @@
 .chat-list footer button { border: 0; background: none; font: inherit; }
 .chat-list footer a:hover, .chat-list footer button:hover { text-decoration: underline; }
 .foot-links { flex: none; display: flex; gap: 16px; }
+.foot-links > * { display: inline-flex; align-items: center; gap: 6px; }
+.foot-links svg { flex: none; color: var(--soft); }
 .computer-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .computer-line span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* On: a full dot. Off: an empty ring. The words say the same. */
