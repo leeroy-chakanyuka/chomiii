@@ -36,8 +36,13 @@ async function startComputer(folder: string): Promise<{ stop: () => Promise<void
 async function connect(page: Page, code: string) {
   await page.goto(`/#/pair/${code}`)
   await page.getByRole('button', { name: 'Connect this computer' }).click()
-  await expect(page.getByRole('link', { name: 'Pretend computer is on' })).toBeVisible()
-  await page.getByRole('button', { name: 'Close settings' }).click()
+  // Settings is a page of its own. It says the computer is on, and a link leads back to the chats.
+  await expect(page.getByText('Pretend computer is on')).toBeVisible()
+  // On a phone a section is a page behind the page of all settings.
+  const all = page.getByRole('link', { name: 'All settings' })
+  if (await all.isVisible()) await all.click()
+  await page.getByRole('link', { name: 'Back to chats' }).click()
+  await expect(page.getByRole('navigation', { name: 'Settings' })).toHaveCount(0)
 }
 
 async function say(page: Page, words: string) {
@@ -79,9 +84,12 @@ test('a bad day: one round of questions, then everything is done', async ({ page
   await page.getByRole('button', { name: /^Close/ }).click()
   await expect(page.getByText(/ordered your usual \(R189\.00/).last()).toBeVisible({ timeout: 60_000 })
   await expect(page.getByText(/board review with Mandla is still on/).last()).toBeVisible()
-  await page.getByRole('button', { name: /steps done/ }).click()
-  for (const step of ['Moved "Catch-up with Priya"', 'Emailed Priya', 'Cancelled "Coffee with Sam"', 'Messaged Sam on WhatsApp', 'Paid for butter chicken with garlic naan']) {
-    await expect(page.getByRole('listitem').filter({ hasText: step })).toHaveAttribute('data-state', 'done')
+  // The page chomiii picked to show stands in the chat, at a size that can be read.
+  await expect(page.getByRole('figure', { name: /The order went through/ })).toBeVisible()
+  // What was done folds to one line that counts it. Opened, each thing has its mark.
+  await page.getByRole('button', { name: /^\d+ steps, 5 with your yes$/ }).click()
+  for (const step of ['Moved “Catch-up with Priya”', 'Emailed Priya', 'Cancelled “Coffee with Sam”', 'Messaged Sam on WhatsApp', 'Paid for butter chicken with garlic naan']) {
+    await expect(page.getByRole('listitem').filter({ hasText: step }).locator('> [data-state]')).toHaveAttribute('data-state', 'done')
   }
 })
 
@@ -90,7 +98,8 @@ test('every chat is its own, and can be renamed and deleted', async ({ page }) =
   await connect(page, await computer.code)
   await say(page, 'Tell me about kettles')
   await expect(chats(page).getByRole('link', { name: /Tell me about kettles/ })).toBeVisible()
-  await expect(page.getByText(/only know one trick/)).toBeVisible({ timeout: 60_000 })
+  // The answer stands in the chat. (On a phone the list shows its first words too, so the text is on the page twice.)
+  await expect(page.getByRole('log').getByText(/only know one trick/)).toBeVisible({ timeout: 60_000 })
   await page.getByRole('link', { name: 'New chat' }).click()
   await say(page, 'Plan a trip')
   await expect(chats(page).getByRole('link', { name: /Plan a trip/ })).toBeVisible()
@@ -122,7 +131,11 @@ test('the computer dies in the middle and picks up where it was', async ({ brows
   const all = page.getByRole('button', { name: 'Yes to all 4' })
   await expect(all).toBeInViewport({ timeout: 60_000 })
   await before.stop()
+  // The questions have only just come up. A press in that first moment is not taken, so that a finger already
+  // on its way does not say yes to something it has not seen. A person reads first: so does this.
+  await page.waitForTimeout(800)
   await all.click()
+  // Buying has its own yes. It opens once the others are ticked off, and wakes a moment after that.
   await page.getByRole('button', { name: 'Yes, buy it' }).click()
   await startComputer(folder)
   await expect(page.getByText(/ordered your usual \(R189\.00/).last()).toBeVisible({ timeout: 80_000 })

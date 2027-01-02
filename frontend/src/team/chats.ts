@@ -44,7 +44,7 @@ export function withOlder(known: Known, page: { threads: Thread[]; more: boolean
 }
 
 const COUNTS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve']
-/** The sentence at the top of the list on a phone, as design D says it. It answers "what needs me" before anything else. */
+/** The sentence at the top of the list on a phone. It answers "what needs me" before anything else. */
 export const headline = (needs: number): string =>
   needs ? `${COUNTS[needs] ?? needs} ${needs === 1 ? 'thing needs' : 'things need'} you.` : 'Nothing needs you.'
 
