@@ -36,8 +36,13 @@ async function startComputer(folder: string): Promise<{ stop: () => Promise<void
 async function connect(page: Page, code: string) {
   await page.goto(`/#/pair/${code}`)
   await page.getByRole('button', { name: 'Connect this computer' }).click()
-  await expect(page.getByRole('link', { name: 'Pretend computer is on' })).toBeVisible()
-  await page.getByRole('button', { name: 'Close settings' }).click()
+  // Settings is a page of its own. It says the computer is on, and a link leads back to the chats.
+  await expect(page.getByText('Pretend computer is on')).toBeVisible()
+  // On a phone a section is a page behind the page of all settings.
+  const all = page.getByRole('link', { name: 'All settings' })
+  if (await all.isVisible()) await all.click()
+  await page.getByRole('link', { name: 'Back to chats' }).click()
+  await expect(page.getByRole('navigation', { name: 'Settings' })).toHaveCount(0)
 }
 
 async function say(page: Page, words: string) {
