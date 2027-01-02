@@ -76,12 +76,22 @@ const plays = new Map<string, Play>()
 const DID = ['I moved Priya to 11:00 tomorrow', 'emailed Priya', 'cancelled coffee with Sam', 'told Sam on WhatsApp', 'ordered your usual (R189.00, about 35 minutes)']
 const brief = (text: string, most = 58) => text.length > most ? `${text.slice(0, most).trimEnd()}…` : text
 
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+/** A day as the story writes it: "Thu 31 Dec". */
+function dayName(from: number, days: number): string {
+  const day = new Date(from)
+  day.setDate(day.getDate() + days)
+  return `${DAYS[day.getDay()]} ${day.getDate()} ${MONTHS[day.getMonth()]}`
+}
+
 /** A copy of the story for one chat: its own ids, its own words, and times that start now. */
 function copy(chat: string, text: string | null, began: number): ThreadDetail[] {
   let all = JSON.stringify(story.frames)
   for (const id of new Set(all.match(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g))) if (id !== bot.id) all = all.replaceAll(id, id === story.threadId ? chat : uuid())
   const first = Date.parse(story.frames[0].messages[0].at)
   all = all.replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, at => new Date(Date.parse(at) - first + began).toISOString())
+  // The story was written down on a Thursday, 31 December. Its "today" and "tomorrow" are the days it is played on.
+  all = all.replaceAll('Thu 31 Dec', dayName(began, 0)).replaceAll('Fri 1 Jan', dayName(began, 1))
   const frames = JSON.parse(all) as ThreadDetail[]
   if (text) for (const frame of frames) {
     frame.thread.title = brief(text); frame.messages[0].text = text; frame.runs[0].goal = text
