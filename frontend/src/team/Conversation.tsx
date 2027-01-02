@@ -148,10 +148,8 @@ export function Conversation({ id, thread, detail, state, words, steps, outbox, 
         <Icon name="back" size={24} />{others > 0 && <span className="back-needs"><Tick kind="ask" />{others}</span>}</a>
       <div className="thread-title"><h2 ref={heading} tabIndex={-1}>{title}</h2>{owner && !owner.front && <small>with {owner.name}</small>}</div>
       {phone ? <button type="button" className="icon-button thread-more" aria-label="More about this chat" aria-haspopup="dialog" onClick={() => setMenu(true)}><Icon name="dots" /></button>
-        : <div className="thread-buttons">
-          {watch && <button type="button" className="outline-button" onClick={onWatch}>Watch</button>}
-          {computer.paired && <button type="button" className="outline-button" onClick={onFiles}>Files</button>}
-        </div>}
+        // On a wide screen the files open from the foot of the list, and they are the same files for every chat. The live screen is this chat's own.
+        : watch && <div className="thread-buttons"><button type="button" className="outline-button" onClick={onWatch}>Watch</button></div>}
     </header>
     {body}
     {menu && phone && <ChatMenu title={title} watch={watch} files={computer.paired} onWatch={onWatch} onFiles={onFiles} onRename={onRename} onRemove={onRemove} onClose={() => setMenu(false)} />}

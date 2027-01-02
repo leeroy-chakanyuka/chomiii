@@ -99,6 +99,14 @@
 .thread-buttons .outline-button:hover { background: var(--mist); border-color: transparent; }
 .back { display: none; }
 .back-needs { display: none; }
+/* Beside the list, which says which chat is open, the chat does not repeat its name. There is no bar: its height goes to the chat.
+   What is left of it is the door to this chat's live screen, in the top corner, where the record passes under it. */
+@media (min-width: 761px) {
+  .thread { position: relative; }
+  .thread-head { position: absolute; z-index: 2; top: 10px; right: 20px; min-height: 0; padding: 0; border: 0; }
+  .thread-head .thread-title { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+  .thread-head .thread-buttons .outline-button { background: var(--paper); }
+}
 .thread-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; container: record / size; }
 /* When what is asked leaves the record less than a line of room, it shows paper, not the top half of a line. */
 @container record (max-height: 36px) { .record { visibility: hidden; } }
