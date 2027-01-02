@@ -3,15 +3,13 @@ import type { TeamState } from './api'
 import { arriveAt } from './arriving'
 import type { SetupStep } from './chats'
 import { Composer } from './Composer'
+import { Ideas } from './Ideas'
 import { useDraft } from './keep'
 import { Icon } from './parts'
 import { SetupCard } from './SetupCard'
 import { Unsent } from './Unsent'
 import type { Outbox } from './useOutbox'
 import type { Voice } from './useVoice'
-
-const IDEAS = ['What does my week look like?', 'I’m feeling bad today. Check my calendar and move what you can.',
-  'Find me a good kettle and compare three prices.', 'Every weekday at 7, tell me what is on today.']
 
 /** An empty chat. It becomes a real one with the first message. */
 export function NewChat({ state, steps, outbox, voice, onSkip, onStarted }: {
@@ -45,11 +43,7 @@ export function NewChat({ state, steps, outbox, voice, onSkip, onStarted }: {
       <SetupCard steps={steps} onSkip={onSkip} />
       {!mine.length && <div className="ideas" role="group" aria-label="Things you can ask">
         <p className="row"><span className="in-margin" /><span className="in-body">Things you can ask</span></p>
-        <ul>{IDEAS.map(idea => <li key={idea} className="row"><span className="in-margin" />
-          <button type="button" className="in-body" onClick={() => {
-            setText(text.trim() && !IDEAS.includes(text) ? `${text}\n${idea}` : idea)
-            area.current?.focus()
-          }}>{idea}</button></li>)}</ul>
+        <div className="row"><span className="in-margin" /><div className="in-body"><Ideas text={text} onPick={next => { setText(next); area.current?.focus() }} /></div></div>
       </div>}
       {mine.map(item => <section key={item.key} className="entry"><Unsent item={item} onRetry={() => void go(outbox.retry(item.key))}
         onEdit={() => { setText([item.text, text].filter(Boolean).join('\n')); outbox.take(item.key); area.current?.focus() }} /></section>)}

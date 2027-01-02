@@ -103,6 +103,9 @@ const SHAPES = {
   // What is not a chat: the files on the computer, and the settings.
   folder: <path d="M3.5 7.5a2 2 0 0 1 2-2h3.7l2 2.5h7.3a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z" />,
   sliders: <><path d="M4 8h8.5M17.5 8H20M4 16h2.5M11.5 16H20" /><circle cx="15" cy="8" r="2.5" /><circle cx="9" cy="16" r="2.5" /></>,
+  // Things to ask for: moving a day around, something that comes back every morning.
+  swap: <path d="M4 8.5h15.5L16 5M20 15.5H4.5L8 19" />,
+  clock: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>,
 }
 export type IconName = keyof typeof SHAPES
 export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {

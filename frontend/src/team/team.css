@@ -230,11 +230,17 @@
 .hello h2 { font: 600 var(--t-40) var(--sans); letter-spacing: -.02em; }
 .hello p { margin-top: 16px; max-width: 32rem; color: var(--soft); font: var(--t-17) var(--sans); }
 .ideas > p { margin-bottom: 8px; color: var(--soft); font: var(--t-13) var(--sans); }
-.ideas ul { list-style: none; margin: 0; padding: 0; }
-.ideas li { align-items: center; }
-.ideas button { justify-self: start; max-width: 38rem; width: 100%; min-height: 44px; padding: 10px 0; border: 0; border-top: 1px solid var(--line); background: none; color: var(--link); text-align: left; font: var(--t-17) var(--sans); }
-.ideas li:last-child button { border-bottom: 1px solid var(--line); }
-.ideas button:hover { color: var(--green-deep); text-decoration: underline; text-underline-offset: 3px; }
+.ideas .tiles { max-width: 38rem; }
+/* A tile: something to press that stands by itself. Card on paper with one hairline and no shadow. Tiles in a row are as tall as the tallest.
+   At its top left an icon, then its name, then what it does in soft words. */
+.tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.tiles > li { display: grid; }
+.tile { display: grid; align-content: start; justify-items: start; gap: 2px; min-width: 0; min-height: 44px; padding: 12px 14px 14px; border: 1px solid var(--line); border-radius: var(--r-3); background: var(--card); color: var(--ink); text-align: left; text-decoration: none; font: var(--t-15) var(--sans); }
+.tile:hover { background: var(--hover); }
+.tile:active { background: var(--mist); border-color: var(--edge); }
+.tile > svg { margin-bottom: 6px; color: var(--soft); }
+.tile > strong { font-weight: 600; }
+.tile > span { color: var(--soft); font: var(--t-13) var(--sans); }
 .who { display: flex; align-items: center; gap: 8px; margin-top: 8px; color: var(--soft); font: var(--t-13) var(--sans); }
 .who select { border: 1px solid var(--edge); border-radius: var(--r-2); background: var(--card); color: var(--ink); padding: 0 8px; min-height: 44px; font: var(--t-15) var(--sans); }
 
@@ -672,8 +678,8 @@ details[open] { display: grid; gap: 12px; }
   .chat-list li:hover:not([data-open]) { background: none; }
   .chat-list li[data-here]:hover { background: var(--here); }
   .chat-list li:active:not([data-open]) { background: var(--hover); }
-  .ideas button:hover { color: var(--link); text-decoration: none; }
-  .ideas button:active, .sheet-list button:active { background: var(--mist); }
+  .tile:hover { background: var(--card); }
+  .tile:active, .sheet-list button:active { background: var(--mist); }
   .choices button:active:not(:disabled) { background: var(--tint); border-color: var(--edge-strong); }
   .icon-button:active, .mic:active, .back:active, .viewer-turn:active:not(:disabled) { background: var(--hover); color: var(--ink); }
   .fold:active, .tabs a:active { color: var(--ink); }
