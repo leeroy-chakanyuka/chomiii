@@ -28,6 +28,7 @@ const add = (thread: Thread, text: string) => {
 }
 const box = () => screen.getByLabelText('Message')
 const send = (text: string) => { fireEvent.change(box(), { target: { value: text } }); fireEvent.click(screen.getByRole('button', { name: 'Send' })) }
+const pause = (ms: number) => act(() => new Promise<void>(resolve => setTimeout(resolve, ms)))
 const go = (hash: string) => act(async () => { location.hash = hash; await new Promise(resolve => setTimeout(resolve)) })
 
 beforeEach(() => {
@@ -46,6 +47,15 @@ beforeEach(() => {
     if (path === '/team/begin' || path === '/team/state') return reply(state)
     if (broken) throw new TypeError('offline')
     if (method === 'POST' && path === '/team/threads') { if (!details.has(body.id)) add(chat(body.id, body.text, 0), body.text); setTimeout(() => lines.forEach(line => line.view())); return reply({ id: body.id }, 201) }
+    if (method === 'POST' && path === '/team/asks') {
+      // Like the real server: the answered ones leave the list of what waits, and stay in their chat with the answer.
+      const { askIds, decision } = JSON.parse(String(init.body)) as { askIds: string[]; decision: Ask['status'] }
+      const settle = (ask: Ask): Ask => askIds.includes(ask.id) ? { ...ask, status: decision } : ask
+      state = { ...state, revision: state.revision + 1, asks: state.asks.filter(ask => !askIds.includes(ask.id)) }
+      details.forEach(detail => { detail.asks = detail.asks.map(settle) })
+      setTimeout(() => lines.forEach(line => line.view()))
+      return reply(undefined, 204)
+    }
     if (method === 'DELETE' && path.startsWith('/team/threads/')) { const id = path.split('/')[3]; details.delete(id); state.threads = state.threads.filter(item => item.id !== id); return reply(undefined, 204) }
     if (path === '/team/rules') return reply([{ id: 'r1', label: 'Write to Priya' }])
     if (path === '/memories') return reply([])
@@ -120,12 +130,24 @@ it('settles a round of questions with one button, and never buys with it', async
   const asks = [ask('1', 'approval'), ask('2', 'approval'), ask('3', 'spend')]
   state.asks = asks; details.get('b')!.asks = asks
   render(<TeamApp />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Yes to all 2' }))
+  const all = await screen.findByRole('button', { name: 'Yes to all 2' })
+  // Buying waits its turn, folded: its yes is not on the page while a plain yes still waits.
+  expect(screen.queryByRole('button', { name: 'Yes, buy it' })).not.toBeInTheDocument()
+  // The questions are new under the finger. A press in that first moment is not taken.
+  fireEvent.click(all)
+  await pause(750)
+  expect(calls).not.toContain('POST /team/asks')
+  fireEvent.click(all)
   await waitFor(() => expect(calls).toContain('POST /team/asks'))
-  const sent = vi.mocked(fetch).mock.calls.find(([path]) => String(path).endsWith('/team/asks'))![1]
-  expect(JSON.parse(String(sent!.body))).toMatchObject({ askIds: ['1', '2'], decision: 'once' })
-  expect(screen.getByRole('link', { name: 'Bad day , Needs you' })).toBeVisible()
-  expect(screen.getByRole('button', { name: 'Yes, buy it' })).toBeVisible()
+  const sent = vi.mocked(fetch).mock.calls.filter(([path]) => String(path).endsWith('/team/asks'))
+  expect(sent).toHaveLength(1)
+  expect(JSON.parse(String(sent[0][1]!.body))).toMatchObject({ askIds: ['1', '2'], decision: 'once' })
+  // Buying was not part of it. Its chat still needs me, and its own yes opens once the others are ticked off.
+  const buy = await screen.findByRole('button', { name: 'Yes, buy it' }, { timeout: 3000 })
+  expect(buy).toBeDisabled()
+  await waitFor(() => expect(buy).toBeEnabled(), { timeout: 3000 })
+  expect(within(screen.getByRole('navigation', { name: 'Chats' })).getByRole('heading', { name: 'Needs you' })).toBeVisible()
+  expect(calls.filter(call => call === 'POST /team/asks')).toHaveLength(1)
 })
 
 it('shows one next step until the computer and the model are ready, and Google can wait', async () => {
