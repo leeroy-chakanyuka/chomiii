@@ -14,6 +14,7 @@ import { useOutbox } from './useOutbox'
 import { useSeen } from './useSeen'
 import { useTeam } from './useTeam'
 import { useVoice } from './useVoice'
+import { watchWay } from './way'
 import './team.css'
 import { Wordmark } from './Logo'
 
@@ -23,7 +24,7 @@ type Side = ({ kind: 'screen'; threadId: string } | { kind: 'files' }) & { at: s
 /** The browser tab for signing in to things from Settings. It belongs to no chat, so it never gets in the way of one. */
 const SETTINGS_TAB = '00000000-0000-4000-8000-000000000001'
 
-/** `#/new` is an empty chat, `#/t/<id>` a chat, `#/chats` the list on a phone, `#/settings/<section>` a setting, `#/pair/<code>` a computer waiting to connect. */
+/** `#/new` is an empty chat, `#/t/<id>` a chat, `#/chats` the list on a phone, `#/settings` the settings and `#/settings/<section>` one of them, `#/pair/<code>` a computer waiting to connect. */
 function useRoute(): string[] {
   const read = () => location.hash.replace(/^#\/?/, '').split('/').filter(Boolean)
   const [route, setRoute] = useState(read)
@@ -67,10 +68,10 @@ function Team({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
   const [skipped, setSkipped] = useState(() => recall('google.skipped', false))
   /** A thing to ask was picked on the empty list: the new chat opens again with those words in its box. */
   const [picked, setPicked] = useState(0)
-  /** What the middle shows while a setting is open: a chat, a new one (null), or nothing picked yet. */
+  /** The chat to come back to from the settings: a chat, a new one (null), or nothing picked yet. */
   const [last, setLast] = useState<string | null | undefined>(undefined)
   const place = route[0] ?? '', at = route.join('/')
-  /** Where to go when a setting is closed. */
+  /** Where the settings were opened from, to go back to. */
   const from = useRef('')
   const chat = place === 't' ? route[1] : place === 'new' ? null : last
   const { state, threads, more, detail, words, error, signedOut, refresh, loadOlder, rename, remove } = useTeam(chat ?? null)
@@ -92,6 +93,7 @@ function Team({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
   useEffect(() => { if (place === 'chats' && was.current !== 'chats') document.querySelector<HTMLElement>('.chat-list [aria-current]')?.focus(); was.current = place }, [place])
   useNudge(waiting)
   useEffect(watchKeyboard, [])
+  useEffect(watchWay, [])
 
   const reads = place === 't' || !matches(PHONE)
   const thread = useMemo(() => threads.find(item => item.id === chat), [threads, chat])
@@ -100,21 +102,17 @@ function Team({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
   const started = useCallback((id: string, spoken: boolean) => { aloud.current = spoken ? id : null; location.hash = `#/t/${id}` }, [])
 
   if (!state) return <main className="gate"><h1 className="wordmark"><Wordmark /></h1><p role="status">{error || 'Opening…'}</p></main>
-  const section = place === 'settings' ? route[1] ?? 'model' : place === 'pair' ? 'connections' : null
-  const home = () => { location.hash = `#/${from.current}` }
+  // The settings are a page of their own: all of them, or one section.
+  const section = place === 'settings' ? route[1] ?? '' : place === 'pair' ? 'connections' : null
   const side = opened?.at === at ? opened : null
   const close = () => setOpened(null)
-  /** Opens a panel for the chat in the middle, also from behind an open setting. */
-  const open = (next: { kind: 'screen'; threadId: string } | { kind: 'files' }) => {
-    if (section) home()
-    setOpened({ ...next, at: section ? from.current : at })
-  }
+  /** Opens a panel beside the chat in the middle. */
+  const open = (next: { kind: 'screen'; threadId: string } | { kind: 'files' }) => setOpened({ ...next, at })
   const skip = () => { keep('google.skipped', true); setSkipped(true) }
   const ask = (text: string) => { keep('draft.new', text); setPicked(count => count + 1); location.hash = '#/new' }
   const fresh = chat === null
-  // A phone shows the list or a chat. A setting or a panel is a sheet over whichever of the two it was opened from.
-  const under = section ? from.current.split('/')[0] : place
-  const view = under === 't' || under === 'new' || (fresh && under !== 'chats') ? 'chat' : 'list'
+  // A phone shows the list or a chat. A panel is a sheet over whichever of the two it was opened from.
+  const view = place === 't' || place === 'new' || (fresh && place !== 'chats') ? 'chat' : 'list'
   const removed = async (id: string) => {
     await remove(id)
     // On a phone the list is where a deleted chat was, so that is where to go back to.
@@ -122,18 +120,22 @@ function Team({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
     if (id === last) setLast(null)
   }
 
+  const offline = error && <p role="alert" className="offline-bar">{error}</p>
+  if (section !== null) return <Settings section={section} open={place === 'pair' ? 'computer' : route[2]} code={place === 'pair' ? route[1] : undefined} state={state} steps={steps} me={me} voice={voice} refresh={refresh}
+    home={`#/${from.current}`} notice={offline}
+    onWhatsApp={async () => { await team.ask('open', { threadId: SETTINGS_TAB, url: 'https://web.whatsapp.com' }); setOpened({ kind: 'screen', threadId: SETTINGS_TAB, at }) }}>
+    {side?.kind === 'screen' && <Screen key={side.threadId} threadId={side.threadId} onClose={close} />}
+  </Settings>
   return <main className="team" data-view={view}>
     <ChatList state={state} threads={threads} more={more} current={chat ?? null} fresh={fresh} isUnseen={isUnseen} onOlder={loadOlder} onFiles={() => open({ kind: 'files' })} onIdea={ask} onRename={rename} onRemove={removed} />
     <div className="team-main">
-      {error && <p role="alert" className="offline-bar">{error}</p>}
+      {offline}
       {fresh ? <NewChat key={picked} state={state} steps={steps} outbox={outbox} voice={voice} onSkip={skip} onStarted={started} />
         : chat && <Conversation key={chat} id={chat} thread={thread} detail={detail} state={state} words={words} steps={steps} outbox={outbox} voice={voice} aloud={aloud} onSkip={skip}
           onWatch={() => open({ kind: 'screen', threadId: chat })} onFiles={() => open({ kind: 'files' })} onRename={title => rename(chat, title)} onRemove={() => removed(chat)} />}
     </div>
     {side?.kind === 'screen' ? <Screen key={side.threadId} threadId={side.threadId} onClose={close} />
-      : side?.kind === 'files' ? <Files computer={state.computer} onClose={close} />
-        : section && <Settings section={section} open={place === 'pair' ? 'computer' : route[2]} code={place === 'pair' ? route[1] : undefined} state={state} steps={steps} me={me} voice={voice} refresh={refresh} onClose={home}
-          onWhatsApp={async () => { await team.ask('open', { threadId: SETTINGS_TAB, url: 'https://web.whatsapp.com' }); setOpened({ kind: 'screen', threadId: SETTINGS_TAB, at }) }} />}
+      : side?.kind === 'files' && <Files computer={state.computer} onClose={close} />}
   </main>
 }
 

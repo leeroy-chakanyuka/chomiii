@@ -358,12 +358,26 @@ details[open] { display: grid; gap: 12px; }
 .plain-steps li::marker { font: var(--t-13) var(--mono); color: var(--soft); }
 .copy-line { display: flex; align-items: center; gap: 12px; margin-top: 8px; padding: 0 12px; min-height: 44px; border-radius: var(--r-2); background: var(--mist); }
 .copy-line code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; font: var(--t-mono) var(--mono); }
-.tabs { display: flex; gap: 16px; margin: -16px -24px 24px; padding: 0 24px; border-bottom: 1px solid var(--line); }
-.tabs a { margin-bottom: -1px; padding: 10px 0; border-bottom: 2px solid transparent; color: var(--soft); text-decoration: none; text-align: center; }
-/* The name once more in bold, unseen, so the tabs do not move when one is picked. */
-.tabs a::after { content: attr(data-name); display: block; height: 0; overflow: hidden; visibility: hidden; font-weight: 600; }
-.tabs a:hover { color: var(--ink); }
-.tabs a[aria-current] { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
+/* ---- settings: a page of its own. At the left the sections, beside them the open one in a column that is easy to read. ---- */
+.settings-side { width: 304px; flex: none; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; background: var(--mist); border-right: 1px solid var(--line); }
+.settings-side > header { padding: 24px 24px 16px; }
+.back-home { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: 0 16px; padding: 0 8px; border-radius: var(--r-2); color: var(--soft); text-decoration: none; }
+.back-home:hover { background: var(--hover); color: var(--ink); }
+.settings-side h2 { padding: 20px 24px 4px; font: 600 var(--t-13) var(--sans); }
+.settings-list { display: grid; }
+.settings-list a { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 24px 0 22px; border-left: 2px solid transparent; color: var(--ink); text-decoration: none; }
+.settings-list a:hover { background: var(--hover); }
+.settings-list a[aria-current] { background: var(--here); border-left-color: var(--ink); }
+.settings-list a:not([aria-current]) strong { font-weight: 400; }
+.settings-list svg { flex: none; color: var(--soft); }
+/* What is inside a section is said on its tile, on a phone. Here its name is enough. */
+.settings-list span { display: none; }
+.panel.page { flex: 1; width: auto; min-width: 0; position: static; border: 0; background: var(--paper); box-shadow: none; animation: none; }
+.panel.page > header { justify-content: flex-start; min-height: 0; padding: 40px 48px 0; border: 0; }
+.panel.page > header h2 { font: 600 var(--t-28) var(--sans); letter-spacing: -.01em; }
+.settings h2:focus { outline: none; }
+.panel.page .panel-body { padding: 24px 48px 64px; }
+.settings-column { max-width: 640px; }
 .rows { list-style: none; margin: 0; padding: 0; }
 .rows li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
 .rows li:first-child { border-top: 0; }
@@ -547,7 +561,7 @@ details[open] { display: grid; gap: 12px; }
   .panel.wide { width: min(100%, 860px); }
 }
 @media (max-width: 1100px) {
-  .chat-list { width: 272px; }
+  .chat-list, .settings-side { width: 272px; }
 }
 /* ---- a phone: one column, and everything that is pressed often in the lower half ---- */
 @media (max-width: 760px) {
@@ -637,9 +651,13 @@ details[open] { display: grid; gap: 12px; }
   .stop::after { content: none; }
 
   /* Settings: five names in one row. On a narrow phone the row slides, and the last name is cut where it shows there is more. */
-  .tabs { margin: -16px -16px 24px; padding: 0 16px; gap: 12px; overflow-x: auto; overscroll-behavior-x: contain; scroll-padding-inline: 16px; scrollbar-width: none; font: var(--t-15) var(--sans); }
-  .tabs::-webkit-scrollbar { display: none; }
-  .tabs a { flex: none; min-width: 44px; padding: 12px 0; }
+  /* Settings on a phone: a page with a tile for each section, and each section a page behind its tile with an arrow back. */
+  .team.settings { flex-direction: column; }
+  .settings-index { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .settings-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 16px max(24px, env(safe-area-inset-bottom)); }
+  .panel.page > header.thread-head { justify-content: flex-start; min-height: calc(56px + env(safe-area-inset-top)); padding: calc(4px + env(safe-area-inset-top)) 4px 4px 16px; border-bottom: 1px solid var(--line); }
+  .panel.page > header.thread-head h2 { font: 400 var(--t-15) var(--sans); letter-spacing: 0; }
+  .panel.page .panel-body { padding: 16px 16px max(32px, env(safe-area-inset-bottom)); }
   /* Under 16px a phone zooms in when a field is tapped. */
   .team input, .team textarea, .team select, .chat-rename input, .gate input, .sheet input, .sheet textarea, .sheet select { font-size: 17px; }
   .address:first-child input { font-size: 16px; }
@@ -697,9 +715,9 @@ details[open] { display: grid; gap: 12px; }
   .tile:active, .sheet-list button:active { background: var(--mist); }
   .choices button:active:not(:disabled) { background: var(--tint); border-color: var(--edge-strong); }
   .icon-button:active, .mic:active, .back:active, .viewer-turn:active:not(:disabled) { background: var(--hover); color: var(--ink); }
-  .fold:active, .tabs a:active { color: var(--ink); }
+  .fold:active { color: var(--ink); }
   /* A long press on a button or on a chat in the list is not a wish to select its words or to see what the link looks like. */
-  button, .chat-list li > a, .tabs a, .back, .new-chat { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  button, .chat-list li > a, .tile, .back, .new-chat { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 }
 
 @media (pointer: coarse) {
