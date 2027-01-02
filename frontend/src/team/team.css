@@ -595,6 +595,17 @@ details[open] { display: grid; gap: 12px; }
   /* An answer not read yet: the name is bold and the line under it is in ink, with a ring. The words "New answer" are for the wide list. */
   .chat-list li[data-state='new'] .chat-note { display: none; }
   .chat-list li[data-state='new'] .chat-last { color: var(--ink); }
+  /* The chats that need you are tiles under the headline, one under the other: what each wants, its name on two lines at most, its time.
+     The three dots keep the top corner, and a tap anywhere else on the tile opens the chat. */
+  .chat-list ul.needs { display: grid; gap: 8px; padding: 4px 16px 0; }
+  .chat-list ul.needs li { grid-template-columns: minmax(0, 1fr) 44px; padding: 10px 4px 12px 14px; border: 1px solid var(--tint-line); border-radius: var(--r-3); background: var(--tint); }
+  .chat-list ul.needs li + li::before { content: none; }
+  .chat-list ul.needs .chat-note { grid-column: 1; grid-row: 1; margin: 0; padding: 0; }
+  .chat-list ul.needs li > a { grid-column: 1; grid-row: 2; padding: 2px 0 0; }
+  .chat-list ul.needs li[data-state] .chat-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; font-weight: 600; }
+  .chat-list ul.needs .chat-time { grid-column: 1; grid-row: 3; justify-self: start; padding-top: 2px; }
+  .chat-list ul.needs .chat-more { grid-column: 2; grid-row: 1 / span 3; align-self: start; margin-top: -6px; }
+  .chat-list ul.needs li > a::before { content: ''; position: absolute; inset: 56px 0 0 auto; width: 56px; }
   .chat-list .older { margin: 16px 16px 8px; }
   .index-empty { padding: 16px; font: var(--t-17) var(--sans); }
   .home-ideas { display: block; padding: 8px 16px 16px; }
@@ -679,6 +690,7 @@ details[open] { display: grid; gap: 12px; }
   .chat-list li:hover:not([data-open]) { background: none; }
   .chat-list li[data-here]:hover { background: var(--here); }
   .chat-list li:active:not([data-open]) { background: var(--hover); }
+  .chat-list ul.needs li:active:not([data-open]) { background: var(--tint-line); }
   .tile:hover { background: var(--card); }
   .tile:active, .sheet-list button:active { background: var(--mist); }
   .choices button:active:not(:disabled) { background: var(--tint); border-color: var(--edge-strong); }

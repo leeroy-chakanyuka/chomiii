@@ -61,7 +61,7 @@ export function ChatList({ state, threads, more, current, fresh, isUnseen, onOld
     <nav ref={list} aria-label="Chats">
       {groups.map(group => <section key={group.name} aria-labelledby={`chats-${group.name.replace(/ /g, '-')}`}>
         <h2 id={`chats-${group.name.replace(/ /g, '-')}`} data-said={group.threads === waiting || undefined}>{group.name}</h2>
-        <ul>{group.threads.map(thread => <Row key={thread.id} thread={thread} here={thread.id === current} unseen={isUnseen(thread)}
+        <ul className={group.threads === waiting ? 'needs' : undefined}>{group.threads.map(thread => <Row key={thread.id} thread={thread} here={thread.id === current} unseen={isUnseen(thread)}
           needsYou={wants(thread)} need={needs(state.asks.filter(ask => ask.threadId === thread.id))}
           working={thread.activity === 'running' || (thread.activity === 'queued' && computer.online)} sheet={thread.id === menu} onSheet={() => setMenu(thread.id)}
           onRename={title => onRename(thread.id, title)} onRemove={() => remove(thread.id)} />)}</ul>
