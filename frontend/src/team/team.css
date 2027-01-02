@@ -269,6 +269,8 @@
 .hello p { margin-top: 16px; max-width: 32rem; color: var(--soft); font: var(--t-17) var(--sans); }
 .ideas > p { margin-bottom: 8px; color: var(--soft); font: var(--t-13) var(--sans); }
 .ideas .tiles { max-width: var(--measure); }
+/* Where the column is at its full width the four things to ask stand in one row. */
+@container main (min-width: 872px) { .ideas .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 /* A tile: something to press that stands by itself. Card on paper with one hairline and no shadow. Tiles in a row are as tall as the tallest.
    At its top left an icon, then its name, then what it does in soft words. */
 .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
