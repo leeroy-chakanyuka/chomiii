@@ -549,8 +549,11 @@ details[open] { display: grid; gap: 12px; }
   .chat-list > header { display: flex; align-items: center; justify-content: space-between; padding: 14px 4px 2px 16px; }
   .chat-list .home-menu { display: grid; color: var(--ink); }
   .home-links > li > * { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; color: var(--ink); font: var(--t-17) var(--sans); text-decoration: none; }
-  .home-links svg { color: var(--soft); }
-  .home-links .computer-line { justify-content: flex-start; gap: 8px; color: var(--soft); font: var(--t-15) var(--sans); }
+  .home-links svg { flex: none; color: var(--soft); }
+  .home-links span { flex: 1; }
+  /* The lamp stands in the column of the two icons above it, and its words start where theirs do. */
+  .home-links .computer-line { justify-content: flex-start; gap: 12px; color: var(--soft); font: var(--t-15) var(--sans); }
+  .home-links .computer-line i { margin: 0 6px; }
   .chat-scroll { order: 1; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
   /* Home opens with one sentence: what needs you. Over it, quietly, the day and whether your computer is on. */
   .home-top { display: block; padding: 8px 16px 4px; }

@@ -100,6 +100,9 @@ const SHAPES = {
   mail: <><rect x="3.5" y="5.5" width="17" height="13" rx="2" /><path d="m4.5 8 7.5 5.5L19.5 8" /></>,
   chat: <path d="M6 5h12a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 18 17h-6.5L7 20.5V17H6a2.5 2.5 0 0 1-2.5-2.5v-7A2.5 2.5 0 0 1 6 5Z" />,
   bag: <><path d="M6 8.5h12l1 10.4a1.5 1.5 0 0 1-1.5 1.6h-11A1.5 1.5 0 0 1 5 18.9Z" /><path d="M9 8.5V7a3 3 0 0 1 6 0v1.5" /></>,
+  // What is not a chat: the files on the computer, and the settings.
+  folder: <path d="M3.5 7.5a2 2 0 0 1 2-2h3.7l2 2.5h7.3a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z" />,
+  sliders: <><path d="M4 8h8.5M17.5 8H20M4 16h2.5M11.5 16H20" /><circle cx="15" cy="8" r="2.5" /><circle cx="9" cy="16" r="2.5" /></>,
 }
 export type IconName = keyof typeof SHAPES
 export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {

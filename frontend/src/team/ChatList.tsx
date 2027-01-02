@@ -80,8 +80,8 @@ export function ChatList({ state, threads, more, current, fresh, isUnseen, onOld
   {top && <Sheet label="Files and settings" onClose={shutTop}>
     <div className="sheet-body">
       <ul className="sheet-list home-links">
-        {computer.paired && <li><button type="button" onClick={() => { setTop(false); onFiles() }}><span>Files</span><Icon name="next" size={16} /></button></li>}
-        <li><a href="#/settings/model"><span>Settings</span><Icon name="next" size={16} /></a></li>
+        {computer.paired && <li><button type="button" onClick={() => { setTop(false); onFiles() }}><Icon name="folder" /><span>Files</span><Icon name="next" size={16} /></button></li>}
+        <li><a href="#/settings/model"><Icon name="sliders" /><span>Settings</span><Icon name="next" size={16} /></a></li>
         <li>{lamp}</li>
       </ul>
       <button type="button" className="outline-button sheet-wide" onClick={shutTop}>Close</button>
