@@ -1,5 +1,6 @@
 /* Ledger. The index of chats on the left, the record of one chat in the middle, one panel on the right. */
-.team { height: calc(100dvh - var(--keyboard, 0px)); display: flex; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); background: var(--paper); overflow: hidden; }
+/* --measure is how wide the words of a chat may run: what chomiii says, the steps, the questions and the place to type all keep to it. */
+.team { --measure: 38rem; height: calc(100dvh - var(--keyboard, 0px)); display: flex; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); background: var(--paper); overflow: hidden; }
 .team button:active:not(:disabled) { transform: translateY(1px); }
 
 /* ---- the record's grid: a narrow margin for the time or a mark, the words beside it ---- */
@@ -150,7 +151,7 @@
 .day { margin-bottom: 8px; font: var(--t-13) var(--sans); color: var(--soft); }
 .request { margin-bottom: 24px; }
 /* What the owner said is the one thing in a bubble, and it stands on the right. What chomiii says stays plain, on the left. */
-.request .in-body { max-width: 38rem; display: flex; flex-direction: column; align-items: flex-end; }
+.request .in-body { max-width: var(--measure); display: flex; flex-direction: column; align-items: flex-end; }
 .bubble { max-width: min(100%, 34rem); padding: 12px 16px 8px; border-radius: var(--r-3); background: var(--mist); }
 .bubble h3 { font: 400 var(--t-17) var(--sans); white-space: pre-wrap; overflow-wrap: anywhere; text-wrap: pretty; }
 .bubble time, .sending { display: block; margin-top: 4px; text-align: right; font: var(--t-13) var(--mono); color: var(--soft); font-variant-numeric: tabular-nums; }
@@ -169,7 +170,7 @@
 /* The trail: one line for each thing that was done. */
 .trail { list-style: none; margin: 0; padding: 0; }
 .line, .trail-fold, .ended, .job-who { padding: 2px 0; }
-.line .in-body, .now .in-body { max-width: 38rem; }
+.line .in-body, .now .in-body { max-width: var(--measure); }
 .line p { display: flex; align-items: baseline; gap: 4px 16px; color: var(--soft); }
 .line-words { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .line[data-state='refused'] .line-words { flex: none; text-decoration: line-through; }
@@ -196,7 +197,7 @@
 .stop::after { content: ''; position: absolute; inset: -6px; }
 
 /* A slip: what was asked, laid out like the thing itself. In the record it stands under the line that says what was answered. */
-.slip { grid-column: 2; min-width: 0; max-width: 38rem; padding-left: 20px; border-left: 3px solid var(--edge); }
+.slip { grid-column: 2; min-width: 0; max-width: var(--measure); padding-left: 20px; border-left: 3px solid var(--edge); }
 .slip-title { font: 600 var(--t-17) var(--sans); color: var(--ink); overflow-wrap: anywhere; }
 .slip-rows { margin: 8px 0 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 24px; font: var(--t-15) var(--sans); font-variant-numeric: tabular-nums; }
 .slip-rows > div { display: contents; }
@@ -227,7 +228,7 @@
 .said-then { font-weight: 400; color: var(--soft); }
 .said .tick { vertical-align: 0; color: var(--good); }
 .said[data-status='denied'] .tick, .said[data-status='closed'] .tick { color: var(--soft); }
-.job > .error { margin: 8px 0 8px calc(var(--margin) + var(--gap)); max-width: 38rem; }
+.job > .error { margin: 8px 0 8px calc(var(--margin) + var(--gap)); max-width: var(--measure); }
 /* Choices: each one a line you can press, its parts in columns that line up. */
 .choices { display: grid; gap: 8px; margin-top: 12px; }
 .choices button { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: baseline; column-gap: 24px; min-height: 44px; padding: 10px 16px; border: 1px solid var(--edge); border-radius: var(--r-2); background: var(--card); text-align: left; font-variant-numeric: tabular-nums; }
@@ -266,7 +267,7 @@
 .hello h2 { font: 600 var(--t-40) var(--sans); letter-spacing: -.02em; }
 .hello p { margin-top: 16px; max-width: 32rem; color: var(--soft); font: var(--t-17) var(--sans); }
 .ideas > p { margin-bottom: 8px; color: var(--soft); font: var(--t-13) var(--sans); }
-.ideas .tiles { max-width: 38rem; }
+.ideas .tiles { max-width: var(--measure); }
 /* A tile: something to press that stands by itself. Card on paper with one hairline and no shadow. Tiles in a row are as tall as the tallest.
    At its top left an icon, then its name, then what it does in soft words. */
 .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -283,7 +284,7 @@
 .setup h3 { margin-bottom: 8px; font: 600 var(--t-21) var(--sans); }
 .setup ol { list-style: none; margin: 0; padding: 0; }
 .setup li { padding: 12px 0; }
-.setup li .in-body { max-width: 38rem; display: grid; gap: 4px; }
+.setup li .in-body { max-width: var(--measure); display: grid; gap: 4px; }
 .setup li + li .in-body { border-top: 1px solid var(--line); margin-top: -12px; padding-top: 12px; }
 .setup li strong { font: 600 var(--t-17) var(--sans); }
 .setup small { color: var(--soft); font: var(--t-15) var(--sans); }
@@ -295,7 +296,7 @@
    question scroll, and every question and every button stays in sight. */
 .thread-foot { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; width: 100%; max-width: 944px; margin: 0 auto; padding: 8px 32px 24px; }
 /* The composer is the next line of the record, so it keeps the measure of the words above it. */
-.thread-foot > * { flex: none; margin-left: calc(var(--margin) + var(--gap)); max-width: 38rem; }
+.thread-foot > * { flex: none; margin-left: calc(var(--margin) + var(--gap)); max-width: var(--measure); }
 .thread-foot > .composer-card { flex: 0 1 auto; }
 /* One card: the box to type in, and above it, when there is one, what chomiii asks. One edge, no shadow, no tint. */
 .composer-card { display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--edge); border-radius: var(--r-3); background: var(--card); }
