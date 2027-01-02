@@ -7,6 +7,7 @@ import { Ideas } from './Ideas'
 import { useDraft } from './keep'
 import { Icon } from './parts'
 import { SetupCard } from './SetupCard'
+import { useTeammates } from './trying'
 import { Unsent } from './Unsent'
 import type { Outbox } from './useOutbox'
 import type { Voice } from './useVoice'
@@ -17,7 +18,10 @@ export function NewChat({ state, steps, outbox, voice, onSkip, onStarted }: {
 }) {
   const [text, setText] = useDraft('new')
   const front = state.bots.find(bot => bot.front) ?? state.bots[0]
-  const [botId, setBotId] = useState(front?.id)
+  // Teammates are an experiment. While it is off, every chat starts with chomiii and nothing here speaks of anyone else.
+  const teammates = useTeammates()
+  const [picked, setBotId] = useState(front?.id)
+  const botId = teammates ? picked : front?.id
   const title = useRef<HTMLHeadingElement>(null)
   const area = useRef<HTMLTextAreaElement>(null)
   const shown = useRef(true)
@@ -53,7 +57,7 @@ export function NewChat({ state, steps, outbox, voice, onSkip, onStarted }: {
         : !computer.online && <p className="quiet-note">{computer.name} is off. You can write now, and chomiii starts when it is back on.</p>}
       <Composer area={area} text={text} onText={setText} hint={botId === front?.id ? 'Ask chomiii anything' : `Message ${bots.find(bot => bot.id === botId)?.name ?? 'chomiii'}`} busy={busy} online={computer.online} voice={voice}
         onSend={(said, aloud) => void go(outbox.start(said, botId === front?.id ? undefined : botId), aloud)}>
-        {bots.length > 1 && <label className="who">Who should help? <select value={botId} onChange={event => setBotId(event.target.value)}>
+        {teammates && bots.length > 1 && <label className="who">Who should help? <select value={botId} onChange={event => setBotId(event.target.value)}>
           {bots.map(bot => <option key={bot.id} value={bot.id}>{bot.name}</option>)}</select></label>}
       </Composer>
     </div>
