@@ -84,9 +84,12 @@ test('a bad day: one round of questions, then everything is done', async ({ page
   await page.getByRole('button', { name: /^Close/ }).click()
   await expect(page.getByText(/ordered your usual \(R189\.00/).last()).toBeVisible({ timeout: 60_000 })
   await expect(page.getByText(/board review with Mandla is still on/).last()).toBeVisible()
-  await page.getByRole('button', { name: /steps done/ }).click()
-  for (const step of ['Moved "Catch-up with Priya"', 'Emailed Priya', 'Cancelled "Coffee with Sam"', 'Messaged Sam on WhatsApp', 'Paid for butter chicken with garlic naan']) {
-    await expect(page.getByRole('listitem').filter({ hasText: step })).toHaveAttribute('data-state', 'done')
+  // The page chomiii picked to show stands in the chat, at a size that can be read.
+  await expect(page.getByRole('figure', { name: /The order went through/ })).toBeVisible()
+  // What was done folds to one line that counts it. Opened, each thing has its mark.
+  await page.getByRole('button', { name: /^\d+ steps, 5 with your yes$/ }).click()
+  for (const step of ['Moved “Catch-up with Priya”', 'Emailed Priya', 'Cancelled “Coffee with Sam”', 'Messaged Sam on WhatsApp', 'Paid for butter chicken with garlic naan']) {
+    await expect(page.getByRole('listitem').filter({ hasText: step }).locator('> [data-state]')).toHaveAttribute('data-state', 'done')
   }
 })
 
