@@ -3,6 +3,7 @@ import { team, type Computer } from './api'
 import type { SetupStep } from './chats'
 import { NextStep } from './NextStep'
 import { Confirm, Field } from './parts'
+import { useTeammates } from './trying'
 import { useAction } from './useAction'
 import { useStatus } from './useStatus'
 
@@ -16,6 +17,7 @@ export function Connections({ computer, steps, code, open: given, refresh, onWha
   useEffect(() => { if (given) setOpen(given) }, [given])
   const { status, reload, busy, notice, run } = useStatus(computer.online)
   const toggle = (which: Which) => setOpen(open === which ? undefined : which)
+  const teammates = useTeammates()
   const off = computer.paired ? `Turn ${computer.name} on first` : 'Connect your computer first'
   const checking = notice ? 'Could not check' : 'Checking…'
   const card = (which: Which, title: string, state: ReactNode, good: boolean, button: ReactNode, body: ReactNode) =>
@@ -40,7 +42,7 @@ export function Connections({ computer, steps, code, open: given, refresh, onWha
       : card('whatsapp', 'WhatsApp', !computer.online ? off : !status ? checking : status.whatsapp === false ? 'Not connected. For messages to friends' : 'For messages to friends', false, null,
         computer.online && <ConnectWhatsApp onOpen={onWhatsApp} />)}
     {notice}
-    <p className="quiet-note">Your logins, your key and your files stay on your computer. This site keeps your chats, your teammates and what chomiii remembers.</p>
+    <p className="quiet-note">Your logins, your key and your files stay on your computer. This site keeps your chats{teammates ? ', your teammates' : ''} and what chomiii remembers.</p>
   </div>
 }
 
