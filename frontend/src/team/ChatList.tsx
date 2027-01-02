@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import type { TeamState, Thread } from './api'
-import { dayGroups, plain } from './chats'
+import { dayGroups, headline, plain } from './chats'
 import { Icon, Tick } from './parts'
 import { needs } from './slip'
 import { useAction } from './useAction'
 import { Wordmark } from './Logo'
-import { indexTime } from './when'
+import { indexTime, today } from './when'
 
 /** Every chat, newest first. `current` is the one on the screen, or null. */
 export function ChatList({ state, threads, more, current, fresh, isUnseen, onOlder, onRename, onRemove }: {
@@ -23,6 +23,8 @@ export function ChatList({ state, threads, more, current, fresh, isUnseen, onOld
     await onRemove(id)
     next?.focus()
   }
+  const lamp = <a href="#/settings/connections" className="computer-line" data-online={computer.online}><i aria-hidden="true" />
+    <span>{computer.paired ? `${computer.name} is ${computer.online ? 'on' : 'off'}` : 'No computer connected'}</span></a>
   // The chats that wait for you come first, whatever day they are from. The rest follow by day.
   const wants = (thread: Thread) => thread.activity === 'waiting' || state.asks.some(ask => ask.threadId === thread.id)
   const waiting = threads.filter(wants)
@@ -30,9 +32,15 @@ export function ChatList({ state, threads, more, current, fresh, isUnseen, onOld
   return <aside className="chat-list" aria-label="Your chats">
     <header><h1 className="wordmark"><Wordmark height={32} /></h1></header>
     <a ref={start} className="new-chat" href="#/new" aria-current={fresh ? 'page' : undefined}><Icon name="plus" size={16} />New chat</a>
+    <div className="chat-scroll">
+    {/* On a phone this list is home. It opens with what needs you, in one sentence, over the day and the state of your computer. */}
+    <div className="home-top">
+      <p className="home-line"><time dateTime={new Date().toISOString().slice(0, 10)}>{today()}</time>{lamp}</p>
+      <h2 className="headline">{headline(waiting.length)}</h2>
+    </div>
     <nav ref={list} aria-label="Chats">
       {groups.map(group => <section key={group.name} aria-labelledby={`chats-${group.name.replace(/ /g, '-')}`}>
-        <h2 id={`chats-${group.name.replace(/ /g, '-')}`}>{group.name}</h2>
+        <h2 id={`chats-${group.name.replace(/ /g, '-')}`} data-said={group.threads === waiting || undefined}>{group.name}</h2>
         <ul>{group.threads.map(thread => <Row key={thread.id} thread={thread} here={thread.id === current} unseen={isUnseen(thread)}
           needsYou={wants(thread)} need={needs(state.asks.filter(ask => ask.threadId === thread.id))}
           working={thread.activity === 'running' || (thread.activity === 'queued' && computer.online)}
@@ -47,10 +55,8 @@ export function ChatList({ state, threads, more, current, fresh, isUnseen, onOld
       {notice}
       {!threads.length && <p className="index-empty">No chats yet. Each thing you ask for gets its own chat, and they are listed here.</p>}
     </nav>
-    <footer>
-      <a href="#/settings/connections" className="computer-line" data-online={computer.online}><i aria-hidden="true" />
-        <span>{computer.paired ? `${computer.name} is ${computer.online ? 'on' : 'off'}` : 'No computer connected'}</span></a>
-      <a href="#/settings/model">Settings</a></footer>
+    </div>
+    <footer>{lamp}<a href="#/settings/model">Settings</a></footer>
   </aside>
 }
 
