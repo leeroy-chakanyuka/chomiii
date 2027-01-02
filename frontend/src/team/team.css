@@ -194,14 +194,17 @@
 .choices span:first-child { font-weight: 600; color: var(--link); }
 .choices span + span { font: var(--t-mono) var(--mono); text-align: right; }
 
-/* A figure: a page chomiii picked, as wide as the record, its number in the margin and what it shows beside it. */
-.figure { margin: 32px 0 0; }
-.trail .figure { margin: 16px 0 24px; }
-.figure-frame { display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 10; padding: 0; border: 1px solid var(--line); border-radius: var(--r-2); background: var(--card); overflow: hidden; color: var(--soft); }
-button.figure-frame { cursor: zoom-in; }
-button.figure-frame:hover { border-color: var(--edge); }
-.figure-frame img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.figure-where { display: none; }
+/* A figure: a page chomiii picked, in the column of what it says, its number in the margin and what it shows beside it.
+   The frame is a window on the page: what the page holds fills it, its empty margins fall outside. */
+.figure { margin: 24px 0 0; }
+.trail .figure { margin: 12px 0 20px; }
+.figure-frame { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 10; border: 1px solid var(--line); border-radius: var(--r-2); background: var(--card); overflow: hidden; color: var(--soft); }
+.figure-frame:has(button:hover) { border-color: var(--edge); }
+.figure-frame button { position: absolute; inset: 0; padding: 0; border: 0; border-radius: inherit; background: none; overflow: hidden; cursor: zoom-in; }
+.figure-frame button:focus-visible { outline-offset: -2px; }
+.figure-frame img { position: absolute; display: block; max-width: none; }
+.figure-frame img[data-whole] { inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.figure-frame p { margin: 0; padding: 0 16px; text-align: center; }
 .figure figcaption { margin-top: 8px; color: var(--ink); }
 .figure + .row { margin-top: 16px; }
 
@@ -492,10 +495,6 @@ details[open] { display: grid; gap: 12px; }
   /* A message of many lines shows its first six, so what it led to is on the first screen. */
   .request[data-cut] h3 { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
   .request-whole { display: block; margin-top: 8px; }
-  /* A picture of a whole page is small here, so it gets every pixel of the width. */
-  .figure, .trail .figure { margin-inline: -16px; }
-  .figure-frame { border-inline: 0; border-radius: 0; }
-  .figure figcaption { padding: 0 16px; }
   .older, .job > .error { margin-left: 0; }
   .thread-foot { padding: 8px 12px 12px; }
   .thread-foot > *, .composer-card + .quiet-note { margin-left: 0; }
@@ -629,21 +628,8 @@ details[open] { display: grid; gap: 12px; }
   button, .chat-list li > a, .tabs a, .back, .new-chat { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 }
 
-/* A whole page in the width of a phone cannot be read. So there the frame is a window on the page, one and three quarter
-   times as wide as the phone: wide enough for what stands in the middle of most pages, large enough to read it.
-   It opens on the middle and slides sideways under a finger, and the rule under it shows which part of the page is in view. */
 @media (pointer: coarse) {
-  @container main (max-width: 640px) {
-    .figure { --larger: 1.75; }
-    .figure-pan { overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; border-block: 1px solid var(--line); }
-    .figure-pan::-webkit-scrollbar { display: none; }
-    .figure-frame { width: calc(100% * var(--larger)); border: 0; cursor: default; }
-    /* While the picture is on its way, its place is as tall as it will be. */
-    div.figure-frame { width: 100%; aspect-ratio: 16 / calc(10 * var(--larger)); }
-    .figure-where { display: block; position: relative; height: 2px; margin-top: -2px; pointer-events: none; }
-    .figure-where i { display: block; width: calc(100% / var(--larger)); height: 100%; background: var(--ink); }
-  }
-  /* The live screen in a sheet, the same way: a window on the page that slides sideways. A tap lands where it is made. */
+  /* A whole page in the width of a phone cannot be read. The live screen in a sheet is a window on the page that slides sideways. A tap lands where it is made. */
   .panel.sheet .screen { display: block; aspect-ratio: auto; margin-inline: -16px; border-inline: 0; border-radius: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
   .panel.sheet .screen::-webkit-scrollbar { display: none; }
   .panel.sheet .screen img { width: 175%; max-width: none; height: auto; }
